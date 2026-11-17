@@ -384,6 +384,9 @@
 /* vi_error_page.mm */
 "Try:" = "次をお試しください:";
 
+/* vi_browser.mm */
+"Venetium closed unexpectedly: the page was not opened again" = "Venetium が予期せず終了しました。ページは再度開かれていません";
+
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub の Windows 10 Mobile 版 Venetium";
 

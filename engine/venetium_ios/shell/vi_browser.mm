@@ -4,7 +4,10 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include <math.h>
+
 #include <algorithm>
+#include <initializer_list>
 #include <memory>
 #include <set>
 
@@ -596,6 +599,19 @@ CGFloat VIStatusBarInset(UIView* view) {
   BOOL _editing;
   BOOL _finding;
   BOOL _fullscreen;
+  // Fullscreen: whether the view was kept out from under the status bar
+  // when the bar was hidden (its strip is then the view's to take, and
+  // to give back).
+  BOOL _statusBarApart;
+  // A fullscreen page's lock of the orientation: the orientations
+  // allowed (0: none locked) and whose lock it is; whether the interface
+  // was turned for it, from which orientation, and how the device is
+  // held meanwhile (0: not known).
+  NSUInteger _orientationLock;
+  content::Shell* _lockShell;
+  BOOL _turnedForLock;
+  UIInterfaceOrientation _orientationBeforeLock;
+  NSInteger _heldOrientation;
   CGFloat _keyboardHeight;
 
   // "Hide the toolbar when scrolling": the toolbar slid away; the user
@@ -980,9 +996,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   _findText.frame = CGRectMake(16, 0, end - 64 - 20, kToolbarHeight);
 }
 
+// Every orientation the app has (Info.plist's), or those a fullscreen page
+// locked the interface to. iOS 5 asks one orientation at a time; iOS 6 and
+// later, the set.
 - (BOOL)shouldAutorotateToInterfaceOrientation:
     (UIInterfaceOrientation)orientation {
-  return YES;
+  return !_orientationLock || (_orientationLock & (1u << orientation)) != 0;
 }
 
 - (BOOL)shouldAutorotate {
@@ -990,7 +1009,122 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (NSUInteger)supportedInterfaceOrientations {
-  return UIInterfaceOrientationMaskAll;
+  return _orientationLock ? _orientationLock : UIInterfaceOrientationMaskAll;
+}
+
+// The interface turned to |orientation| whatever way the device is held:
+// UIKit follows the device's orientation, which is set (UIDevice's own
+// setter, as apps have turned themselves since iOS 3), and asked to look
+// again (iOS 5's attemptRotationToDeviceOrientation).
+- (void)turnInterfaceTo:(UIInterfaceOrientation)orientation {
+  UIDevice* device = [UIDevice currentDevice];
+  if (![device respondsToSelector:NSSelectorFromString(@"setOrientation:")]) {
+    return;
+  }
+  // (An interface orientation's number is that of the device orientation it
+  // is shown in.)
+  [device setValue:[NSNumber numberWithInteger:orientation]
+            forKey:@"orientation"];
+  [UIViewController attemptRotationToDeviceOrientation];
+}
+
+// How the device is held while the interface is turned for a lock: the
+// device's orientation is then the one set, and UIKit says nothing when the
+// device is turned to match it. So when the lock ends, the interface would
+// stay turned in a hand that never turned, or turn back in one that did.
+// Gravity tells: UIKit's accelerometer (iOS 2's, still there), asked by name.
+- (void)watchHowDeviceIsHeld:(BOOL)watch {
+  Class accelerometerClass = NSClassFromString(@"UIAccelerometer");
+  SEL shared = NSSelectorFromString(@"sharedAccelerometer");
+  if (![accelerometerClass respondsToSelector:shared]) {
+    return;
+  }
+  id (*send)(id, SEL) = reinterpret_cast<id (*)(id, SEL)>(
+      [accelerometerClass methodForSelector:shared]);
+  id accelerometer = send(accelerometerClass, shared);
+  if (watch) {
+    _heldOrientation = 0;
+    [accelerometer setValue:[NSNumber numberWithDouble:0.25]
+                     forKey:@"updateInterval"];
+  }
+  [accelerometer setValue:(watch ? self : nil) forKey:@"delegate"];
+}
+
+// (UIAccelerometerDelegate's. Upright in portrait, gravity is along -y; with
+// the home button on the right, along -x, and the interface is then
+// landscape right. Lying flat says nothing.)
+- (void)accelerometer:(id)accelerometer didAccelerate:(id)acceleration {
+  double x = [[acceleration valueForKey:@"x"] doubleValue];
+  double y = [[acceleration valueForKey:@"y"] doubleValue];
+  if (fabs(x) > fabs(y) && fabs(x) > 0.5) {
+    _heldOrientation = x < 0 ? UIInterfaceOrientationLandscapeRight
+                             : UIInterfaceOrientationLandscapeLeft;
+  } else if (fabs(y) > fabs(x) && fabs(y) > 0.5) {
+    _heldOrientation = y < 0 ? UIInterfaceOrientationPortrait
+                             : UIInterfaceOrientationPortraitUpsideDown;
+  }
+}
+
+- (void)lockOrientations:(NSUInteger)orientations
+                forShell:(content::Shell*)shell {
+  // What the app itself turns to: an iPhone's has no upside down.
+  NSUInteger possible =
+      [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad
+          ? UIInterfaceOrientationMaskAll
+          : UIInterfaceOrientationMaskAllButUpsideDown;
+  orientations &= possible;
+  if (orientations) {
+    if (!_selected || _selected.shell != shell) {
+      return;
+    }
+    UIInterfaceOrientation now =
+        [UIApplication sharedApplication].statusBarOrientation;
+    if (!_orientationLock) {
+      _turnedForLock = NO;
+      _orientationBeforeLock = now;
+    }
+    _orientationLock = orientations;
+    _lockShell = shell;
+    if (orientations & (1u << now)) {
+      return;
+    }
+    // Of two sides, the one the home button is right of (as a video is
+    // usually watched).
+    UIInterfaceOrientation to = UIInterfaceOrientationPortrait;
+    for (UIInterfaceOrientation candidate :
+         {UIInterfaceOrientationLandscapeRight,
+          UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationPortrait,
+          UIInterfaceOrientationPortraitUpsideDown}) {
+      if (orientations & (1u << candidate)) {
+        to = candidate;
+        break;
+      }
+    }
+    if (!_turnedForLock) {
+      _turnedForLock = YES;
+      [self watchHowDeviceIsHeld:YES];
+    }
+    [self turnInterfaceTo:to];
+    return;
+  }
+  if (!_orientationLock || (shell && _lockShell != shell)) {
+    return;
+  }
+  _orientationLock = 0;
+  _lockShell = nullptr;
+  if (_turnedForLock) {
+    // To how the device is held now, or, that not known, to how the
+    // interface was.
+    [self watchHowDeviceIsHeld:NO];
+    UIInterfaceOrientation back = _orientationBeforeLock;
+    if (_heldOrientation && (possible & (1u << _heldOrientation))) {
+      back = static_cast<UIInterfaceOrientation>(_heldOrientation);
+    }
+    [self turnInterfaceTo:back];
+  } else {
+    [UIViewController attemptRotationToDeviceOrientation];
+  }
+  _turnedForLock = NO;
 }
 
 // --- The tabs' state in the toolbar -----------------------------------------
@@ -1126,6 +1260,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   [tab stopObserving];
   tab.shell = nullptr;
+  if (_lockShell == shell) {
+    [self lockOrientations:0 forShell:shell];
+  }
   if (_closing.erase(shell)) {
     return;
   }
@@ -1270,9 +1407,14 @@ CGFloat VIStatusBarInset(UIView* view) {
       [self hideFindBar];
     }
     if (_fullscreen) {
-      _fullscreen = NO;
-      [self layout];
+      // (The page is told, which ends its lock of the orientation too;
+      // a tab without a page has the window put back all the same.)
+      if (old && old.shell) {
+        old.shell->web_contents()->ExitFullscreen(true);
+      }
+      [self showFullscreen:NO];
     }
+    [self lockOrientations:0 forShell:nullptr];
     _selected = tab;
     _pageDragging = NO;
     [self setToolbarHidden:NO animated:NO];
@@ -1372,6 +1514,18 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   _restored = YES;
   VIStore* store = [VIStore sharedStore];
+  // A run that ended in its first minute in front (a crash, or iOS ending
+  // the app for memory) most likely ended over the page it opened again,
+  // the selected tab's: a page that ends the app as it loads (one asking
+  // for the gamepads did, on iOS 5 and 6) would then end every run, and
+  // Venetium could not be started at all. After such a run the tabs are
+  // all there, and an empty one is in front.
+  const BOOL endedAtStart = [store lastRunEndedAtStart];
+  [store beginStart];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC),
+                 dispatch_get_main_queue(), ^{
+                   [[VIStore sharedStore] endStart];
+                 });
   for (NSDictionary* saved in [store savedTabs]) {
     VITab* tab = [[VITab alloc] init];
     tab.url = [saved objectForKey:@"url"];
@@ -1387,7 +1541,23 @@ CGFloat VIStatusBarInset(UIView* view) {
   NSInteger selected = [store savedSelectedTab];
   selected = std::max<NSInteger>(
       0, std::min<NSInteger>(selected, _tabs.count - 1));
-  [self selectTab:[_tabs objectAtIndex:selected]];
+  VITab* front = [_tabs objectAtIndex:selected];
+  const BOOL pageLeftOut = endedAtStart && !front.ntp;
+  if (pageLeftOut) {
+    LOG(WARNING) << "vi: the last run ended at its start: an empty tab is "
+                    "in front, not the page that was";
+    front = [_tabs lastObject];
+    if (!front.ntp) {
+      front = [[VITab alloc] init];
+      front.ntp = YES;
+      [_tabs addObject:front];
+    }
+  }
+  [self selectTab:front];
+  if (pageLeftOut) {
+    [self showNotice:L(@"Venetium closed unexpectedly: the page was not "
+                       @"opened again")];
+  }
   if (_pendingURL.is_valid()) {
     GURL url = _pendingURL;
     _pendingURL = GURL();
@@ -2213,6 +2383,10 @@ CGFloat VIStatusBarInset(UIView* view) {
   };
   if ([name isEqualToString:@"close"]) {
     [self closeTab:_selected];
+  } else if ([name isEqualToString:@"fullscreen"]) {
+    // (The window laid out as for a page's element gone fullscreen, and
+    // back: the page itself is not told.)
+    [self setFullscreen:!_fullscreen forShell:_selected.shell];
   } else if ([name isEqualToString:@"bottom"] ||
              [name isEqualToString:@"top"]) {
     // (The toolbar's place, as the settings set it.)
@@ -2263,14 +2437,47 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (_selected.shell != shell || _fullscreen == fullscreen) {
     return;
   }
+  [self showFullscreen:fullscreen];
+}
+
+// The window with the page alone on the whole screen, or back as it was.
+- (void)showFullscreen:(BOOL)fullscreen {
+  if (_fullscreen == fullscreen) {
+    return;
+  }
+  UIApplication* application = [UIApplication sharedApplication];
+  if (fullscreen) {
+    // Where the view is kept out from under the status bar (before iOS
+    // 7, and from iOS 7 on for an app linked for an earlier SDK, as
+    // Venetium is), UIKit does not give it the bar's strip when the bar
+    // hides, nor take the strip back when the bar returns, until the
+    // interface next turns: a page in fullscreen had a black strip above
+    // it. The view takes the application's frame itself (the screen's
+    // without the status bar, in the window's coordinates, whichever way
+    // the interface is turned).
+    _statusBarApart = self.view.window && !application.statusBarHidden &&
+                      VIStatusBarInset(self.view) == 0;
+  }
   _fullscreen = fullscreen;
-  [[UIApplication sharedApplication]
-      setStatusBarHidden:fullscreen
-           withAnimation:UIStatusBarAnimationFade];
+  [application setStatusBarHidden:fullscreen
+                    withAnimation:UIStatusBarAnimationFade];
+  if (_statusBarApart) {
+    // (Its bounds and centre, not its frame: turned on its side, the view
+    // has a transform, with which a frame is not to be set.)
+    UIView* view = self.view;
+    CGRect frame = [[UIScreen mainScreen] applicationFrame];
+    CGRect unturned = CGRectApplyAffineTransform(
+        frame, CGAffineTransformInvert(view.transform));
+    view.bounds =
+        CGRectMake(0, 0, unturned.size.width, unturned.size.height);
+    view.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+  }
   [self layout];
 }
 
 - (void)didEnterBackground {
+  // (Whatever ends the app from here on is not its start's doing.)
+  [[VIStore sharedStore] endStart];
   [self saveTabsNow];
   if (_selected.shell) {
     _selected.shell->web_contents()->WasHidden();

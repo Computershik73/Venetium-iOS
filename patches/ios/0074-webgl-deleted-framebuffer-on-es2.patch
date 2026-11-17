@@ -1,0 +1,42 @@
+diff --git a/gpu/command_buffer/service/gles2_cmd_decoder_passthrough_doers.cc b/gpu/command_buffer/service/gles2_cmd_decoder_passthrough_doers.cc
+index 290c25e..f8fa968 100644
+--- a/gpu/command_buffer/service/gles2_cmd_decoder_passthrough_doers.cc
++++ b/gpu/command_buffer/service/gles2_cmd_decoder_passthrough_doers.cc
+@@ -977,21 +977,27 @@ error::Error GLES2DecoderPassthroughImpl::DoDeleteFramebuffers(
+ 
+   // If a bound framebuffer is deleted, it's binding is reset to 0.  In the case
+   // of an emulated default framebuffer, bind the emulated one.
++  // (Venetium for iOS: where it was both the draw and the read framebuffer,
++  // through GL_FRAMEBUFFER, which sets both. An OpenGL ES 2.0 context without
++  // framebuffer blits has that one binding only: its draw and read targets
++  // are invalid enums, and the emulated framebuffer was left unbound.)
+   for (GLuint framebuffer : framebuffers_copy) {
+-    if (framebuffer == bound_draw_framebuffer_) {
++    const bool was_draw = framebuffer == bound_draw_framebuffer_;
++    const bool was_read = framebuffer == bound_read_framebuffer_;
++    if (was_draw) {
+       bound_draw_framebuffer_ = 0;
+-      if (emulated_back_buffer_) {
+-        api()->glBindFramebufferEXTFn(
+-            GL_DRAW_FRAMEBUFFER, emulated_back_buffer_->framebuffer_service_id);
+-      }
+     }
+-    if (framebuffer == bound_read_framebuffer_) {
++    if (was_read) {
+       bound_read_framebuffer_ = 0;
+-      if (emulated_back_buffer_) {
+-        api()->glBindFramebufferEXTFn(
+-            GL_READ_FRAMEBUFFER, emulated_back_buffer_->framebuffer_service_id);
+-      }
+     }
++    if (!emulated_back_buffer_ || (!was_draw && !was_read)) {
++      continue;
++    }
++    api()->glBindFramebufferEXTFn(
++        was_draw && was_read ? GL_FRAMEBUFFER
++        : was_draw           ? GL_DRAW_FRAMEBUFFER
++                             : GL_READ_FRAMEBUFFER,
++        emulated_back_buffer_->framebuffer_service_id);
+   }
+ 
+   return DeleteHelper(n, framebuffers_copy.data(), &framebuffer_id_map_,

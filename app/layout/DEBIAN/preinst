@@ -1,0 +1,76 @@
+#!/bin/sh
+# Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
+# Before unpacking, on the device: is there room for the app? dpkg unpacks
+# the bundle (140 MB) where /Applications is: the system's partition, a few
+# hundred MB with little of it free, unless the jailbreak moved the folder to
+# the user's (/var/stash). An upgrade unpacks the new files beside the old
+# ones before it replaces them, so it wants the room twice; without it dpkg
+# fails half way through with "No space left on device", which says neither
+# where nor how much. Here the old engine goes first (an upgrade then needs
+# the room once), and too little room is said in so many words, before
+# anything is changed.
+#
+# Only with what every jailbreak's shell has (an iOS 5 one may have no df, no
+# stat, no du): what cannot be measured is not checked.
+
+APP=/Applications/Venetium.app
+# The bundle, and what the file system needs besides, in KB.
+NEED_KB=150000
+# The engine and its data, nine tenths of the bundle.
+LARGE="Venetium content_shell.pak icudtl.dat filters/filters.indexed"
+
+case "$1" in
+	install|upgrade) ;;
+	*) exit 0 ;;
+esac
+
+# The room where /Applications is, in KB, or nothing where no tool tells.
+free_kb=
+if command -v df >/dev/null 2>&1; then
+	free_kb=$(df -k /Applications/. 2>/dev/null | {
+		last=
+		while read -r fs blocks used avail rest; do
+			last=$avail
+		done
+		echo "$last"
+	})
+elif command -v stat >/dev/null 2>&1; then
+	# (GNU stat's: free blocks for the user, and a block's size.)
+	set -- $(stat -f -c '%a %S' /Applications/. 2>/dev/null)
+	if [ -n "$1" ] && [ -n "$2" ]; then
+		free_kb=$(($1 * ($2 / 1024)))
+	fi
+fi
+case "$free_kb" in
+	''|*[!0-9]*) free_kb= ;;
+esac
+
+# What the old version's large files give back, in KB.
+old_kb=0
+for file in $LARGE; do
+	if [ -f "$APP/$file" ]; then
+		set -- $(ls -l "$APP/$file" 2>/dev/null)
+		case "$5" in
+			''|*[!0-9]*) ;;
+			*) old_kb=$((old_kb + $5 / 1024)) ;;
+		esac
+	fi
+done
+
+if [ -n "$free_kb" ] && [ $((free_kb + old_kb)) -lt "$NEED_KB" ]; then
+	echo "Venetium: not enough room where /Applications is:" >&2
+	echo "  $((free_kb / 1024)) MB free, $((NEED_KB / 1024)) MB needed." >&2
+	echo "  Free some space on the system partition (remove apps installed" >&2
+	echo "  from Cydia, or let the jailbreak stash /Applications), then" >&2
+	echo "  install again." >&2
+	echo "Venetium: мало места на системном разделе (там, где /Applications):" >&2
+	echo "  свободно $((free_kb / 1024)) МБ, нужно $((NEED_KB / 1024)) МБ." >&2
+	exit 1
+fi
+
+# The old engine, so that the new one is not unpacked beside it.
+for file in $LARGE; do
+	rm -f "$APP/$file" 2>/dev/null || true
+done
+
+exit 0

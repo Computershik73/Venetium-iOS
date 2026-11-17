@@ -1,0 +1,23 @@
+diff --git a/third_party/skia/src/gpu/ganesh/gl/GrGLFinishCallbacks.cpp b/third_party/skia/src/gpu/ganesh/gl/GrGLFinishCallbacks.cpp
+index 28f56ed..dc0301c 100644
+--- a/third_party/skia/src/gpu/ganesh/gl/GrGLFinishCallbacks.cpp
++++ b/third_party/skia/src/gpu/ganesh/gl/GrGLFinishCallbacks.cpp
+@@ -29,6 +29,18 @@ void GrGLFinishCallbacks::add(skgpu::AutoCallback callback, GrGLint timerQuery)
+ }
+ 
+ void GrGLFinishCallbacks::check() {
++    // Venetium for iOS: OpenGL ES 2.0 (through ANGLE) has no fence syncs, and
++    // testSync() without them ends the process. A submit then finishes the
++    // GPU's work and calls every callback (GrGLGpu::onSubmitToGpu); a check
++    // that comes before one (the raster decoder's, of its queries, with a
++    // flush of the compositor's still to be submitted) does the same.
++    if (!fGpu->glCaps().fenceSyncSupport()) {
++        if (!fCallbacks.empty()) {
++            fGpu->finishOutstandingGpuWork();
++            this->callAll(true);
++        }
++        return;
++    }
+     // Bail after the first unfinished sync since we expect they signal in the order inserted.
+     while (!fCallbacks.empty() && fGpu->testSync(fCallbacks.front().fSync)) {
+         // While we are processing a proc we need to make sure to remove it from the callback list

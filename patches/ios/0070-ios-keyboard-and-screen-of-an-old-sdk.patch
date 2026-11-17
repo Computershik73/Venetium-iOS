@@ -1,0 +1,58 @@
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index 5e7cc85..1181f9d 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -346,25 +346,17 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+   NSDictionary* userInfo = notification.userInfo;
+   CGRect keyboardFrame = [userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+ 
+-  CGFloat visibleHeight;
+-  if ([UIScreen instancesRespondToSelector:@selector(coordinateSpace)]) {
+-    id<UICoordinateSpace> fromCoordinateSpace =
+-        ((UIScreen*)notification.object).coordinateSpace;
+-
+-    CGRect keyboardFrameInWindow =
+-        [fromCoordinateSpace convertRect:keyboardFrame
+-                       toCoordinateSpace:window.coordinateSpace];
+-
+-    visibleHeight =
+-        CGRectIntersection(keyboardFrameInWindow, window.bounds).size.height;
+-  } else {
+-    // Before iOS 8 the frame is the screen's, in portrait, and the window is
+-    // too: the root view is what turns, so the frame is measured in it.
+-    UIView* root = window.rootViewController.view ?: self;
+-    CGRect keyboardFrameInRoot = [root convertRect:keyboardFrame fromView:nil];
+-    visibleHeight =
+-        CGRectIntersection(keyboardFrameInRoot, root.bounds).size.height;
+-  }
++  // The frame is the screen's, and so is the window's own space (a window
++  // fills the screen): measured in the root view, which is what turns with
++  // the interface before iOS 8, and from iOS 8 on too in an app linked for
++  // an SDK before 8, as Venetium is. (Not through the notification's screen
++  // and the window's coordinateSpace: the notification has no screen before
++  // iOS 16.1, and a window has that property, UIFocusItemContainer's, only
++  // from iOS 12, so the keyboard ended the app on iOS 8 to 11.)
++  UIView* root = window.rootViewController.view ?: self;
++  CGRect keyboardFrameInRoot = [root convertRect:keyboardFrame fromView:nil];
++  CGFloat visibleHeight =
++      CGRectIntersection(keyboardFrameInRoot, root.bounds).size.height;
+   CGFloat accessoryHeight = _inputAccessoryContainerView.frame.size.height;
+   _keyboardHeight = std::max<CGFloat>(visibleHeight - accessoryHeight, 0.0);
+   _view->OnKeyboardVisibilityChanged();
+diff --git a/ui/display/ios/screen_ios.mm b/ui/display/ios/screen_ios.mm
+index c22e0b9..d6e1b51 100644
+--- a/ui/display/ios/screen_ios.mm
++++ b/ui/display/ios/screen_ios.mm
+@@ -117,8 +117,10 @@ class ScreenIos : public ScreenBase, public ScreenNotification {
+     CGRect bounds = screen.bounds;
+ #if !BUILDFLAG(IS_IOS_TVOS)
+     // Before iOS 8 a screen's bounds are portrait's, whatever the interface's
+-    // orientation: turned here, as iOS 8 and later turn them.
+-    if (![screen respondsToSelector:@selector(coordinateSpace)] &&
++    // orientation, and from iOS 8 on too for an app linked for an SDK before
++    // 8 (as Venetium is, for iOS 5): turned here, as iOS 8 and later turn
++    // them for the rest.
++    if (bounds.size.width < bounds.size.height &&
+         UIInterfaceOrientationIsLandscape(
+             [UIApplication sharedApplication].statusBarOrientation)) {
+       bounds = CGRectMake(0, 0, bounds.size.height, bounds.size.width);

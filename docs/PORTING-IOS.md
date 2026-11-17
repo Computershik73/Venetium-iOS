@@ -118,9 +118,27 @@ them. libSystem stays a plain link: what it lacks is in compat. Found by:
   for clang's `-Wunguarded-availability` (thread_local defined away): every
   use of an API newer than iOS 5 and up to 9, by file and line;
 - `tools/lint-ios5.py --log BUILD-LOG`: the same warnings of the build itself
-  (APIs newer than 9), from its log.
+  (APIs newer than 9), from its log;
+- `tools/weak-uses.sh`: for each weak import newer than iOS 5 that is data
+  or a function, where the sources name it.
 
 and handled one by one, below.
+
+The lists still have to be read, and three places were missed: ones only a
+page gets to, which no start and no everyday site ran into. A user's crash
+reports showed the first (an iPad 4 on iOS 6.1.3: SIGSEGV at address 0 in
+`GameControllerDataFetcherMacImpl::RegisterOnMainThread`, four times, three
+of them ten seconds apart as each start opened the page again). The
+GameController framework is iOS 7's; where it is missing, the names of its
+notifications are NULL, and registering for them read address 0 as soon as
+a page asked for the gamepads: a game's page (PICO-8's player asks in every
+frame), but also any page with a counter's script that asks to tell one
+browser from another (Yandex Metrika's does). Reading the list again for
+that kind (a constant read or a function called without asking, where only
+a page leads) found three more: the cameras' list, a MIME type's extensions
+and VideoToolbox's HEVC, in the table below (patch 0075). None of the three
+was seen to crash; each reads a NULL constant or calls a NULL function the
+same way. The fix is not run on a device yet.
 
 `@available(iOS N, *)` with N up to 9 is no check at all: clang folds it to
 true for anything at or below the deployment target. Below iOS 10, ask the
@@ -196,20 +214,24 @@ The engine's own calls of what came later, asked first (patches):
 |---|---|---|
 | `CADisplayLink` (viz's begin frames) | 10 (`targetTimestamp`, `preferredFramesPerSecond`) | `timestamp + duration * frameInterval`, `frameInterval` |
 | touches (`UIEvent.modifierFlags`) | 13.4 | no modifiers |
-| the keyboard's frame (`coordinateSpace`) | 8 | measured in the root view |
+| the keyboard's frame (the notification's screen; a window's `coordinateSpace`, which is `UIFocusItemContainer`'s) | 16.1, 12 | measured in the root view, on every iOS (patch 0070) |
 | `<select>` (`UIContextMenuInteraction`) | 14 | a table, presented modally |
 | `<input type=date>` (popover, `UIStackView`, styles) | 8, 9, 13.4 | a form sheet or the whole screen, frames |
 | `<input type=file>` (`UTType`, document picker) | 14 | a photo of the library, as JPEG |
+| a MIME type's extensions (`UTType`'s tag classes: a file input's `accept`, a download's name) | 14 | mime_util.cc's own table |
+| the gamepads (GameController's notifications; a controller's `productCategory`, `haptics`, menu and home buttons) | 7; 13, 14 | no gamepads before iOS 14 |
+| the cameras' list (`AVCaptureDeviceDiscoverySession` and its device types; `-[AVCaptureDevice isSuspended]`) | 10; 14 | no camera before iOS 14 (the shell answers getUserMedia() with "not supported" anyway) |
 | `AVAudioSession` (routes, ports, options) | 6, 7, 10 | iOS 5's "current hardware" properties |
 | location (`requestWhenInUseAuthorization`) | 8 | starting the updates asks |
 | `NSURL.dataRepresentation` (about: URLs) | 9 | `absoluteString` |
 | base's message pump (kqueue `EVFILT_MACHPORT` on a port, not a port set) | 9 | woken by `EVFILT_USER`; each watched port in a set of its own |
 | base's message pump (`KEVENT_FLAG_IMMEDIATE`, which iOS 6's kernel takes for a wait) | 7 | a zero timeout |
-| the screen's bounds (`UIScreen.bounds`, portrait's before iOS 8) | 8 | turned by the interface's orientation |
+| the screen's bounds (`UIScreen.bounds`, portrait's before iOS 8, and after it for an app of an older SDK) | 8 | turned by the interface's orientation where they are not |
 | memory pressure events (`DISPATCH_SOURCE_TYPE_MEMORYPRESSURE`) | 8 | none |
 | Skia's sRGB by name, variation axes attribute | 9, 11 | the device's RGB, `CTFontCopyVariationAxes` |
 | V8's `OS::ArmUsingHardFloat` (Linux's only) | | soft-float calls, Apple's ARM ABI |
 | `base::Time` explode (a 32-bit `time_t`) | | ICU's, as other 32-bit systems |
+| HEVC in VideoToolbox (`CMVideoFormatDescriptionCreateFromHEVCParameterSets`; the decoder named HEVC on every iOS, which is what tells a page that HEVC plays) | 11 | no HEVC: a site that has both sends H.264 |
 | `VTIsHardwareDecodeSupported` (the GPU process asks it at start) | 11 | H.264 where VideoToolbox's sessions are and the app is not sandboxed (to 1080p) |
 | VideoToolbox's decompression sessions | 8 (private before: iOS 6 has them) | the same functions; an app's sandbox denies the decoder (`iokit-open AppleVXD390UserClient`) |
 | `CMVideoFormatDescriptionCreateFromH264ParameterSets` | 7 | the parameter sets as the format's avcC atom |
@@ -219,6 +241,22 @@ The engine's own calls of what came later, asked first (patches):
 | Dawn's texture cache of an IOSurface shared image | | none (no Dawn without Metal) |
 | CoreVideo's color primaries keys (FFmpeg's frames copied to IOSurfaces) | 9 | no copy (`--disable-gpu-memory-buffer-video-frames`) |
 | a page's view taking the scroll view's gesture recognizers away (the next site's view set `scrollEnabled`) | 6 (iOS 5's scroll view holds its pan recognizer without a reference) | the scroll view keeps them (patch 0068) |
+
+Linked for iOS 5, Venetium is an app of iOS 5's SDK to every later UIKit
+(`LC_VERSION_MIN_IPHONEOS`: version 5.0, sdk 5.0), which keeps such an
+app's world as it was: iOS 7 keeps its window out from under the status
+bar; iOS 8 and later keep the screen's bounds and the keyboard's frame in
+portrait's coordinates however the interface is turned. So "is this iOS
+8?", asked by a method iOS 8 brought, is the wrong question for what an
+old app gets, and what follows the answer may need a later iOS still:
+the keyboard's frame was converted through `UIScreen.coordinateSpace`
+(iOS 8) to the window's `coordinateSpace`, a property UIView has only
+from iOS 12 (through `UIFocusItemContainer`, whose members clang's
+availability warnings do not cover), and the keyboard ended the app on
+iOS 8 to 11: the first tap in a page's text field, or in the address
+bar. The frame is measured in the root view on every iOS, and the
+screen's bounds are turned where they are taller than wide in a
+landscape interface.
 
 iOS 5's `dlsym` calls malloc. A function of compat looked its system
 counterpart up at its first call, and the first contended lock of
@@ -260,6 +298,13 @@ the content layer) as one executable, `Venetium`:
   (`FallbackToSWIfGLES3NotSupported` off), and Skia's shaders through ANGLE's
   translator: a passthrough program counts a fragment shader's samplers as
   the vertex shader's too, which has no texture units on an SGX under iOS 6.
+  Skia's callbacks for finished GPU work need fence syncs to be asked
+  whether the work is done, and OpenGL ES 2.0 through ANGLE has none: a
+  submit then finishes the work (glFinish) and calls them all, but a check
+  that came before one (the raster decoder's, of a canvas's queries, with
+  a flush of the compositor's still to be submitted) asked a fence and
+  ended the process ("Testing sync without sync support", on vkvideo.ru
+  with a video playing). The check does what the submit does (patch 0071).
   In the background (which an app that gives OpenGL ES work is stopped in:
   `gpus_ReturnNotPermittedKillClient`) the pages are hidden (shell/
   vi_application.mm) and the GPU thread parks, its work finished, until the
@@ -279,6 +324,14 @@ the content layer) as one executable, `Venetium`:
 - when iOS closes the app (UIKit's exit()), the tabs are saved and the
   process ends at once (`_exit`): exit()'s static destructors tore down an
   engine whose threads still ran, and each close left a crash report;
+- a run marks its start (`starting` in Venetium's files, gone after a
+  minute in front, or in the background). A start that finds the mark of
+  the run before (it ended in that minute: a crash, or iOS ending the app
+  for memory) puts an empty tab in front of the others instead of opening
+  the selected tab's page again, and says so. A page that ends the app as
+  it loads would else end every run that opens it again, and Venetium
+  could not be started at all (shell/vi_browser.mm's restoreTabs). Not run
+  on a device yet;
 - cookies and the HTTP cache are kept (the profile's Network/Cookies and
   Cache, 80 MB), which content_shell holds in memory only: YouTube's page
   shows its player some 3 s sooner from the cache;
@@ -295,7 +348,19 @@ the content layer) as one executable, `Venetium`:
   and in place of OpenGL ES's shader cache directory (its driver keeps
   shaders.maps locked) a file (shell/vi_main.cc);
 - a 32-bit process's address space runs out before an iPad 2's memory does
-  (some 760 MB below the shared cache, 120 of them the binary), so:
+  (some 760 MB below the shared cache, 120 of them the binary). How much
+  there is depends on the iOS: the shared region starts at 0x30000000 on
+  iOS 6, 0x2C000000 on iOS 7 and 0x20000000 on iOS 8 (a user's A6 device),
+  and on an iPhone 4 with iOS 7 the process's map ends where the region
+  does, at 0x40000000: 704 MB for everything, 435 of them free when the
+  first page starts to load. That A6 device with iOS 8 (1 GB of memory) had
+  the 512 MB below its shared region taken a few seconds after the start,
+  and then got regions above it; whether a device of 512 MB with iOS 8
+  has that room too is not known (the log's line "address space to ..."
+  at the start tells of a device). Two users' logs have that line since:
+  an iPad 4 (A6X, 1 GB) with iOS 6.1.3 and a 1 GB iPhone both have a map
+  to 0x80000000, about 1400 MB of it free at the start, three times an
+  iPhone 4's. So:
   - iOS 6's fonts open only when used. CoreText opens every font file the
     system has, about 150 MB that stay mapped, in three cases:
     - listing the families, which Skia's CoreText font manager did when it
@@ -310,18 +375,34 @@ the content layer) as one executable, `Venetium`:
   - The buffers have smaller limits:
     - media buffered ahead: Android Go's limits, 30 MB of video and 4 MB of
       sound;
-    - the tiles' memory: 48 MB;
-    - the GPU's cache of decoded images: 24 MB.
+    - the tiles' memory: 48 MB on 512 MB, which is 16 screens of an iPad
+      2's; 96 MB on 1 GB, whose screens have up to four times the pixels
+      (with 48 MB an iPad 4's log had "tile memory limits exceeded, some
+      content may not draw" 484 times in three minutes; not run on such a
+      device since); 144 MB on 2 GB and more; 16 MB on 256 MB;
+    - the GPU's cache of decoded images: half the tiles' memory.
   - A VideoToolbox frame's IOSurface is exported as shared memory only when
     its handle crosses mojo.
   - Every 2 s the address space's free room and the RAM the process takes
-    are measured. When either runs low, memory pressure is sent, as iOS's
-    memory warning would be (iOS 5 to 7 tell Chromium of none):
+    are measured. The room is the gaps between the regions and what is
+    left after the last one, up to the map's end, which no call tells:
+    it is found once, as the lowest address above the last region where
+    a page cannot be mapped (a fixed mapping past the end is an invalid
+    address). Without it the A6 device above was told of critical memory
+    pressure every 5 s, with room left above its shared region. When
+    either runs low, memory pressure is sent, as iOS's memory warning
+    would be (iOS 5 to 7 tell Chromium of none):
     - moderate under a 24 MB gap or from a third of the device's RAM: V8
       starts to collect;
     - critical under 12 MB or from 45%: V8 collects the pages' dropped
       ArrayBuffers (a few MB each of YouTube's video), Blink's and the GPU's
       caches let go, and the tabs behind close their pages.
+
+    It is said again after 10 s (critical: 5 s) only of what got worse,
+    the level, 8 MB more in RAM or 8 MB less of room; of what stays as it
+    is, after 60 s (20 s): a heavy page steady above a threshold gains
+    nothing from a collection every 10 s, which on one slow core is the
+    page's own time.
 
     UIKit's memory warning is critical memory pressure too.
     (shell/vi_platform_delegate.mm.)
@@ -351,7 +432,28 @@ the content layer) as one executable, `Venetium`:
     (shell/vi_platform_delegate.mm): late in a long run no 24 MB were left in
     one piece for them, and CoreText wrote through malloc's null. Not iOS 5's
     and 6's, which map the font's file only for an emoji (an emoji theme's
-    was 32 MB on an iPhone 4S).
+    was 32 MB on an iPhone 4S), and not where less than 256 MB are free by
+    then: there a page without emoji keeps the room.
+  - The graphics libraries' malloc zones are one zone that allocates from
+    PartitionAlloc (shell/vi_main.cc). libGFXShared, GPUSupport and the
+    driver (an SGX 535's two) each make a zone of their own, and a zone's
+    first region of small blocks is 8 MB of address space, its first of
+    tiny ones 1 MB (twice that with two cores): on an iPhone 4 four zones
+    held 1 MB between them and reserved 37. Their calls of
+    `malloc_create_zone`, `malloc_set_zone_name` and `malloc_destroy_zone`
+    go through pointers in each library's data, which are set, as dyld
+    loads the library, to functions that give one zone for all: it keeps
+    nothing itself, and its blocks are the default zone's (aligned to 16
+    bytes, as the system's zones' are). libGFXShared makes its zone as it
+    is loaded, before main(), and keeps it. SQLite, which makes a zone of
+    its own on one core ("Sqlite_Heap", another 9 MB for 200 KB), uses the
+    default zone there as on two (patch 0073). Together: malloc's regions
+    take 18 MB instead of 55 on an iPhone 4. `nozone` in Venetium's files
+    leaves the libraries their zones.
+  - The thread pool is a phone's (patch 0072): Chrome for Android's 6
+    threads that stay, not a desktop's 16, each a 1 MB stack. V8 took the
+    pool's size for the number of cores to split a garbage collection
+    among (16 helpers on an A4's one core); it is told the cores.
   - Chromium's low-end mode (`--enable-low-end-device-mode`, which iOS never
     detects): V8 optimizes for size, Skia's caches are halved (48 MB of
     resources, 2 MB of glyph textures), the raster's staging buffers are a
@@ -459,6 +561,32 @@ the content layer) as one executable, `Venetium`:
     files (`tabs.plist`, `history.plist`, `bookmarks.plist`);
   - a page's popup opens as a tab (one opened without a tap is blocked, as
     Chrome blocks it); a link's long press has Open in new tab;
+  - A page's element gone fullscreen has the window to itself: the
+    toolbar and the status bar hide. Where UIKit keeps the view out from
+    under the status bar (before iOS 7, and for an app of an older SDK
+    after), it gives the view the bar's strip only when the interface
+    next turns, so the view takes the application's frame itself, and
+    gives it back the same way (a black strip stayed above the page).
+    A tab left in fullscreen leaves it.
+  - A fullscreen page can hold the interface's orientation, on a phone
+    (shell/vi_platform_delegate.mm's ScreenOrientationDelegate, which
+    Chromium has for Android only): `screen.orientation.lock()`, and
+    Blink's own lock for a video it shows fullscreen
+    (`VideoFullscreenOrientationLock`, Chrome for Android's), so a wide
+    video turns the interface to landscape. The interface is turned by
+    setting the device's orientation (UIDevice's own setter) with only
+    the locked orientations supported; when the lock ends it turns to
+    how the device is held then, which gravity tells (UIKit's
+    accelerometer: UIKit itself says nothing of a device turned to the
+    orientation it was set to). Not tested on a device yet.
+  - Launch images (app/Resources/Default-*.png, made by
+    tools/make-icons.py, named by Info.plist's UILaunchImages): iOS runs
+    an app at a screen's own size only if it has a launch image of that
+    size, and otherwise as on the screen before: 320 by 480 points
+    between black bars on an iPhone 5, a magnified iPhone 5 on an iPhone
+    6, a magnified iPad on an iPad Pro. There is one for 4, 4.7 and 5.5
+    inches and the iPad Pro's 10.5 and 12.9; the first screens need none.
+    Not seen on such a device yet.
 - error pages as Chrome's (venetium-w10m's are Chrome's own), not
   content_shell's line of text (shell/vi_error_page.h). Each has an icon,
   what went wrong per error, what to try, the error's code and Reload.
@@ -554,6 +682,8 @@ layer, which autofill reached; it now takes only its feature list),
   drawn by Blink (in software), V8 without JIT
 - [x] iOS 7 (iPhone 4, 7.1.2): Speedometer 3.0's ten iterations
 - [x] iOS 5 (iPad 1, 5.1.1, 256 MB): starts, light pages (above)
+- [ ] iOS 8 (users' devices): it started and drew pages; the keyboard
+  ended it (fixed above, not confirmed on a device yet)
 - [ ] iOS 9, 12; touch, keyboard, scrolling
 - [x] the Venetium interface (the layout of Chrome for Android, as in
   venetium-w10m): on an iPad 2, the toolbar, menu, tab switcher, new tab
@@ -616,7 +746,13 @@ layer, which autofill reached; it now takes only its feature list),
 - The .deb installs over SSH (`dpkg -i`; its postinst runs `uicache` as
   mobile, without which SpringBoard on iOS 6 neither shows the app nor opens
   its URLs). Its files are then ~mobile/Library/Venetium's, not an app
-  directory's (house_arrest has none): over SSH too.
+  directory's (house_arrest has none): over SSH too. Its preinst looks at
+  the room where /Applications is (the system's partition, unless the
+  jailbreak moved the folder): dpkg unpacks the new files beside the old
+  before it replaces them, so an upgrade wanted 280 MB and failed half
+  way with "No space left on device". The old engine is removed first
+  (140 MB then do), and too little room is said before anything changes
+  (with `df` or `stat`, where the device has either).
 - `engine/venetium_ios/probe/kq_probe.c`: what the device's kqueue does for
   base's message pump; `vi_probe`: base, threads (an IO thread's tasks too),
   thread_local, Rust; `vt_probe.c`: VideoToolbox's functions, a session of an
@@ -634,19 +770,27 @@ layer, which autofill reached; it now takes only its feature list),
   window as `snapshot-101.png` (102, ...), with or without `debug`. It also
   logs the process's memory:
   - resident and virtual size;
-  - the address space by the regions' tags (malloc's, stacks, IOKit's,
-    PartitionAlloc's 253, V8's 255) and its largest gap;
+  - where the address space ends, its regions by their tags (malloc's,
+    stacks, IOKit's, PartitionAlloc's 253, V8's 255) and its largest gap;
   - the first GB by 2 MB, a letter for what holds each (P PartitionAlloc's,
     V V8's, G IOKit's, S stacks, M malloc's, F a file's, A and O other
-    memory, "." nothing), and the gaps of 2 MB and more with their addresses;
-  - the mapped files of 2 MB and more.
+    memory, "." nothing), and the gaps of 2 MB and more with their addresses
+    (the room after the last region too);
+  - the mapped files of 2 MB and more;
+  - malloc's regions of 1 MB and more with what of each is in RAM, and
+    malloc's zones with what each holds.
+
+  At the start one line says where the address space ends, how much of it
+  is free and the device's memory: what a log sent from another device
+  tells of its iOS.
 - `--remote-debugging-port=9222` in the flags file, with `idevice.py forward
   9222 9222`, opens DevTools' protocol to a computer: the layer tree
   (LayerTree.enable, and a change for it to be sent), Runtime.evaluate,
   synthesized gestures (which wait for the page's main thread).
 - `venetium://ui?do=NAME` runs a command of the interface. NAME is one of
   menu, tabs, newtab, home, back, forward, history, bookmarks, settings,
-  find, bookmark, desktop, address, close or dismiss. With SIGUSR1's
+  find, bookmark, desktop, address, close, fullscreen (the window laid out
+  as for a fullscreen page, and back) or dismiss. With SIGUSR1's
   snapshots, a computer sees the interface without touching the screen.
 - When the device has stored too many crash reports, ReportCrash saves no
   more. The report is then only in the system log (`idevice.py syslog`

@@ -19,6 +19,7 @@
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <dispatch/dispatch.h>
+#include <malloc/malloc.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -39,12 +40,15 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "content/browser/screen_orientation/screen_orientation_provider.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/screen_orientation_delegate.h"
 #include "content/public/browser/web_contents.h"
 #include "content/shell/browser/shell.h"
 #include "content/shell/browser/shell_content_browser_client.h"
 #include "content/shell/browser/shell_file_select_helper.h"
+#include "services/device/public/mojom/screen_orientation_lock_types.mojom.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
@@ -75,6 +79,43 @@ uintptr_t ReadWord(uintptr_t address) {
   return value;
 }
 
+// Where the process's address space ends: the kernel's limit for its map,
+// which the regions do not tell. It is the end of the shared region
+// (0x40000000) on an iPhone 4 with iOS 7; iOS 8's and 9's shared regions are
+// larger (from 0x20000000 and 0x1A000000, not 0x2C000000), and a device of
+// theirs with more memory has room above them, which the kernel gives when
+// the room below is taken. Found once: the lowest address above the last
+// region where no page can be mapped (a fixed mapping past the map's end is
+// an invalid address; the pages tried are 64 KB apart, any page size's
+// multiple).
+uint64_t AddressSpaceEnd(uint64_t end_of_last) {
+  static std::atomic<uint64_t> limit{0};
+  if (uint64_t known = limit.load(std::memory_order_relaxed)) {
+    return std::max(known, end_of_last);
+  }
+  constexpr uint64_t kStep = 64 * 1024;
+  uint64_t inside = (end_of_last + kStep - 1) & ~(kStep - 1);
+  uint64_t outside = uint64_t{1} << 32;
+  while (outside > inside) {
+    uint64_t middle = (inside + (outside - inside) / 2) & ~(kStep - 1);
+    vm_address_t at = static_cast<vm_address_t>(middle);
+    kern_return_t result =
+        vm_allocate(mach_task_self(), &at, vm_page_size, VM_FLAGS_FIXED);
+    if (result == KERN_SUCCESS) {
+      vm_deallocate(mach_task_self(), at, vm_page_size);
+    }
+    // (KERN_NO_SPACE: taken meanwhile, so inside as well.)
+    if (result == KERN_SUCCESS || result == KERN_NO_SPACE) {
+      inside = middle + kStep;
+    } else {
+      outside = middle;
+    }
+  }
+  uint64_t end = std::max(outside, end_of_last);
+  limit.store(end, std::memory_order_relaxed);
+  return end;
+}
+
 // Every thread's name and stack (its pc, lr and the frame pointer chain), in
 // the log: what a crash report would say, without one. Each thread is stopped
 // only while its registers and frames are read: nothing that could take a
@@ -100,6 +141,9 @@ void LogAddressSpace() {
   constexpr vm_address_t kStep = 2 * 1024 * 1024;
   std::string map(512, '.');
   std::ostringstream gaps;
+  // malloc's regions of 1 MB and more (the system's zones': 8 MB a region of
+  // small blocks, 1 MB of tiny ones), with what of each is in RAM.
+  std::ostringstream malloc_regions;
   for (;;) {
     vm_size_t size = 0;
     natural_t depth = 0;
@@ -132,6 +176,11 @@ void LogAddressSpace() {
       map[step] = kind;
     }
     by_tag[info.user_tag] += size;
+    if (info.user_tag >= 1 && info.user_tag <= 11 && size >= 1024 * 1024) {
+      malloc_regions << " " << info.user_tag << ":" << size / (1024 * 1024)
+                     << "@0x" << std::hex << address << std::dec << "("
+                     << info.pages_resident * vm_page_size / 1024 << " KB)";
+    }
     if (!info.is_submap) {
       // (A file's pages under its own tag, F.)
       unsigned key = info.external_pager ? 1000 : info.user_tag;
@@ -148,15 +197,25 @@ void LogAddressSpace() {
     end_of_last = address + size;
     address += size;
   }
+  // (The room after the last region, up to the address space's end.)
+  uint64_t end = AddressSpaceEnd(end_of_last);
+  if (end - end_of_last > largest_gap) {
+    largest_gap = end - end_of_last;
+  }
+  if (end - end_of_last >= kStep) {
+    gaps << " " << (end - end_of_last) / (1024 * 1024) << "@0x" << std::hex
+         << end_of_last << std::dec << " (to the end)";
+  }
   std::ostringstream tags;
   for (const auto& [tag, size] : by_tag) {
     if (size >= 4 * 1024 * 1024) {
       tags << " " << tag << ":" << size / (1024 * 1024);
     }
   }
-  LOG(ERROR) << "vi: address space, MB by tag:" << tags.str()
-             << "; file-backed " << file_backed / (1024 * 1024)
-             << "; largest gap " << largest_gap / (1024 * 1024) << " MB";
+  LOG(ERROR) << "vi: address space to 0x" << std::hex << end << std::dec
+             << ", MB by tag:" << tags.str() << "; file-backed "
+             << file_backed / (1024 * 1024) << "; largest gap "
+             << largest_gap / (1024 * 1024) << " MB";
   std::ostringstream resident;
   for (const auto& [tag, pages] : resident_by_tag) {
     if (pages * vm_page_size >= 1024 * 1024) {
@@ -175,6 +234,26 @@ void LogAddressSpace() {
     }
   }
   LOG(ERROR) << "vi: mapped files of 2 MB and more, MB:" << files.str();
+  LOG(ERROR) << "vi: malloc's regions, tag:MB@address (in RAM):"
+             << malloc_regions.str();
+  // malloc's zones: the system's own, behind PartitionAlloc's, and those its
+  // frameworks made for themselves, with what each holds.
+  vm_address_t* zones = nullptr;
+  unsigned zone_count = 0;
+  if (malloc_get_all_zones(mach_task_self(), nullptr, &zones, &zone_count) ==
+      KERN_SUCCESS) {
+    std::ostringstream zone_list;
+    for (unsigned i = 0; i < zone_count; ++i) {
+      malloc_zone_t* zone = reinterpret_cast<malloc_zone_t*>(zones[i]);
+      const char* name = malloc_get_zone_name(zone);
+      malloc_statistics_t stats = {};
+      malloc_zone_statistics(zone, &stats);
+      zone_list << " [" << (name ? name : "?") << " " << stats.blocks_in_use
+                << " blocks, " << stats.size_in_use / 1024 << " KB in use, "
+                << stats.size_allocated / 1024 << " KB allocated]";
+    }
+    LOG(ERROR) << "vi: malloc's zones:" << zone_list.str();
+  }
 }
 
 void LogThreads(const char* why) {
@@ -371,10 +450,12 @@ void HandleDumpSignal() {
   dispatch_resume(source);
 }
 
-// The address space's room: its gaps together, and the largest of them.
+// The address space's room: its gaps together (the room after the last
+// region with them), the largest of them, and where it ends.
 struct AddressSpaceRoom {
   uint64_t free = 0;
   uint64_t largest_gap = 0;
+  uint64_t end = 0;
 };
 
 AddressSpaceRoom MeasureAddressSpace() {
@@ -398,6 +479,13 @@ AddressSpaceRoom MeasureAddressSpace() {
     }
     end_of_last = address + size;
     address += size;
+  }
+  // (And after the last region, up to the address space's end.)
+  room.end = AddressSpaceEnd(end_of_last);
+  if (room.end > end_of_last) {
+    room.free += room.end - end_of_last;
+    room.largest_gap =
+        std::max<uint64_t>(room.largest_gap, room.end - end_of_last);
   }
   return room;
 }
@@ -428,6 +516,11 @@ uint64_t ResidentBytes() {
 // device's memory, critical from 45% (170 and 230 MB of 512). On 256 MB,
 // where the GPU's wired memory takes a larger part, from 28% and 34% (69
 // and 84 MB of an iPad 1's 247: iOS ended it at 90 to 113).
+//
+// Said again soon only of what got worse (the level, 8 MB more in RAM or
+// less of room): a heavy page that stays as it is above a threshold gains
+// nothing from another collection every 10 s, which on one slow core is
+// the page's own time.
 void WatchAddressSpace() {
   static dispatch_source_t timer = dispatch_source_create(
       DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
@@ -446,34 +539,54 @@ void WatchAddressSpace() {
     static const uint64_t moderate_resident =
         little ? physical * 28 / 100 : physical / 3;
     uint64_t resident = ResidentBytes();
+    // (Once, for a log sent from a device: what its iOS leaves a process.)
+    static bool told = false;
+    if (!told) {
+      told = true;
+      LOG(WARNING) << "vi: address space to 0x" << std::hex << room.end
+                   << std::dec << ": " << room.free / kMB
+                   << " MB free at start, largest gap "
+                   << room.largest_gap / kMB << " MB; " << physical / kMB
+                   << " MB of memory, " << resident / kMB << " MB resident";
+    }
+    static base::MemoryPressureLevel last_level =
+        base::MEMORY_PRESSURE_LEVEL_NONE;
+    static uint64_t last_resident = 0;
+    static uint64_t last_free = 0;
     base::MemoryPressureLevel level;
-    base::TimeDelta interval;
     if (room.largest_gap < 12 * kMB || room.free < 48 * kMB ||
         resident > critical_resident) {
       level = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
-      interval = base::Seconds(5);
     } else if (room.largest_gap < 24 * kMB || room.free < 96 * kMB ||
                resident > moderate_resident) {
       level = base::MEMORY_PRESSURE_LEVEL_MODERATE;
-      interval = base::Seconds(10);
     } else {
+      last_level = base::MEMORY_PRESSURE_LEVEL_NONE;
       return;
     }
+    const bool critical = level == base::MEMORY_PRESSURE_LEVEL_CRITICAL;
+    const bool worse = level > last_level ||
+                       resident > last_resident + 8 * kMB ||
+                       room.free + 8 * kMB < last_free;
+    base::TimeDelta interval =
+        worse ? base::Seconds(critical ? 5 : 10)
+              : base::Seconds(critical ? 20 : 60);
     base::TimeTicks now = base::TimeTicks::Now();
     if (!last_notified.is_null() && now - last_notified < interval) {
       return;
     }
     last_notified = now;
+    last_level = level;
+    last_resident = resident;
+    last_free = room.free;
     LOG(WARNING) << "vi: memory low: " << resident / kMB
                  << " MB resident; address space " << room.free / kMB
                  << " MB free, largest gap " << room.largest_gap / kMB
                  << " MB: memory pressure "
-                 << (level == base::MEMORY_PRESSURE_LEVEL_CRITICAL
-                         ? "critical"
-                         : "moderate");
+                 << (critical ? "critical" : "moderate");
     // Critical: the tabs behind close their pages too (vi_browser.h); the
     // log says what holds the address space.
-    if (level == base::MEMORY_PRESSURE_LEVEL_CRITICAL) {
+    if (critical) {
       LogAddressSpace();
       dispatch_async(dispatch_get_main_queue(), ^{
         [[VIBrowserController sharedController] discardBackgroundTabs];
@@ -591,6 +704,16 @@ void ReadColorEmojiEarly() {
   dispatch_after(
       dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
       dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+        // (Where the address space is short from the start, as on iOS 8
+        // with 512 MB, the font's 22 MB stay free for pages without
+        // emoji; one with them maps the font then, if a gap is left.)
+        AddressSpaceRoom room = MeasureAddressSpace();
+        if (room.free < 256 * 1024 * 1024) {
+          LOG(WARNING) << "vi: colour emoji not read ahead: "
+                       << room.free / (1024 * 1024)
+                       << " MB of address space free";
+          return;
+        }
         CTFontRef font =
             CTFontCreateWithName(CFSTR("AppleColorEmoji"), 20, nullptr);
         if (!font) {
@@ -618,10 +741,73 @@ void ReadColorEmojiEarly() {
       });
 }
 
+// A fullscreen page's lock of the screen's orientation: the page's own
+// (screen.orientation.lock(), which a player calls as its video goes
+// fullscreen) or Blink's for a video it shows fullscreen itself (vi_main.cc's
+// VideoFullscreenOrientationLock). The browser turns its interface for it
+// (vi_browser.mm), on a phone, as Chrome for Android does; without this a
+// video in fullscreen stayed upright in a portrait window until the phone
+// was turned by hand.
+class OrientationDelegate : public content::ScreenOrientationDelegate {
+ public:
+  bool FullScreenRequired(content::WebContents* web_contents) override {
+    return true;
+  }
+
+  void Lock(content::WebContents* web_contents,
+            device::mojom::ScreenOrientationLockType lock) override {
+    NSUInteger orientations = 0;
+    switch (lock) {
+      case device::mojom::ScreenOrientationLockType::PORTRAIT_PRIMARY:
+      case device::mojom::ScreenOrientationLockType::NATURAL:
+        orientations = UIInterfaceOrientationMaskPortrait;
+        break;
+      case device::mojom::ScreenOrientationLockType::PORTRAIT_SECONDARY:
+        orientations = UIInterfaceOrientationMaskPortraitUpsideDown;
+        break;
+      case device::mojom::ScreenOrientationLockType::LANDSCAPE_PRIMARY:
+        orientations = UIInterfaceOrientationMaskLandscapeRight;
+        break;
+      case device::mojom::ScreenOrientationLockType::LANDSCAPE_SECONDARY:
+        orientations = UIInterfaceOrientationMaskLandscapeLeft;
+        break;
+      case device::mojom::ScreenOrientationLockType::LANDSCAPE:
+        orientations = UIInterfaceOrientationMaskLandscape;
+        break;
+      case device::mojom::ScreenOrientationLockType::PORTRAIT:
+        orientations = UIInterfaceOrientationMaskPortrait |
+                       UIInterfaceOrientationMaskPortraitUpsideDown;
+        break;
+      case device::mojom::ScreenOrientationLockType::ANY:
+        orientations = UIInterfaceOrientationMaskAll;
+        break;
+      case device::mojom::ScreenOrientationLockType::DEFAULT:
+        break;
+    }
+    [[VIBrowserController sharedController]
+        lockOrientations:orientations
+                forShell:content::Shell::FromWebContents(web_contents)];
+  }
+
+  bool ScreenOrientationProviderSupported(
+      content::WebContents* web_contents) override {
+    return [UIDevice currentDevice].userInterfaceIdiom ==
+           UIUserInterfaceIdiomPhone;
+  }
+
+  void Unlock(content::WebContents* web_contents) override {
+    [[VIBrowserController sharedController]
+        lockOrientations:0
+                forShell:content::Shell::FromWebContents(web_contents)];
+  }
+};
+
 }  // namespace
 
 void ShellPlatformDelegate::Initialize(const gfx::Size& default_window_size) {
   screen_ = std::make_unique<display::ScopedNativeScreen>();
+  static base::NoDestructor<OrientationDelegate> orientation_delegate;
+  ScreenOrientationProvider::SetDelegate(orientation_delegate.get());
   // The ad blocker: its lists (checked off this thread), and a throttle for
   // the frames they block.
   venetium::AdBlock::Get()->Load();

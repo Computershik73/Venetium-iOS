@@ -1,0 +1,127 @@
+diff --git a/device/gamepad/game_controller_data_fetcher_mac.h b/device/gamepad/game_controller_data_fetcher_mac.h
+index 01b0414..863a0f0 100644
+--- a/device/gamepad/game_controller_data_fetcher_mac.h
++++ b/device/gamepad/game_controller_data_fetcher_mac.h
+@@ -26,6 +26,10 @@ class GameControllerDataFetcherMac : public GamepadDataFetcher {
+       delete;
+   ~GameControllerDataFetcherMac() override;
+ 
++  // Whether this iOS has what the fetcher asks of the GameController
++  // framework.
++  static bool IsAvailable();
++
+   // GamepadDataFetcher implementation.
+   void OnAddedToProvider() override;
+   GamepadSource source() override;
+diff --git a/device/gamepad/game_controller_data_fetcher_mac.mm b/device/gamepad/game_controller_data_fetcher_mac.mm
+index 0390303..cfff5b9 100644
+--- a/device/gamepad/game_controller_data_fetcher_mac.mm
++++ b/device/gamepad/game_controller_data_fetcher_mac.mm
+@@ -280,6 +280,22 @@ void GameControllerDataFetcherMac::GameControllerDataFetcherMacImpl::
+   [[NSNotificationCenter defaultCenter] removeObserver:handler];
+ }
+ 
++// What this fetcher asks of a controller came with iOS 13 and 14 (its product
++// category, its haptics, an extended gamepad's menu and home buttons): on
++// an older iOS a connected controller would be sent a message it does not
++// know. The framework itself came with iOS 7, and where it is missing the
++// names of its notifications are NULL (a weak link): registering for them
++// read address 0, which ended the app on iOS 5 and 6 as soon as a page
++// asked for the gamepads. Pages do without being games: a counter's script
++// (Yandex Metrika's) asks, to tell one browser from another.
++// static
++bool GameControllerDataFetcherMac::IsAvailable() {
++  if (@available(iOS 14, *)) {
++    return true;
++  }
++  return false;
++}
++
+ GameControllerDataFetcherMac::GameControllerDataFetcherMac()
+     : impl_(std::make_unique<GameControllerDataFetcherMacImpl>(this)),
+       main_task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()) {}
+diff --git a/device/gamepad/gamepad_platform_data_fetcher.h b/device/gamepad/gamepad_platform_data_fetcher.h
+index 169a7d3..107cc4c 100644
+--- a/device/gamepad/gamepad_platform_data_fetcher.h
++++ b/device/gamepad/gamepad_platform_data_fetcher.h
+@@ -55,7 +55,11 @@ void AddGamepadPlatformDataFetchers(GamepadDataFetcherManager* manager) {
+ 
+ #elif BUILDFLAG(IS_APPLE)
+ 
+-  manager->AddFactory(new GameControllerDataFetcherMac::Factory());
++  // (No fetcher where the system lacks what it uses: the pages are then
++  // told of no gamepads.)
++  if (GameControllerDataFetcherMac::IsAvailable()) {
++    manager->AddFactory(new GameControllerDataFetcherMac::Factory());
++  }
+ #if BUILDFLAG(IS_MAC)
+   manager->AddFactory(new GamepadPlatformDataFetcherMac::Factory());
+   manager->AddFactory(new NintendoDataFetcher::Factory());
+diff --git a/media/base/mac/video_capture_device_avfoundation_helpers.mm b/media/base/mac/video_capture_device_avfoundation_helpers.mm
+index 613f7c2..577f54e 100644
+--- a/media/base/mac/video_capture_device_avfoundation_helpers.mm
++++ b/media/base/mac/video_capture_device_avfoundation_helpers.mm
+@@ -17,6 +17,20 @@ BASE_FEATURE(kUseAVCaptureDeviceTypeContinuity,
+ #endif  // BUILDFLAG(IS_MAC)
+ 
+ NSArray<AVCaptureDevice*>* GetVideoCaptureDevices() {
++#if BUILDFLAG(IS_IOS)
++  // Before iOS 14 no camera is listed. The discovery session and its device
++  // types are iOS 10's: before, a type's name is NULL (a weak import), and
++  // reading it ends the app when a page asks for the media devices
++  // (enumerateDevices(), or getUserMedia(), which lists them first). And the
++  // list's reader asks each device whether it is suspended, which is iOS
++  // 14's to ask. Nothing is lost by it: the shell answers getUserMedia()
++  // with "not supported", so no page captures from a camera.
++  if (@available(iOS 14, *)) {
++  } else {
++    return @[];
++  }
++#endif  // BUILDFLAG(IS_IOS)
++
+   // Camera device types available on all apple platforms.
+   NSArray* captureDeviceTypes = @[ AVCaptureDeviceTypeBuiltInWideAngleCamera ];
+ 
+diff --git a/media/gpu/mac/video_toolbox_video_decoder.cc b/media/gpu/mac/video_toolbox_video_decoder.cc
+index eb72af5..81cedc4 100644
+--- a/media/gpu/mac/video_toolbox_video_decoder.cc
++++ b/media/gpu/mac/video_toolbox_video_decoder.cc
+@@ -105,8 +105,16 @@ bool SupportsAV1() {
+ }
+ 
+ #if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
++// VideoToolbox decodes HEVC from iOS 11 on. Before, the function that makes
++// the format's description of the parameter sets is not there (a weak
++// import, NULL, which a page's HEVC video would have had called); and a
++// decoder that names HEVC here is what tells pages that HEVC plays (a
++// site that has both then sends it instead of H.264).
+ bool SupportsHEVC() {
+-  return base::FeatureList::IsEnabled(media::kPlatformHEVCDecoderSupport);
++  if (__builtin_available(macOS 10.13, iOS 11.0, *)) {
++    return base::FeatureList::IsEnabled(media::kPlatformHEVCDecoderSupport);
++  }
++  return false;
+ }
+ #endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+ 
+diff --git a/net/base/platform_mime_util_apple.mm b/net/base/platform_mime_util_apple.mm
+index c65265e..849b576 100644
+--- a/net/base/platform_mime_util_apple.mm
++++ b/net/base/platform_mime_util_apple.mm
+@@ -58,6 +58,16 @@ bool PlatformMimeUtil::GetPlatformPreferredExtensionForMimeType(
+ void PlatformMimeUtil::GetPlatformExtensionsForMimeType(
+     std::string_view mime_type,
+     std::unordered_set<base::FilePath::StringType>* extensions) const {
++  // UTType is iOS 14's. Before, its class is nil, which the functions above
++  // may message; here the names of its tag classes are NULL too (weak
++  // imports), and are read for the message's arguments, which ends the app:
++  // where a page's file input names the types it accepts (accept="image/*"),
++  // and where a download is given a name. mime_util.cc's own table names
++  // the extensions then.
++  if (@available(iOS 14, macOS 11, *)) {
++  } else {
++    return;
++  }
+   NSArray<UTType*>* types =
+       [UTType typesWithTag:base::SysUTF8ToNSString(mime_type)
+                   tagClass:UTTagClassMIMEType

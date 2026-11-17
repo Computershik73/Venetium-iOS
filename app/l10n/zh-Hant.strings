@@ -384,6 +384,9 @@
 /* vi_error_page.mm */
 "Try:" = "請嘗試以下方法：";
 
+/* vi_browser.mm */
+"Venetium closed unexpectedly: the page was not opened again" = "Venetium 意外關閉：未重新開啟該頁面";
+
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub 上的 Windows 10 Mobile 版 Venetium";
 

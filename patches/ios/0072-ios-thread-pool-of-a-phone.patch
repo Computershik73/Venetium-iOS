@@ -1,0 +1,43 @@
+diff --git a/content/browser/startup_helper.cc b/content/browser/startup_helper.cc
+index cf1b58a..2027929 100644
+--- a/content/browser/startup_helper.cc
++++ b/content/browser/startup_helper.cc
+@@ -49,8 +49,14 @@ std::unique_ptr<base::FieldTrialList> SetUpFieldTrialsAndFeatureList() {
+ 
+ namespace {
+ 
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+ // Mobile config, for iOS see ios/web/app/web_main_loop.cc.
++// (Venetium for iOS, whose browser is this one: a phone's too, not a
++// desktop's sixteen threads. The first of a pool's threads are never given
++// back, and V8 took the pool's size for the number of cores it may split a
++// garbage collection among (gin/v8_platform.cc): on an A4's one core that
++// was sixteen 1 MB stacks of a 32-bit address space, and up to sixteen tasks
++// taking turns with the page's main thread.)
+ constexpr size_t kThreadPoolDefaultMin = 6;
+ constexpr size_t kThreadPoolMax = 8;
+ constexpr double kThreadPoolCoresMultiplier = 0.6;
+diff --git a/gin/v8_platform.cc b/gin/v8_platform.cc
+index d68dd80..f185b75 100644
+--- a/gin/v8_platform.cc
++++ b/gin/v8_platform.cc
+@@ -273,7 +273,18 @@ int V8Platform::NumberOfWorkerThreads() {
+   // blocking tasks is an upper bound.
+   const size_t num_foreground_workers =
+       base::ThreadPoolInstance::Get()->GetMaxConcurrentForegroundTasks();
++#if BUILDFLAG(IS_IOS)
++  // Venetium for iOS: no more than the cores. V8 splits a collection's work
++  // (scavenging, marking, compacting) among this many helpers and the main
++  // thread; more helpers than cores only take turns, with what running in
++  // parallel costs (the pool has more threads than cores, for those that
++  // wait on files).
++  const size_t cores =
++      static_cast<size_t>(std::max(1, base::SysInfo::NumberOfProcessors()));
++  return std::max(1, static_cast<int>(std::min(num_foreground_workers, cores)));
++#else
+   return std::max(1, static_cast<int>(num_foreground_workers));
++#endif
+ }
+ 
+ void V8Platform::PostTaskOnWorkerThreadImpl(

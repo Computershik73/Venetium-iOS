@@ -1,0 +1,16 @@
+diff --git a/third_party/sqlite/src/amalgamation/sqlite3.c b/third_party/sqlite/src/amalgamation/sqlite3.c
+index 8e34b26..0a78441 100644
+--- a/third_party/sqlite/src/amalgamation/sqlite3.c
++++ b/third_party/sqlite/src/amalgamation/sqlite3.c
+@@ -28097,7 +28097,10 @@ static int sqlite3MemInit(void *NotUsed){
+   len = sizeof(cpuCount);
+   /* One usually wants to use hw.activecpu for MT decisions, but not here */
+   sysctlbyname("hw.ncpu", &cpuCount, &len, NULL, 0);
+-  if( cpuCount>1 ){
++  /* Venetium for iOS: the process's zone (PartitionAlloc's) on one core too.
++  ** A zone of SQLite's own reserves 9 MB of a 32-bit address space (a region
++  ** of small blocks, one of tiny ones) for the 200 KB it holds. */
++  if( cpuCount>1 || sizeof(void*)==4 ){
+     /* defer MT decisions to system malloc */
+     _sqliteZone_ = malloc_default_zone();
+   }else{

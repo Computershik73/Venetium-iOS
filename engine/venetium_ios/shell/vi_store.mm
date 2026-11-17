@@ -598,6 +598,18 @@ NSString* HostOf(NSString* url) {
   return [[saved objectForKey:@"selected"] integerValue];
 }
 
+- (BOOL)lastRunEndedAtStart {
+  return [self hasEngineFile:@"starting"];
+}
+
+- (void)beginStart {
+  [self setEngineFile:@"starting" present:YES];
+}
+
+- (void)endStart {
+  [self setEngineFile:@"starting" present:NO];
+}
+
 - (void)addRecentlyClosed:(NSString*)url title:(NSString*)title {
   if (!url.length || [url isEqualToString:@"about:blank"]) {
     return;

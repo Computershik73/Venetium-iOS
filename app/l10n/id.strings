@@ -384,6 +384,9 @@
 /* vi_error_page.mm */
 "Try:" = "Coba:";
 
+/* vi_browser.mm */
+"Venetium closed unexpectedly: the page was not opened again" = "Venetium tertutup secara tidak terduga: halaman tidak dibuka lagi";
+
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium untuk Windows 10 Mobile di GitHub";
 

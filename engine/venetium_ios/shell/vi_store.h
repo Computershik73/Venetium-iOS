@@ -122,6 +122,15 @@
 - (NSArray*)savedTabs;
 - (NSInteger)savedSelectedTab;
 
+// Whether the run before this one ended in its first minute in front (a
+// crash, or iOS ending the app for memory): what a page that ends the app
+// as it loads does to every run that opens it again. Asked before
+// beginStart, which marks this run's start (a file, "starting"); endStart
+// takes the mark away: after that minute, or in the background.
+- (BOOL)lastRunEndedAtStart;
+- (void)beginStart;
+- (void)endStart;
+
 // Tabs closed lately (the menu's "Recent tabs"), newest first, as pages.
 - (void)addRecentlyClosed:(NSString*)url title:(NSString*)title;
 - (void)removeRecentlyClosed:(NSString*)url;

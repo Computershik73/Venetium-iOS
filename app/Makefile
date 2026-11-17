@@ -59,7 +59,7 @@ after-stage::
 
 before-package::
 	@chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN"
-	@for script in postinst; do \
+	@for script in preinst postinst; do \
 	   [ -f "$(THEOS_STAGING_DIR)/DEBIAN/$$script" ] && \
 	     chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN/$$script"; \
 	 done; true

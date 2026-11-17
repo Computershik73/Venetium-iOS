@@ -67,6 +67,11 @@ class Shell;
 - (void)attachContentsOfShell:(content::Shell*)shell;
 - (void)updateShell:(content::Shell*)shell;
 - (void)setFullscreen:(BOOL)fullscreen forShell:(content::Shell*)shell;
+// A fullscreen page's lock of the interface's orientation (a video's, or
+// screen.orientation.lock()): the orientations it allows, a
+// UIInterfaceOrientationMask, or 0 to follow the device again.
+- (void)lockOrientations:(NSUInteger)orientations
+                forShell:(content::Shell*)shell;
 - (void)findReplyForShell:(content::Shell*)shell
                   matches:(int)matches
                    active:(int)active;
