@@ -12,17 +12,24 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <dirent.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
+#include <libkern/OSCacheControl.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 #include <mach/mach.h>
 #include <malloc/malloc.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <string>
@@ -399,6 +406,228 @@ void UseGraphicsZoneIn(const struct mach_header* header, intptr_t slide) {
 }
 #endif  // !defined(__LP64__)
 
+// --- Whether the kernel runs code the process writes ------------------------
+//
+// V8's compilers write ARM code into pages that are writable and executable
+// at once, which Apple's kernel does not give a process: asked for both, it
+// makes the page writable only and says nothing (vm_map_enter and
+// vm_map_protect drop the execute bit, but for the one region a process with
+// the dynamic-codesigning entitlement maps with MAP_JIT), and the first
+// compiled code that runs is a fault at its own address. A jailbreak's kernel
+// patches take that out, but not every jailbreak's: an iPhone 4S with iOS
+// 8.4.1 ended so five times, four of them in a regular expression's compiled
+// code (SIGBUS, KERN_PROTECTION_FAILURE, the pc at the fault's address), and
+// not once with the JIT turned off in the settings.
+//
+// So at the start a page is mapped as V8's are and code in it is run, with
+// the fault caught: where it faults, V8 gets --jitless, as from the settings.
+// What else such a kernel lets a process do (the one MAP_JIT region; a page
+// written first and made executable after) is tried too, for the log: a JIT
+// for such a device would have to go one of those ways. Those two run in a
+// child process each, as probe/jit_probe.c runs them: the kernel's code
+// signing may end a process that runs a page it did not sign, which no
+// handler catches.
+#if defined(__arm__)
+
+#ifndef MAP_JIT
+#define MAP_JIT 0x800
+#endif
+
+constexpr size_t kCodeProbeSize = 16384;
+
+// What a way of mapping code came to.
+enum CodeProbe {
+  kCodeRuns = 0,
+  kCodeRefused = 1,  // The mapping, or the change of its protection.
+  kCodeFaults = 2,
+  kCodeWrong = 3,     // It ran, and returned something else.
+  kCodeRunsOnce = 10,  // MAP_JIT: one such region, no second.
+};
+
+sigjmp_buf g_code_probe_jump;
+
+void CodeProbeFault(int) {
+  siglongjmp(g_code_probe_jump, 1);
+}
+
+// ARM (not Thumb), as V8's code is: mov r0, #value; bx lr.
+void WriteCode(void* memory, int value) {
+  uint32_t* code = static_cast<uint32_t*>(memory);
+  code[0] = 0xE3A00000u | static_cast<uint32_t>(value & 0xFF);
+  code[1] = 0xE12FFF1Eu;
+  sys_icache_invalidate(code, 8);
+}
+
+bool Runs(void* memory, int value) {
+  return reinterpret_cast<int (*)()>(memory)() == value;
+}
+
+// As V8 maps a code page: writable and executable at once.
+int MappedRwx() {
+  void* memory = mmap(nullptr, kCodeProbeSize,
+                      PROT_READ | PROT_WRITE | PROT_EXEC,
+                      MAP_PRIVATE | MAP_ANON, -1, 0);
+  if (memory == MAP_FAILED) {
+    return kCodeRefused;
+  }
+  WriteCode(memory, 42);
+  const int result = Runs(memory, 42) ? kCodeRuns : kCodeWrong;
+  munmap(memory, kCodeProbeSize);
+  return result;
+}
+
+// Or as it reserves one, and makes it so when it is used.
+int MadeRwx() {
+  void* memory = mmap(nullptr, kCodeProbeSize, PROT_NONE,
+                      MAP_PRIVATE | MAP_ANON, -1, 0);
+  if (memory == MAP_FAILED) {
+    return kCodeRefused;
+  }
+  int result = kCodeRefused;
+  if (mprotect(memory, kCodeProbeSize,
+               PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
+    WriteCode(memory, 43);
+    result = Runs(memory, 43) ? kCodeRuns : kCodeWrong;
+  }
+  munmap(memory, kCodeProbeSize);
+  return result;
+}
+
+// The region a process with the dynamic-codesigning entitlement may map
+// writable and executable (which the .deb's binary is signed with), and
+// whether there may be a second.
+int MappedJit() {
+  void* memory = mmap(nullptr, kCodeProbeSize,
+                      PROT_READ | PROT_WRITE | PROT_EXEC,
+                      MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+  if (memory == MAP_FAILED) {
+    return kCodeRefused;
+  }
+  WriteCode(memory, 44);
+  if (!Runs(memory, 44)) {
+    return kCodeWrong;
+  }
+  void* second = mmap(nullptr, kCodeProbeSize,
+                      PROT_READ | PROT_WRITE | PROT_EXEC,
+                      MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+  return second == MAP_FAILED ? kCodeRunsOnce : kCodeRuns;
+}
+
+// A page written, then made executable; and again, as a JIT patches the code
+// it made.
+int WrittenThenExecutable() {
+  void* memory = mmap(nullptr, kCodeProbeSize, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANON, -1, 0);
+  if (memory == MAP_FAILED) {
+    return kCodeRefused;
+  }
+  WriteCode(memory, 45);
+  if (mprotect(memory, kCodeProbeSize, PROT_READ | PROT_EXEC) != 0) {
+    return kCodeRefused;
+  }
+  if (!Runs(memory, 45)) {
+    return kCodeWrong;
+  }
+  if (mprotect(memory, kCodeProbeSize, PROT_READ | PROT_WRITE) != 0) {
+    return kCodeRefused;
+  }
+  WriteCode(memory, 46);
+  if (mprotect(memory, kCodeProbeSize, PROT_READ | PROT_EXEC) != 0) {
+    return kCodeRefused;
+  }
+  return Runs(memory, 46) ? kCodeRuns : kCodeWrong;
+}
+
+// |test|'s result, or kCodeFaults where it faulted (its page stays mapped
+// then: 16 KB).
+int WithoutFault(int (*test)()) {
+  struct sigaction caught = {};
+  caught.sa_handler = &CodeProbeFault;
+  sigemptyset(&caught.sa_mask);
+  struct sigaction bus = {};
+  struct sigaction segv = {};
+  struct sigaction ill = {};
+  sigaction(SIGBUS, &caught, &bus);
+  sigaction(SIGSEGV, &caught, &segv);
+  sigaction(SIGILL, &caught, &ill);
+  volatile int result = kCodeFaults;
+  if (sigsetjmp(g_code_probe_jump, 1) == 0) {
+    result = test();
+  }
+  sigaction(SIGBUS, &bus, nullptr);
+  sigaction(SIGSEGV, &segv, nullptr);
+  sigaction(SIGILL, &ill, nullptr);
+  return result;
+}
+
+std::string CodeProbeWord(int result) {
+  switch (result) {
+    case kCodeRuns:
+      return "runs";
+    case kCodeRefused:
+      return "refused";
+    case kCodeFaults:
+      return "faults";
+    case kCodeWrong:
+      return "runs wrong";
+    case kCodeRunsOnce:
+      return "runs, one region only";
+  }
+  return "exit " + std::to_string(result);
+}
+
+// |test| in a child process (which an app's sandbox does not let it make).
+std::string InChild(int (*test)()) {
+  const pid_t child = fork();
+  if (child < 0) {
+    return "no child process";
+  }
+  if (child == 0) {
+    alarm(3);
+    _exit(WithoutFault(test));
+  }
+  int status = 0;
+  pid_t waited;
+  do {
+    waited = waitpid(child, &status, 0);
+  } while (waited < 0 && errno == EINTR);
+  if (waited != child) {
+    return "child lost";
+  }
+  if (WIFSIGNALED(status)) {
+    return "ended by signal " + std::to_string(WTERMSIG(status));
+  }
+  return CodeProbeWord(WEXITSTATUS(status));
+}
+
+// Whether V8 may compile; |report| is what was tried, where it may not.
+// |pretend| has it found that it may not, on a device where it may (the
+// file nocode in Venetium's documents: for trying this path).
+bool KernelRunsWrittenCode(bool pretend, std::string* report) {
+  const int mapped = WithoutFault(&MappedRwx);
+  const int made = WithoutFault(&MadeRwx);
+  if (mapped == kCodeRuns && made == kCodeRuns && !pretend) {
+    return true;
+  }
+  *report = "mapped rwx: " + CodeProbeWord(mapped) +
+            "; made rwx: " + CodeProbeWord(made) +
+            "; MAP_JIT: " + InChild(&MappedJit) +
+            "; written, then made executable: " +
+            InChild(&WrittenThenExecutable);
+  if (pretend) {
+    *report += " (nocode)";
+  }
+  return false;
+}
+
+#else  // defined(__arm__)
+
+bool KernelRunsWrittenCode(bool pretend, std::string* report) {
+  return true;
+}
+
+#endif  // defined(__arm__)
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -560,10 +789,19 @@ int main(int argc, char** argv) {
   if (!IsPad()) {
     args.push_back("--enable-blink-features=VideoFullscreenOrientationLock");
   }
-  // V8 compiles JavaScript to ARM code (a jailbroken device lets a process map
-  // memory writable and then executable: probe/jit_probe.c); jitless, where it
-  // does not, has it interpret instead.
-  if (!documents.empty() && HasDocument(documents, "jitless")) {
+  // V8 compiles JavaScript to ARM code where the kernel runs code a process
+  // writes (a jailbroken device's, with the patches for it: above), and
+  // interprets it instead where it does not, or with jitless in Venetium's
+  // documents (the settings' switch). The platform delegate logs what was
+  // found, and the settings show the switch off.
+  static std::string no_jit;
+  const bool runs_code = KernelRunsWrittenCode(
+      !documents.empty() && HasDocument(documents, "nocode"), &no_jit);
+  if (!runs_code) {
+    setenv("VI_NO_JIT", no_jit.c_str(), 1);
+  }
+  if (!runs_code ||
+      (!documents.empty() && HasDocument(documents, "jitless"))) {
     args.push_back("--js-flags=--jitless");
   }
   // flags: more switches, one a line (as chrome://flags' would be), after

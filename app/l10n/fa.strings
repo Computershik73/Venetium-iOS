@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "دکمه صفحه اصلی آن را باز می‌کند.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT در دسترس نیست: این جیلبریک به برنامه اجازه نمی‌دهد کدی را که تولید می‌کند اجرا کند.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "صفحه موجود در %@ بار نشد.";
 

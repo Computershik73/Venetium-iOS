@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "Nút Trang chủ sẽ mở trang này.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "Không dùng được JIT: bản jailbreak này không cho phép ứng dụng chạy mã do nó tạo ra.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Không thể tải trang tại %@.";
 

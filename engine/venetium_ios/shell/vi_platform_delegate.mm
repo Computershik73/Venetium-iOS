@@ -548,6 +548,13 @@ void WatchAddressSpace() {
                    << " MB free at start, largest gap "
                    << room.largest_gap / kMB << " MB; " << physical / kMB
                    << " MB of memory, " << resident / kMB << " MB resident";
+      // (vi_main.cc's finding, where V8 was started without its JIT for
+      // it.)
+      if (const char* no_jit = getenv("VI_NO_JIT")) {
+        LOG(WARNING) << "vi: the kernel does not run code the process "
+                        "writes, so V8 interprets ("
+                     << no_jit << ")";
+      }
     }
     static base::MemoryPressureLevel last_level =
         base::MEMORY_PRESSURE_LEVEL_NONE;

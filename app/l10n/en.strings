@@ -331,6 +331,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "The Home button opens it.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "The JIT is unavailable: this jailbreak does not let an app run the code it generates.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "The page at %@ could not be loaded.";
 

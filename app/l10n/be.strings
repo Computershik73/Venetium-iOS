@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "Яе адкрывае кнопка галоўнай старонкі.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT недаступны: гэты джэйлбрэйк не дазваляе праграме выконваць код, які яна стварае.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Не ўдалося загрузіць старонку па адрасе %@.";
 

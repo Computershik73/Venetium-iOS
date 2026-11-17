@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "輕觸首頁按鈕即可開啟這個網頁。";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT 無法使用：此越獄不允許 App 執行其產生的程式碼。";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "無法載入位於 %@ 的網頁。";
 

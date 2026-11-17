@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "לחצן דף הבית פותח אותו.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT אינו זמין: ה-jailbreak הזה אינו מאפשר ליישום להריץ קוד שהוא יוצר.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "לא ניתן היה לטעון את הדף בכתובת %@.";
 

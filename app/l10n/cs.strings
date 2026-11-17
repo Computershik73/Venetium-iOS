@@ -325,6 +325,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "Otevírá ji tlačítko Domů.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT není k dispozici: tento jailbreak nedovoluje aplikaci spouštět kód, který generuje.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Stránku na adrese %@ nelze načíst.";
 

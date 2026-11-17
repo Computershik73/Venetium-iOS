@@ -324,6 +324,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "Uni bosh sahifa tugmasi ochadi.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT mavjud emas: bu jeylbreyk ilovaga o‘zi yaratgan kodni bajarishga ruxsat bermaydi.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@ manzilidagi sahifani yuklab bo‘lmadi.";
 

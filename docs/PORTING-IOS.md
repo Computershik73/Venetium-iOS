@@ -696,11 +696,32 @@ layer, which autofill reached; it now takes only its feature list),
   untrusted-root.badssl.com through.
 - [ ] the address bar at the bottom, the toolbar hidden while scrolling
 - [x] V8's JIT on a jailbroken device (iPad 2, iOS 6.1.3): code pages
-  mapped RW, then RX, without MAP_JIT (one region per process on iOS:
-  PartitionAlloc's and V8's own mappings skip it on 32-bit iOS); r9 not
-  callee-saved (Apple's ABI); Wasm code without a CodeRange; the snapshot's
-  builtins call C soft-float (`arm_float_abi = "softfp"`: else
-  Math.sin(1) is 1, jitless too). `Documents/jitless` turns it off
+  writable and executable at once, without MAP_JIT (one region per process
+  on iOS: PartitionAlloc's and V8's own mappings skip it on 32-bit iOS);
+  r9 not callee-saved (Apple's ABI); Wasm code without a CodeRange; the
+  snapshot's builtins call C soft-float (`arm_float_abi = "softfp"`: else
+  Math.sin(1) is 1, jitless too). `Documents/jitless` turns it off.
+
+  Not every jailbreak's kernel gives a page both. Apple's drops the
+  execute bit of a page asked to be writable too, and says nothing
+  (`vm_map_enter`, `vm_map_protect`; but for the one region a process
+  with the dynamic-codesigning entitlement maps with MAP_JIT), so the
+  first compiled code that runs is a fault at its own address. A
+  jailbreak's kernel patches take that out; an iPhone 4S's with iOS 8.4.1
+  did not: five crash reports, SIGBUS (KERN_PROTECTION_FAILURE) with the
+  pc at the fault's address, four of them called from
+  `RegExpImpl::IrregexpExecRaw`, and none with the JIT off. So main()
+  maps a page both ways V8 does and runs code in it with the fault caught
+  (shell/vi_main.cc): where it faults, V8 is started `--jitless`, and the
+  settings' switch is off and says why. What else such a kernel allows
+  (the MAP_JIT region, a page written first and made executable after) is
+  tried in child processes, as probe/jit_probe.c does, and logged with
+  the rest: "vi: the kernel does not run code the process writes, so V8
+  interprets (...)". A JIT for such a device would go one of those ways:
+  V8 has neither for 32-bit ARM. `nocode` in Venetium's files pretends the
+  fault, for trying this where there is none. The check's logic was run
+  on the build machine (x86 code in place of ARM's, with and without
+  PROT_EXEC); on a device, not yet
 - [x] FFmpeg (H.264, AAC, MP3) for 32-bit ARM iOS with its ARM assembly
   (NEON, VFP, ARMv6, in Thumb-2: `tools/gen-ffmpeg-config.py` puts iOS
   arm64's configuration and Linux arm-neon's together, without .arch and

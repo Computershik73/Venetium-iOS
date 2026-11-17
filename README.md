@@ -40,9 +40,11 @@ Android's interface drawn natively in UIKit.
   (PowerVR SGX).
 - **Video**: H.264 on the hardware decoder (VideoToolbox, iOS 6 and later),
   FFmpeg with its ARM NEON code for the rest (H.264, AAC, MP3).
-- **JavaScript JIT**: V8's compilers on a jailbroken device (code pages
-  mapped writable, then executable); `jitless` in Venetium's folder turns
-  it off.
+- **JavaScript JIT**: V8's compilers on a jailbroken device whose kernel
+  runs code a process writes (code pages writable and executable at once).
+  Venetium checks that when it starts, and has V8 interpret where it does
+  not; `jitless` in Venetium's folder (the settings' switch) turns the JIT
+  off anywhere.
 - **Tabs and history are kept** across starts; tabs behind the selected one
   give their page back to the system when memory runs low, and load it again
   when shown.
@@ -102,6 +104,10 @@ builds on the same Chromium change only the last number.
   runs; an iPhone 4S on iOS 6 (whose mapped system files are larger than iOS
   7's) ran out during Speedometer 3.0. Each fix so far is in
   [docs/PORTING-IOS.md](docs/PORTING-IOS.md).
+- **Jailbreaks whose kernel does not run generated code** (a user's iPhone
+  4S on iOS 8.4.1): no JIT there. JavaScript is interpreted, several times
+  slower, and WebAssembly is off. The log's line "the kernel does not run
+  code the process writes" says what was tried.
 - YouTube's fullscreen player has a reported problem on an iPhone 4S, not
   reproduced yet.
 

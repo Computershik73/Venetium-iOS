@@ -325,6 +325,9 @@
 /* vi_settings.mm */
 "The Home button opens it." = "Ανοίγει με το κουμπί αρχικής σελίδας.";
 
+/* vi_settings.mm */
+"The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "Το JIT δεν είναι διαθέσιμο: αυτό το jailbreak δεν επιτρέπει σε μια εφαρμογή να εκτελεί τον κώδικα που παράγει.";
+
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Δεν ήταν δυνατή η φόρτωση της σελίδας στη διεύθυνση %@.";
 

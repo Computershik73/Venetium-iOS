@@ -988,6 +988,17 @@ const std::vector<Section>& Sections() {
                              @"since Venetium started: %d."),
                            venetium::AdBlock::Get()->blocked_count()];
     case kEngine:
+      // (Why the JIT's switch is off and stays so, where vi_main.cc found
+      // that the kernel does not run code the process writes.)
+      if (getenv("VI_NO_JIT")) {
+        return [NSString
+            stringWithFormat:@"%@ %@",
+                             L(@"These take effect when Venetium starts "
+                               @"again."),
+                             L(@"The JIT is unavailable: this jailbreak "
+                               @"does not let an app run the code it "
+                               @"generates.")];
+      }
       return L(@"These take effect when Venetium starts again.");
     default:
       return nil;
@@ -1082,11 +1093,16 @@ const std::vector<Section>& Sections() {
                                        (unsigned long)[store certExceptions]
                                            .count]);
       break;
-    case kJit:
+    case kJit: {
+      const BOOL unavailable = getenv("VI_NO_JIT") != nullptr;
       cell.textLabel.text = L(@"JavaScript JIT");
-      cell.accessoryView =
-          [self switchFor:row on:![store hasEngineFile:@"jitless"]];
+      UISwitch* toggle =
+          [self switchFor:row
+                       on:!unavailable && ![store hasEngineFile:@"jitless"]];
+      toggle.enabled = !unavailable;
+      cell.accessoryView = toggle;
       break;
+    }
     case kHardwareGraphics:
       cell.textLabel.text = L(@"Hardware graphics");
       cell.accessoryView =
