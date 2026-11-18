@@ -29,6 +29,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -419,14 +420,23 @@ void UseGraphicsZoneIn(const struct mach_header* header, intptr_t slide) {
 // code (SIGBUS, KERN_PROTECTION_FAILURE, the pc at the fault's address), and
 // not once with the JIT turned off in the settings.
 //
-// So at the start a page is mapped as V8's are and code in it is run, with
-// the fault caught: where it faults, V8 gets --jitless, as from the settings.
+// So at the start a page is mapped as V8's are and code in it is run: where
+// that fails, V8 gets --jitless, as from the settings. Each way runs in a
+// child process of its own, given a deadline. 150.7871.222.4 ran them in the
+// process itself, with the fault caught, and on that iPhone 4S a page made
+// writable and executable by mprotect() did not fault once and for all: the
+// instruction faulted again and again where it stood (some 45,000 page
+// faults a second, no signal), the main thread never came back, and iOS
+// ended the app for not starting in 20 s, at every start. A child that has
+// not answered by the deadline is ended, and its way counts as code that
+// does not run; the kernel's code signing may also end a child outright,
+// which no handler catches.
+//
 // What else such a kernel lets a process do (the one MAP_JIT region; a page
-// written first and made executable after) is tried too, for the log: a JIT
-// for such a device would have to go one of those ways. Those two run in a
-// child process each, as probe/jit_probe.c runs them: the kernel's code
-// signing may end a process that runs a page it did not sign, which no
-// handler catches.
+// written first and made executable after) is tried then too, for the log:
+// a JIT for such a device would go one of those ways. The answer is kept
+// for the boot (the file codecheck in Venetium's documents), so a deadline
+// is waited for once a boot, not at every start.
 #if defined(__arm__)
 
 #ifndef MAP_JIT
@@ -576,53 +586,166 @@ std::string CodeProbeWord(int result) {
   return "exit " + std::to_string(result);
 }
 
-// |test| in a child process (which an app's sandbox does not let it make).
-std::string InChild(int (*test)()) {
-  const pid_t child = fork();
-  if (child < 0) {
-    return "no child process";
+// A way of mapping code, tried in a child process (which an app's sandbox
+// does not let it make: there the JIT is left as the settings have it).
+struct CodeProbeChild {
+  int (*test)() = nullptr;
+  pid_t pid = -1;
+  std::string result;  // Empty while it runs.
+};
+
+void StartCodeProbe(CodeProbeChild* child) {
+  child->pid = fork();
+  if (child->pid == 0) {
+    // (Only if the parent is gone: it ends the child at the deadline.)
+    alarm(10);
+    _exit(WithoutFault(child->test));
   }
-  if (child == 0) {
-    alarm(3);
-    _exit(WithoutFault(test));
+  if (child->pid < 0) {
+    child->result = "no child process";
   }
-  int status = 0;
-  pid_t waited;
-  do {
-    waited = waitpid(child, &status, 0);
-  } while (waited < 0 && errno == EINTR);
-  if (waited != child) {
-    return "child lost";
-  }
+}
+
+std::string CodeProbeStatus(int status) {
   if (WIFSIGNALED(status)) {
     return "ended by signal " + std::to_string(WTERMSIG(status));
   }
   return CodeProbeWord(WEXITSTATUS(status));
 }
 
-// Whether V8 may compile; |report| is what was tried, where it may not.
-// |pretend| has it found that it may not, on a device where it may (the
-// file nocode in Venetium's documents: for trying this path).
-bool KernelRunsWrittenCode(bool pretend, std::string* report) {
-  const int mapped = WithoutFault(&MappedRwx);
-  const int made = WithoutFault(&MadeRwx);
-  if (mapped == kCodeRuns && made == kCodeRuns && !pretend) {
+// Whether |child| has ended (and its result is in), without waiting.
+bool CodeProbeEnded(CodeProbeChild* child) {
+  if (!child->result.empty()) {
     return true;
   }
-  *report = "mapped rwx: " + CodeProbeWord(mapped) +
-            "; made rwx: " + CodeProbeWord(made) +
-            "; MAP_JIT: " + InChild(&MappedJit) +
-            "; written, then made executable: " +
-            InChild(&WrittenThenExecutable);
+  int status = 0;
+  const pid_t ended = waitpid(child->pid, &status, WNOHANG);
+  if (ended == child->pid) {
+    child->result = CodeProbeStatus(status);
+  } else if (ended < 0 && errno != EINTR) {
+    child->result = "child lost";
+  }
+  return !child->result.empty();
+}
+
+// Waits for |children| up to |deadline_ms|; one that is still running then
+// is ended, and its way "hangs".
+void WaitForCodeProbes(const std::vector<CodeProbeChild*>& children,
+                       int deadline_ms) {
+  constexpr int kStepMs = 2;
+  for (int waited_ms = 0;; waited_ms += kStepMs) {
+    bool running = false;
+    for (CodeProbeChild* child : children) {
+      running |= !CodeProbeEnded(child);
+    }
+    if (!running || waited_ms >= deadline_ms) {
+      break;
+    }
+    usleep(kStepMs * 1000);
+  }
+  for (CodeProbeChild* child : children) {
+    if (!child->result.empty()) {
+      continue;
+    }
+    kill(child->pid, SIGKILL);
+    // (Reaped if it ends soon; a child the kernel would not let end is left,
+    // not waited for.)
+    for (int waited_ms = 0; waited_ms < 500 && !CodeProbeEnded(child);
+         waited_ms += kStepMs) {
+      usleep(kStepMs * 1000);
+    }
+    child->result = "hangs";
+  }
+}
+
+// The boot's time (kern.boottime), which a kept answer must have: another
+// boot may have the jailbreak's patches, or others.
+long BootTime() {
+  struct timeval boot = {};
+  size_t size = sizeof(boot);
+  if (sysctlbyname("kern.boottime", &boot, &size, nullptr, 0) != 0) {
+    return 0;
+  }
+  return boot.tv_sec;
+}
+
+// The answer kept in |path| for this boot, if there is one.
+bool KeptCodeCheck(const std::string& path, long boot, std::string* report) {
+  FILE* file = fopen(path.c_str(), "r");
+  if (!file) {
+    return false;
+  }
+  char line[1024] = {};
+  bool kept = false;
+  if (fgets(line, sizeof(line), file) &&
+      strtol(line, nullptr, 10) == boot && fgets(line, sizeof(line), file)) {
+    std::string kept_report(line);
+    while (!kept_report.empty() && kept_report.back() == '\n') {
+      kept_report.pop_back();
+    }
+    *report = kept_report + " (found earlier since the device started)";
+    kept = true;
+  }
+  fclose(file);
+  return kept;
+}
+
+// Whether V8 may compile; |report| is what was tried, where it may not.
+// |documents| keeps the answer for the boot (none if empty). |pretend| has
+// it find that it may not, on a device where it may (the file nocode in
+// Venetium's documents: for trying this path).
+bool KernelRunsWrittenCode(const std::string& documents,
+                           bool pretend,
+                           std::string* report) {
+  const std::string kept_path =
+      documents.empty() ? std::string() : documents + "/codecheck";
+  const long boot = BootTime();
+  if (!pretend && boot && !kept_path.empty() &&
+      KeptCodeCheck(kept_path, boot, report)) {
+    return false;
+  }
+  // V8's ways first, and only they on a device whose kernel runs both (they
+  // end in a few milliseconds there). The deadline is for a kernel that
+  // would never answer: a child is quick even on an A4 at the start.
+  CodeProbeChild mapped;
+  mapped.test = &MappedRwx;
+  CodeProbeChild made;
+  made.test = &MadeRwx;
+  StartCodeProbe(&mapped);
+  StartCodeProbe(&made);
+  WaitForCodeProbes({&mapped, &made}, 3000);
+  if (mapped.result == "no child process" || made.result == "no child process") {
+    return true;
+  }
+  if (mapped.result == "runs" && made.result == "runs" && !pretend) {
+    return true;
+  }
+  CodeProbeChild jit;
+  jit.test = &MappedJit;
+  CodeProbeChild written;
+  written.test = &WrittenThenExecutable;
+  StartCodeProbe(&jit);
+  StartCodeProbe(&written);
+  WaitForCodeProbes({&jit, &written}, 1000);
+  *report = "mapped rwx: " + mapped.result + "; made rwx: " + made.result +
+            "; MAP_JIT: " + jit.result +
+            "; written, then made executable: " + written.result;
   if (pretend) {
     *report += " (nocode)";
+  } else if (boot && !kept_path.empty()) {
+    if (FILE* file = fopen(kept_path.c_str(), "w")) {
+      fprintf(file, "%ld\n%s\n", boot, report->c_str());
+      fclose(file);
+    }
   }
   return false;
 }
 
 #else  // defined(__arm__)
 
-bool KernelRunsWrittenCode(bool pretend, std::string* report) {
+bool KernelRunsWrittenCode(const std::string& documents,
+                           bool pretend,
+                           std::string* report) {
   return true;
 }
 
@@ -796,7 +919,8 @@ int main(int argc, char** argv) {
   // found, and the settings show the switch off.
   static std::string no_jit;
   const bool runs_code = KernelRunsWrittenCode(
-      !documents.empty() && HasDocument(documents, "nocode"), &no_jit);
+      documents, !documents.empty() && HasDocument(documents, "nocode"),
+      &no_jit);
   if (!runs_code) {
     setenv("VI_NO_JIT", no_jit.c_str(), 1);
   }

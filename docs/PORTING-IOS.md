@@ -357,10 +357,12 @@ the content layer) as one executable, `Venetium`:
   the 512 MB below its shared region taken a few seconds after the start,
   and then got regions above it; whether a device of 512 MB with iOS 8
   has that room too is not known (the log's line "address space to ..."
-  at the start tells of a device). Two users' logs have that line since:
-  an iPad 4 (A6X, 1 GB) with iOS 6.1.3 and a 1 GB iPhone both have a map
-  to 0x80000000, about 1400 MB of it free at the start, three times an
-  iPhone 4's. So:
+  at the start tells of a device). Users' logs have that line since: an
+  iPad 4 (A6X, 1 GB) with iOS 6.1.3 and a 1 GB iPhone both have a map to
+  0x80000000, about 1400 MB of it free at the start, three times an
+  iPhone 4's; an iPhone 4S (512 MB) with iOS 8.4.1 has one to 0x60000000,
+  711 MB free at the start, its largest gap the 512 MB below the shared
+  region. So:
   - iOS 6's fonts open only when used. CoreText opens every font file the
     system has, about 150 MB that stay mapped, in three cases:
     - listing the families, which Skia's CoreText font manager did when it
@@ -711,17 +713,26 @@ layer, which autofill reached; it now takes only its feature list),
   did not: five crash reports, SIGBUS (KERN_PROTECTION_FAILURE) with the
   pc at the fault's address, four of them called from
   `RegExpImpl::IrregexpExecRaw`, and none with the JIT off. So main()
-  maps a page both ways V8 does and runs code in it with the fault caught
-  (shell/vi_main.cc): where it faults, V8 is started `--jitless`, and the
-  settings' switch is off and says why. What else such a kernel allows
-  (the MAP_JIT region, a page written first and made executable after) is
-  tried in child processes, as probe/jit_probe.c does, and logged with
-  the rest: "vi: the kernel does not run code the process writes, so V8
-  interprets (...)". A JIT for such a device would go one of those ways:
-  V8 has neither for 32-bit ARM. `nocode` in Venetium's files pretends the
-  fault, for trying this where there is none. The check's logic was run
-  on the build machine (x86 code in place of ARM's, with and without
-  PROT_EXEC); on a device, not yet
+  maps a page both ways V8 does and runs code in it (shell/vi_main.cc):
+  where that fails, V8 is started `--jitless`, and the settings' switch is
+  off and says why. Each way runs in a child process with a deadline.
+  The first version (150.7871.222.4) ran them in the process itself with
+  the fault caught, and on that iPhone 4S a page made writable and
+  executable by mprotect() did not fault once: the instruction faulted
+  where it stood again and again, some 45,000 page faults a second with
+  no signal, and iOS ended the app for not starting in 20 s (0x8badf00d,
+  "failed to launch in time", the main thread in `MadeRwx`), at every
+  start. A child not answered in 3 s is ended, and its way "hangs". What
+  else such a kernel allows (the MAP_JIT region, a page written first and
+  made executable after) is tried then too, as probe/jit_probe.c does,
+  and logged with the rest: "vi: the kernel does not run code the process
+  writes, so V8 interprets (...)". A JIT for such a device would go one of
+  those ways: V8 has neither for 32-bit ARM. The answer is kept for the
+  boot (`codecheck`, with kern.boottime), so the deadline is waited for
+  once a boot. `nocode` in Venetium's files pretends the fault, for trying
+  this where there is none. The check's logic was run on the build
+  machine (x86 code in place of ARM's: as it is, without PROT_EXEC, and
+  code that never returns); on a device, not yet
 - [x] FFmpeg (H.264, AAC, MP3) for 32-bit ARM iOS with its ARM assembly
   (NEON, VFP, ARMv6, in Thumb-2: `tools/gen-ffmpeg-config.py` puts iOS
   arm64's configuration and Linux arm-neon's together, without .arch and
