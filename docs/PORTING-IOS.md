@@ -258,6 +258,20 @@ bar. The frame is measured in the root view on every iOS, and the
 screen's bounds are turned where they are taller than wide in a
 landscape interface.
 
+The same holds for a button inside a view with a tap recognizer: UIKit
+lets the button have the tap from iOS 6 on, but only for an app linked
+for iOS 6 or later. The tab switcher's cards (a tap selects the tab)
+took the taps of their close buttons, which did nothing on any iOS; the
+card's recognizer now refuses a touch on a control
+(shell/vi_tab_grid.mm).
+
+A page's view is the first responder whenever the page has the focus,
+a text field or not, and UIKit shows a first responder's accessory view
+without the keyboard too: the form toolbar (previous, next, Done) stayed
+at the bottom of the screen over the address bar put there. It is the
+accessory view only while a field is edited (patch 0076). Neither fix
+is run on a device yet.
+
 iOS 5's `dlsym` calls malloc. A function of compat looked its system
 counterpart up at its first call, and the first contended lock of
 PartitionAlloc's (`os_unfair_lock_lock_with_options`) did so inside malloc:

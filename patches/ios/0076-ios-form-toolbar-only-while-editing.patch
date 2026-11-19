@@ -1,0 +1,31 @@
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index 1181f9d..07f9b6c 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -159,8 +159,14 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+   _view->SetActive(true);
+ }
+ 
++// The toolbar (previous, next, Done) only while a field is edited. UIKit
++// shows a first responder's accessory view with the keyboard or without
++// it, and the page's view is the first responder whenever the page has
++// the focus (RenderWidgetHostViewIOS::Focus()), a field or not: the
++// toolbar then stayed at the bottom of the screen with no keyboard, over
++// what the app has there (Venetium's address bar, put at the bottom).
+ - (UIView*)inputAccessoryView {
+-  return _inputAccessoryContainerView;
++  return _isEditable ? _inputAccessoryContainerView : nil;
+ }
+ 
+ // The keyboard's accessory buttons: SF Symbols from iOS 13, titles before.
+@@ -401,6 +407,10 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+   }
+ 
+   _isEditable = isEditable;
++  // (The toolbar comes or goes with it: inputAccessoryView.)
++  if (self.isFirstResponder) {
++    [self reloadInputViews];
++  }
+   return YES;
+ }
+ 

@@ -47,6 +47,10 @@ constexpr CGFloat kCardHeader = 34;
 
 @end
 
+// (The cards' taps: vi_tab_grid.mm's gestureRecognizer:shouldReceiveTouch:.)
+@interface VITabGrid () <UIGestureRecognizerDelegate>
+@end
+
 @implementation VITabGrid {
   __weak VIBrowserController* _browser;
   UIView* _bar;
@@ -115,6 +119,22 @@ constexpr CGFloat kCardHeader = 34;
   [_browser selectTab:card.tab];
 }
 
+// A card's tap selects its tab, but not a tap on its close button. UIKit
+// gives a button its tap over its parent's recognizer from iOS 6 on, but
+// only to an app linked for iOS 6 or later: Venetium, linked for iOS 5,
+// had the card's recognizer take every tap, and the close buttons did
+// nothing on any iOS.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)recognizer
+       shouldReceiveTouch:(UITouch*)touch {
+  for (UIView* view = touch.view; view && view != recognizer.view;
+       view = view.superview) {
+    if ([view isKindOfClass:[UIControl class]]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 - (void)closeTapped:(UIButton*)button {
   VITabCard* card = static_cast<VITabCard*>(button.superview);
   VITab* tab = card.tab;
@@ -176,9 +196,11 @@ constexpr CGFloat kCardHeader = 34;
     card.picture.clipsToBounds = YES;
     card.picture.image = tab.thumbnail;
     [card addSubview:card.picture];
-    [card addGestureRecognizer:[[UITapGestureRecognizer alloc]
-                                   initWithTarget:self
-                                           action:@selector(cardTapped:)]];
+    UITapGestureRecognizer* tap =
+        [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                action:@selector(cardTapped:)];
+    tap.delegate = self;
+    [card addGestureRecognizer:tap];
     [_scroller addSubview:card];
     [_cards addObject:card];
   }
