@@ -737,16 +737,36 @@ layer, which autofill reached; it now takes only its feature list),
   no signal, and iOS ended the app for not starting in 20 s (0x8badf00d,
   "failed to launch in time", the main thread in `MadeRwx`), at every
   start. A child not answered in 3 s is ended, and its way "hangs". What
-  else such a kernel allows (the MAP_JIT region, a page written first and
-  made executable after) is tried then too, as probe/jit_probe.c does,
-  and logged with the rest: "vi: the kernel does not run code the process
-  writes, so V8 interprets (...)". A JIT for such a device would go one of
-  those ways: V8 has neither for 32-bit ARM. The answer is kept for the
-  boot (`codecheck`, with kern.boottime), so the deadline is waited for
-  once a boot. `nocode` in Venetium's files pretends the fault, for trying
-  this where there is none. The check's logic was run on the build
-  machine (x86 code in place of ARM's: as it is, without PROT_EXEC, and
-  code that never returns); on a device, not yet
+  else such a kernel allows is tried then too, as probe/jit_probe.c does:
+  the MAP_JIT region, and a page written first and made executable
+  after. That iPhone 4S ran both ("mapped rwx: faults; made rwx: faults;
+  MAP_JIT: runs, one region only; written, then made executable: runs").
+  The answer is kept for the boot (`codecheck`: kern.boottime, the mode,
+  the report), so the deadline is waited for once a boot.
+
+  Where the MAP_JIT region runs code, V8 puts all of its code there
+  (`--jit-region-mb=64`, patch 0077). 32-bit V8 has no code range: each
+  code page is a mapping of its own, and a range would be each isolate's,
+  where a process gets one MAP_JIT region. So V8::Initialize maps one
+  region of 64 MB for the process, writable and executable from the
+  start (as the kernel maps such a region only), and every isolate's heap
+  takes its code pages from it (a BoundedPageAllocator) instead of the
+  platform's allocator. The pages' protection is never changed: a change
+  would be refused, and a decommit (V8 maps new pages over the old ones)
+  would make them a plain mapping's, which runs nothing; pages given
+  back are discarded (madvise). WebAssembly, whose code has reservations
+  of its own, is not offered then (no `WebAssembly` global). Where the
+  region cannot be mapped, V8 interprets. The log says which: "vi: the
+  kernel runs code the process writes only in one MAP_JIT region: V8
+  compiles into one of 64 MB at 0x... (...)", found in the address space
+  (V8's tag 255, writable and executable), or "... which V8 could not
+  map, so it interprets"; where the region runs nothing either, "the
+  kernel does not run code the process writes, so V8 interprets".
+  `nocode` in Venetium's files pretends the plain way faults, which puts
+  V8 in the region on a device that does not need it (for trying it on
+  one's own devices). The check's logic was run on the build machine (x86
+  code in place of ARM's: as it is, without PROT_EXEC, as iOS 8's kernel,
+  and code that never returns); V8 in the region, on no device yet
 - [x] FFmpeg (H.264, AAC, MP3) for 32-bit ARM iOS with its ARM assembly
   (NEON, VFP, ARMv6, in Thumb-2: `tools/gen-ffmpeg-config.py` puts iOS
   arm64's configuration and Linux arm-neon's together, without .arch and

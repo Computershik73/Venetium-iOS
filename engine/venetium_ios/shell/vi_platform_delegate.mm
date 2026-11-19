@@ -490,6 +490,39 @@ AddressSpaceRoom MeasureAddressSpace() {
   return room;
 }
 
+// V8's MAP_JIT region (--jit-region-mb: v8/src/heap/code-range.h), in MB:
+// the largest run of V8's regions (tag 255) writable and executable at
+// once, which no other page of the process is on such a kernel. 0: none.
+uint64_t JitRegionMB(vm_address_t* at) {
+  uint64_t largest = 0;
+  vm_address_t run_start = 0;
+  vm_address_t run_end = 0;
+  vm_address_t address = 0;
+  for (;;) {
+    vm_size_t size = 0;
+    natural_t depth = 0;
+    vm_region_submap_info_data_64_t info;
+    mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
+    if (vm_region_recurse_64(mach_task_self(), &address, &size, &depth,
+                             reinterpret_cast<vm_region_recurse_info_t>(&info),
+                             &count) != KERN_SUCCESS) {
+      break;
+    }
+    if (info.user_tag == 255 && info.protection == VM_PROT_ALL) {
+      if (address != run_end) {
+        run_start = address;
+      }
+      run_end = address + size;
+      if (run_end - run_start > largest) {
+        largest = run_end - run_start;
+        *at = run_start;
+      }
+    }
+    address += size;
+  }
+  return largest / (1024 * 1024);
+}
+
 // The process's memory in RAM.
 uint64_t ResidentBytes() {
   task_basic_info_data_t basic = {};
@@ -554,6 +587,24 @@ void WatchAddressSpace() {
         LOG(WARNING) << "vi: the kernel does not run code the process "
                         "writes, so V8 interprets ("
                      << no_jit << ")";
+      }
+      // (And whether V8 mapped its region: where it could not, it
+      // interprets.)
+      if (const char* region = getenv("VI_JIT_REGION")) {
+        vm_address_t at = 0;
+        const uint64_t mb = JitRegionMB(&at);
+        if (mb >= 16) {
+          LOG(WARNING) << "vi: the kernel runs code the process writes "
+                          "only in one MAP_JIT region: V8 compiles into one "
+                          "of "
+                       << mb << " MB at 0x" << std::hex << at << std::dec
+                       << " (" << region << ")";
+        } else {
+          LOG(WARNING) << "vi: the kernel runs code the process writes "
+                          "only in one MAP_JIT region, which V8 could not "
+                          "map, so it interprets ("
+                       << region << ")";
+        }
       }
     }
     static base::MemoryPressureLevel last_level =

@@ -432,11 +432,27 @@ void UseGraphicsZoneIn(const struct mach_header* header, intptr_t slide) {
 // does not run; the kernel's code signing may also end a child outright,
 // which no handler catches.
 //
-// What else such a kernel lets a process do (the one MAP_JIT region; a page
-// written first and made executable after) is tried then too, for the log:
-// a JIT for such a device would go one of those ways. The answer is kept
-// for the boot (the file codecheck in Venetium's documents), so a deadline
-// is waited for once a boot, not at every start.
+// What else such a kernel lets a process do is tried then: the one region
+// a process with the dynamic-codesigning entitlement may map writable and
+// executable with MAP_JIT (Apple's kernel allows that much, and the
+// jailbreaks of iOS 8 and later leave it so), and a page written first and
+// made executable after. Where the region runs code, V8 puts all of its
+// code there (--jit-region-mb: v8/src/heap/code-range.h); where it does
+// not either, V8 interprets. That iPhone 4S's kernel ran the region. The
+// answer is kept for the boot (the file codecheck in Venetium's
+// documents), so a deadline is waited for once a boot, not at every start.
+
+// How V8 may run the code it generates on this device's kernel.
+enum class CodeMode {
+  kAnywhere,   // In pages writable and executable at once: V8's own way.
+  kJitRegion,  // Only in the one MAP_JIT region: --jit-region-mb.
+  kNone,       // Not at all: --jitless.
+};
+
+// The MAP_JIT region's size: room for every isolate's code (a heavy site's
+// main thread has some 10 to 20 MB), taken from the address space at once.
+constexpr int kJitRegionMB = 64;
+
 #if defined(__arm__)
 
 #ifndef MAP_JIT
@@ -669,8 +685,12 @@ long BootTime() {
   return boot.tv_sec;
 }
 
-// The answer kept in |path| for this boot, if there is one.
-bool KeptCodeCheck(const std::string& path, long boot, std::string* report) {
+// The answer kept in |path| for this boot, if there is one: its mode and
+// report. (A file of 150.7871.222.5, which kept no mode, is not one.)
+bool KeptCodeCheck(const std::string& path,
+                   long boot,
+                   CodeMode* mode,
+                   std::string* report) {
   FILE* file = fopen(path.c_str(), "r");
   if (!file) {
     return false;
@@ -679,30 +699,37 @@ bool KeptCodeCheck(const std::string& path, long boot, std::string* report) {
   bool kept = false;
   if (fgets(line, sizeof(line), file) &&
       strtol(line, nullptr, 10) == boot && fgets(line, sizeof(line), file)) {
-    std::string kept_report(line);
-    while (!kept_report.empty() && kept_report.back() == '\n') {
-      kept_report.pop_back();
+    const std::string word(line);
+    const bool region = word == "region\n";
+    if ((region || word == "none\n") && fgets(line, sizeof(line), file)) {
+      std::string kept_report(line);
+      while (!kept_report.empty() && kept_report.back() == '\n') {
+        kept_report.pop_back();
+      }
+      *mode = region ? CodeMode::kJitRegion : CodeMode::kNone;
+      *report = kept_report + " (found earlier since the device started)";
+      kept = true;
     }
-    *report = kept_report + " (found earlier since the device started)";
-    kept = true;
   }
   fclose(file);
   return kept;
 }
 
-// Whether V8 may compile; |report| is what was tried, where it may not.
-// |documents| keeps the answer for the boot (none if empty). |pretend| has
-// it find that it may not, on a device where it may (the file nocode in
-// Venetium's documents: for trying this path).
-bool KernelRunsWrittenCode(const std::string& documents,
-                           bool pretend,
-                           std::string* report) {
+// How V8 may run the code it generates; |report| is what was tried, where
+// not as anywhere. |documents| keeps the answer for the boot (none if
+// empty). |pretend| has it find that a page writable and executable at once
+// does not run, on a device where it does (the file nocode in Venetium's
+// documents: for trying the other ways where they are not needed).
+CodeMode KernelCodeMode(const std::string& documents,
+                        bool pretend,
+                        std::string* report) {
   const std::string kept_path =
       documents.empty() ? std::string() : documents + "/codecheck";
   const long boot = BootTime();
+  CodeMode kept_mode = CodeMode::kNone;
   if (!pretend && boot && !kept_path.empty() &&
-      KeptCodeCheck(kept_path, boot, report)) {
-    return false;
+      KeptCodeCheck(kept_path, boot, &kept_mode, report)) {
+    return kept_mode;
   }
   // V8's ways first, and only they on a device whose kernel runs both (they
   // end in a few milliseconds there). The deadline is for a kernel that
@@ -715,10 +742,10 @@ bool KernelRunsWrittenCode(const std::string& documents,
   StartCodeProbe(&made);
   WaitForCodeProbes({&mapped, &made}, 3000);
   if (mapped.result == "no child process" || made.result == "no child process") {
-    return true;
+    return CodeMode::kAnywhere;
   }
   if (mapped.result == "runs" && made.result == "runs" && !pretend) {
-    return true;
+    return CodeMode::kAnywhere;
   }
   CodeProbeChild jit;
   jit.test = &MappedJit;
@@ -730,23 +757,29 @@ bool KernelRunsWrittenCode(const std::string& documents,
   *report = "mapped rwx: " + mapped.result + "; made rwx: " + made.result +
             "; MAP_JIT: " + jit.result +
             "; written, then made executable: " + written.result;
+  // ("runs", or "runs, one region only".)
+  const CodeMode mode = jit.result.compare(0, 4, "runs") == 0
+                            ? CodeMode::kJitRegion
+                            : CodeMode::kNone;
   if (pretend) {
     *report += " (nocode)";
   } else if (boot && !kept_path.empty()) {
     if (FILE* file = fopen(kept_path.c_str(), "w")) {
-      fprintf(file, "%ld\n%s\n", boot, report->c_str());
+      fprintf(file, "%ld\n%s\n%s\n", boot,
+              mode == CodeMode::kJitRegion ? "region" : "none",
+              report->c_str());
       fclose(file);
     }
   }
-  return false;
+  return mode;
 }
 
 #else  // defined(__arm__)
 
-bool KernelRunsWrittenCode(const std::string& documents,
-                           bool pretend,
-                           std::string* report) {
-  return true;
+CodeMode KernelCodeMode(const std::string& documents,
+                        bool pretend,
+                        std::string* report) {
+  return CodeMode::kAnywhere;
 }
 
 #endif  // defined(__arm__)
@@ -913,20 +946,31 @@ int main(int argc, char** argv) {
     args.push_back("--enable-blink-features=VideoFullscreenOrientationLock");
   }
   // V8 compiles JavaScript to ARM code where the kernel runs code a process
-  // writes (a jailbroken device's, with the patches for it: above), and
-  // interprets it instead where it does not, or with jitless in Venetium's
-  // documents (the settings' switch). The platform delegate logs what was
-  // found, and the settings show the switch off.
-  static std::string no_jit;
-  const bool runs_code = KernelRunsWrittenCode(
+  // writes (a jailbroken device's, with the patches for it: above), into
+  // its one MAP_JIT region where the kernel runs code only there, and
+  // interprets it instead where it runs none, or with jitless in
+  // Venetium's documents (the settings' switch). The platform delegate logs
+  // what was found; where there is no JIT at all, the settings show the
+  // switch off.
+  static std::string code_report;
+  const CodeMode code_mode = KernelCodeMode(
       documents, !documents.empty() && HasDocument(documents, "nocode"),
-      &no_jit);
-  if (!runs_code) {
-    setenv("VI_NO_JIT", no_jit.c_str(), 1);
+      &code_report);
+  if (code_mode == CodeMode::kNone) {
+    setenv("VI_NO_JIT", code_report.c_str(), 1);
+  } else if (code_mode == CodeMode::kJitRegion) {
+    setenv("VI_JIT_REGION", code_report.c_str(), 1);
   }
-  if (!runs_code ||
+  // (One --js-flags: of two, the last would win.)
+  static std::string js_flags;
+  if (code_mode == CodeMode::kNone ||
       (!documents.empty() && HasDocument(documents, "jitless"))) {
-    args.push_back("--js-flags=--jitless");
+    js_flags = "--js-flags=--jitless";
+  } else if (code_mode == CodeMode::kJitRegion) {
+    js_flags = "--js-flags=--jit-region-mb=" + std::to_string(kJitRegionMB);
+  }
+  if (!js_flags.empty()) {
+    args.push_back(js_flags.c_str());
   }
   // flags: more switches, one a line (as chrome://flags' would be), after
   // these (the last of a switch wins), for trying them on a device.
