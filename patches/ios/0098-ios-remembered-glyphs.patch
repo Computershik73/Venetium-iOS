@@ -1,0 +1,351 @@
+diff --git a/third_party/blink/renderer/platform/fonts/glyph_metrics_map.h b/third_party/blink/renderer/platform/fonts/glyph_metrics_map.h
+index aff45cf..1a058bf 100644
+--- a/third_party/blink/renderer/platform/fonts/glyph_metrics_map.h
++++ b/third_party/blink/renderer/platform/fonts/glyph_metrics_map.h
+@@ -65,8 +65,10 @@ class GlyphMetricsMap {
+    public:
+     GlyphMetricsPage(const GlyphMetricsPage&) = delete;
+     GlyphMetricsPage& operator=(const GlyphMetricsPage&) = delete;
+-    static const size_t kSize =
+-        256;  // Usually covers Latin-1 in a single page.
++    // Venetium for iOS: 64, not 256 (which cover Latin-1). Bounds are 16 bytes
++    // each and are kept for every size of every font, of which a page may have
++    // dozens: 4 KB for Latin letters, and as much again for another script.
++    static const size_t kSize = 64;
+     GlyphMetricsPage() {}
+ 
+     std::optional<T> MetricsForGlyph(Glyph glyph) const {
+@@ -94,9 +96,14 @@ class GlyphMetricsMap {
+   };
+ 
+   GlyphMetricsPage* LocatePage(unsigned page_number) {
+-    if (!page_number && filled_primary_page_)
+-      return &primary_page_;
+-    return LocatePageSlowCase(page_number);
++    // Venetium for iOS: a word's letters are on one page or two.
++    if (page_number != last_page_number_ || !last_page_) {
++      last_page_ = !page_number && filled_primary_page_
++                       ? &primary_page_
++                       : LocatePageSlowCase(page_number);
++      last_page_number_ = page_number;
++    }
++    return last_page_;
+   }
+ 
+   GlyphMetricsPage* LocatePageSlowCase(unsigned page_number);
+@@ -104,7 +111,10 @@ class GlyphMetricsMap {
+   static constexpr T UnknownMetrics();
+ 
+   bool filled_primary_page_;
+-  // We optimize for the page that contains glyph indices 0-255.
++  unsigned last_page_number_ = 0;
++  // Pages are never let go of.
++  GlyphMetricsPage* last_page_ = nullptr;
++  // We optimize for the page that contains the first glyph indices.
+   GlyphMetricsPage primary_page_;
+   std::unique_ptr<HashMap<int, std::unique_ptr<GlyphMetricsPage>>> pages_;
+ };
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_face.cc b/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_face.cc
+index 1c267de..0413e5f 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_face.cc
++++ b/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_face.cc
+@@ -37,6 +37,7 @@
+ // clang-format on
+ 
+ #include <memory>
++#include <type_traits>
+ 
+ #include "base/containers/span.h"
+ #include "base/memory/ptr_util.h"
+@@ -61,6 +62,7 @@
+ #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
+ #include "third_party/blink/renderer/platform/wtf/thread_specific.h"
+ #include "third_party/blink/renderer/platform/wtf/wtf.h"
++#include "third_party/skia/include/core/SkData.h"
+ #include "third_party/skia/include/core/SkPaint.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPoint.h"
+@@ -244,7 +246,31 @@ static hb_bool_t HarfBuzzGetNominalGlyph(hb_font_t* hb_font,
+                                          hb_codepoint_t unicode,
+                                          hb_codepoint_t* glyph,
+                                          void* user_data) {
+-  return HarfBuzzGetGlyph(hb_font, font_data, unicode, 0, glyph, user_data);
++  HarfBuzzFontData* hb_font_data =
++      reinterpret_cast<HarfBuzzFontData*>(font_data);
++  if (const uint16_t* known = hb_font_data->nominal_glyphs_.Find(unicode)) {
++    if (hb_font_data->range_set_ &&
++        !hb_font_data->range_set_->Contains(unicode)) {
++      return false;
++    }
++    *glyph = *known;
++#if DCHECK_IS_ON()
++    hb_codepoint_t asked;
++    DCHECK(HarfBuzzGetGlyph(hb_font, font_data, unicode, 0, &asked, user_data));
++    DCHECK_EQ(asked, *glyph);
++#endif
++    return true;
++  }
++  const hb_bool_t found =
++      HarfBuzzGetGlyph(hb_font, font_data, unicode, 0, glyph, user_data);
++  // (Digits count as emoji too. ICU is not asked about them each time.)
++  if (found && *glyph <= 0xFFFFu &&
++      (unicode < 0x80 ? !IsAsciiDigit(unicode) && unicode != '#' &&
++                            unicode != '*'
++                      : !Character::IsEmoji(unicode))) {
++    hb_font_data->nominal_glyphs_.Set(unicode, static_cast<uint16_t>(*glyph));
++  }
++  return found;
+ }
+ 
+ static hb_position_t HarfBuzzGetGlyphHorizontalAdvance(hb_font_t* hb_font,
+@@ -260,6 +286,14 @@ static hb_position_t HarfBuzzGetGlyphHorizontalAdvance(hb_font_t* hb_font,
+   return advance;
+ }
+ 
++// HarfBuzz passes arrays as members of an array of structs.
++template <typename T>
++static T* NextByStride(T* p, unsigned stride) {
++  using Bytes = std::conditional_t<std::is_const_v<T>, const uint8_t, uint8_t>;
++  return reinterpret_cast<T*>(
++      UNSAFE_TODO(reinterpret_cast<Bytes*>(p) + stride));
++}
++
+ static void HarfBuzzGetGlyphHorizontalAdvances(
+     hb_font_t* font,
+     void* font_data,
+@@ -271,9 +305,36 @@ static void HarfBuzzGetGlyphHorizontalAdvances(
+     void* user_data) {
+   HarfBuzzFontData* hb_font_data =
+       reinterpret_cast<HarfBuzzFontData*>(font_data);
+-  SkFontGetGlyphWidthForHarfBuzz(
+-      hb_font_data->EnsureStrikeRef(), hb_font_data->font_.isSubpixel(), count,
+-      first_glyph, glyph_stride, first_advance, advance_stride);
++  const SkStrikeRef& strike_ref = hb_font_data->EnsureStrikeRef();
++  // The advances that are known, up to the first that is not. Skia is asked
++  // for the others together.
++  for (; count; --count) {
++    const hb_position_t* known = hb_font_data->advances_.Find(*first_glyph);
++    if (!known) {
++      break;
++    }
++    *first_advance = *known;
++#if DCHECK_IS_ON()
++    hb_position_t asked;
++    SkFontGetGlyphWidthForHarfBuzz(
++        strike_ref, hb_font_data->font_.isSubpixel(), 1, first_glyph,
++        glyph_stride, &asked, sizeof(asked));
++    DCHECK_EQ(asked, *known);
++#endif
++    first_glyph = NextByStride(first_glyph, glyph_stride);
++    first_advance = NextByStride(first_advance, advance_stride);
++  }
++  if (!count) {
++    return;
++  }
++  SkFontGetGlyphWidthForHarfBuzz(strike_ref, hb_font_data->font_.isSubpixel(),
++                                 count, first_glyph, glyph_stride,
++                                 first_advance, advance_stride);
++  for (; count; --count) {
++    hb_font_data->advances_.Set(*first_glyph, *first_advance);
++    first_glyph = NextByStride(first_glyph, glyph_stride);
++    first_advance = NextByStride(first_advance, advance_stride);
++  }
+ }
+ 
+ static hb_bool_t HarfBuzzGetGlyphVerticalOrigin(hb_font_t* hb_font,
+@@ -532,6 +593,19 @@ static hb_blob_t* HarfBuzzSkiaGetTable(hb_face_t* face,
+                                        void* user_data) {
+   SkTypeface* typeface = reinterpret_cast<SkTypeface*>(user_data);
+ 
++#if BUILDFLAG(IS_IOS)
++  // Venetium for iOS: the data as CoreText hands them out, which are kept while
++  // HarfBuzz needs them, not a copy of our own on top of them.
++  sk_sp<SkData> data = typeface->copyTableData(tag);
++  if (!data || data->empty()) {
++    return nullptr;
++  }
++  const char* const bytes = reinterpret_cast<const char*>(data->bytes());
++  const unsigned size = base::checked_cast<unsigned>(data->size());
++  return hb_blob_create(
++      bytes, size, HB_MEMORY_MODE_READONLY, data.release(),
++      [](void* kept) { static_cast<SkData*>(kept)->unref(); });
++#else
+   const wtf_size_t table_size =
+       base::checked_cast<wtf_size_t>(typeface->getTableSize(tag));
+   if (!table_size) {
+@@ -550,6 +624,7 @@ static hb_blob_t* HarfBuzzSkiaGetTable(hb_face_t* face,
+   }
+   return hb_blob_create(const_cast<char*>(buffer), table_size,
+                         HB_MEMORY_MODE_WRITABLE, buffer, Partitions::FastFree);
++#endif
+ }
+ 
+ // TODO(yosin): We should move |CreateFace()| to "harfbuzz_font_cache.cc".
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_font_data.h b/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_font_data.h
+index 5385b54..9087e12 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_font_data.h
++++ b/third_party/blink/renderer/platform/fonts/shaping/harfbuzz_font_data.h
+@@ -6,6 +6,8 @@
+ #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_SHAPING_HARFBUZZ_FONT_DATA_H_
+ 
+ #include <hb-cplusplus.hh>
++#include <array>
++#include <cstdint>
+ #include <memory>
+ 
+ #include "base/check_op.h"
+@@ -21,6 +23,47 @@ namespace blink {
+ 
+ const unsigned kInvalidFallbackMetricsValue = static_cast<unsigned>(-1);
+ 
++// Venetium for iOS: the values found last, by a few bits of their keys. A text
++// comes back to the same few dozen letters all the time. To ask Skia and
++// HarfBuzz about each of them again takes locks and tables of theirs, which
++// were 2 % of the page's thread while a long article was laid out.
++template <typename Key, typename Value>
++class RecentlyFound {
++  DISALLOW_NEW();
++
++ public:
++  RecentlyFound() { Clear(); }
++
++  void Clear() {
++    // Keys that belong elsewhere, so that nothing is found.
++    keys_.fill(0);
++    keys_[Index(0)] = 1;
++  }
++
++  // Returns null if the value is not known.
++  const Value* Find(uint32_t key) const {
++    const uint32_t i = Index(key);
++    return keys_[i] == key ? &values_[i] : nullptr;
++  }
++
++  void Set(uint32_t key, Value value) {
++    const uint32_t i = Index(key);
++    keys_[i] = static_cast<Key>(key);
++    values_[i] = value;
++  }
++
++ private:
++  static constexpr uint32_t kSize = 256;
++  // (Latin letters and punctuation get the first half, Cyrillic ones the
++  // second.)
++  static constexpr uint32_t Index(uint32_t key) {
++    return (key ^ (key >> 3)) % kSize;
++  }
++
++  std::array<Key, kSize> keys_;
++  std::array<Value, kSize> values_;
++};
++
+ // The HarfBuzzFontData struct carries user-pointer data for
+ // |hb_font_t| callback functions/operations. It contains metrics and OpenType
+ // layout information related to a font scaled to a particular size.
+@@ -83,6 +126,7 @@ struct HarfBuzzFontData final : public GarbageCollected<HarfBuzzFontData> {
+   SkStrikeRef& EnsureStrikeRef() {
+     if (!strike_ref_) {
+       strike_ref_ = font_.makeStrikeRef();
++      advances_.Clear();
+     }
+     return strike_ref_;
+   }
+@@ -107,6 +151,12 @@ struct HarfBuzzFontData final : public GarbageCollected<HarfBuzzFontData> {
+   // when `font_` changes. See `UpdateFallbackMetricsAndScale`.
+   SkStrikeRef strike_ref_;
+ 
++  // Glyphs' advances in the `strike_ref_`, cleared with it.
++  RecentlyFound<uint16_t, hb_position_t> advances_;
++  // The typeface's glyphs for characters alone, without emoji: which glyph
++  // these get depends on more than the character.
++  RecentlyFound<uint32_t, uint16_t> nominal_glyphs_;
++
+   // Capture these scaled fallback metrics from FontPlatformData so that a
+   // OpenTypeVerticalData object can be constructed from them when needed.
+   float size_per_unit_;
+diff --git a/third_party/blink/renderer/platform/fonts/skia/skia_text_metrics.cc b/third_party/blink/renderer/platform/fonts/skia/skia_text_metrics.cc
+index fd511bf..e6f414d 100644
+--- a/third_party/blink/renderer/platform/fonts/skia/skia_text_metrics.cc
++++ b/third_party/blink/renderer/platform/fonts/skia/skia_text_metrics.cc
+@@ -12,6 +12,12 @@
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkStrikeRef.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include <CoreText/CoreText.h>
++
++#include "third_party/skia/include/ports/SkTypeface_mac.h"
++#endif
++
+ namespace blink {
+ 
+ namespace {
+@@ -129,6 +135,56 @@ void SkFontGetGlyphExtentsForHarfBuzz(const SkFont& font,
+   extents->height = SkiaScalarToHarfBuzzPosition(-sk_bounds.height());
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium for iOS: the bounds of a glyph's outline as CoreText reads them from
++// the font. Without this an outline is made, scaled and measured for every
++// glyph of every font in every size, which was 1.2 % of the page's thread while
++// a long article was laid out, and Skia keeps the outlines.
++// Returns false where CoreText's answer would not be the outline's bounds.
++static bool GetCoreTextBoundsForGlyph(const SkFont& font,
++                                      Glyph glyph,
++                                      SkRect* bounds) {
++  // (Skia draws letters of more than 256 pixels from their outlines, others
++  // within CoreText's bounds in any case.)
++  if (font.isEmbolden() || font.getSkewX() != 0 || font.getScaleX() != 1 ||
++      font.getSize() > 256) {
++    return false;
++  }
++  const SkTypeface* const typeface = font.getTypeface();
++  // For a variable font they may be the bounds of its default letters.
++  if (!typeface || typeface->getVariationDesignPosition({}) > 0) {
++    return false;
++  }
++  const CTFontRef ct_font = SkTypeface_GetCTFontRef(typeface);
++  if (!ct_font ||
++      (CTFontGetSymbolicTraits(ct_font) & kCTFontTraitColorGlyphs)) {
++    return false;
++  }
++  const CGFloat ct_size = CTFontGetSize(ct_font);
++  const CGGlyph cg_glyph = glyph;
++  // The bounds of glyphs without an advance can be garbage: see
++  // `SkScalerContext_Mac::generateMetrics()`.
++  if (!(ct_size > 0) ||
++      !(CTFontGetAdvancesForGlyphs(ct_font, kCTFontOrientationHorizontal,
++                                   &cg_glyph, nullptr, 1) > 0)) {
++    return false;
++  }
++  CGRect rect;
++  CTFontGetBoundingRectsForGlyphs(ct_font, kCTFontOrientationHorizontal,
++                                  &cg_glyph, &rect, 1);
++  if (CGRectIsEmpty(rect)) {
++    // A space, or something else to look at more closely.
++    return false;
++  }
++  // The typeface's font has a size of its own. Skia's y grows down.
++  const float scale = font.getSize() / ct_size;
++  *bounds = SkRect::MakeXYWH(
++      rect.origin.x * scale, -(rect.origin.y + rect.size.height) * scale,
++      rect.size.width * scale, rect.size.height * scale);
++  return bounds->isFinite();
++}
++#endif
++
+ // Returns path-based bounds for float precision, falling back to
+ // font.getBounds() for bitmap-only glyphs (e.g. color emoji) that have no
+ // paths.
+@@ -136,6 +192,11 @@ void SkFontGetGlyphExtentsForHarfBuzz(const SkFont& font,
+ static void GetPathBoundsForGlyph(const SkFont& font,
+                                   Glyph glyph,
+                                   SkRect* bounds) {
++#if BUILDFLAG(IS_IOS)
++  if (GetCoreTextBoundsForGlyph(font, glyph, bounds)) {
++    // Known.
++  } else
++#endif
+   if (const auto path = font.getPath(glyph)) {
+     *bounds = path->getBounds();
+   } else {

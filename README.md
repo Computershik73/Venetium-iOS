@@ -111,6 +111,10 @@ builds on the same Chromium change only the last number.
   on a device. The log's line "the kernel runs code the process writes
   only in one MAP_JIT region" (or "does not run code") says which way
   was taken.
+- **No service workers** on devices of 256 and 512 MB, for want of memory: no
+  pages without a network, and a few web apps (Telegram's, say) play a video
+  only once all of it is there. A line `--vi-service-workers` in a file `flags`
+  in `/var/mobile/Library/Venetium` turns them on.
 - YouTube's fullscreen player has a reported problem on an iPhone 4S, not
   reproduced yet.
 
@@ -144,6 +148,10 @@ the address space into the log, and saves the screen as `snapshot-101.png`.
   mode, smaller GPU and media buffers, a watch on the address space and the
   memory every 2 s, PartitionAlloc's reservations packed instead of placed at
   random.
+- For one or two slow cores (armv7): compiled with a profile of what runs
+  (PGO) and across its files (ThinLTO, which no linker for this target has),
+  what runs laid out together, BoringSSL's assembly made for iOS, locks, a
+  message pump and thread-locals that iOS 5 to 9 have no quick ones of.
 
 [docs/PORTING-IOS.md](docs/PORTING-IOS.md) tells how and why, piece by piece.
 
@@ -182,8 +190,17 @@ That fetches Chromium's lite source tarball into `~/vi/src`, Chromium's
 clang, Rust, gn, node and Debian sysroots for the host tools
 (`tools/setup-tree.sh`), makes `libclang_rt.ios.a`
 (`tools/build-clang-builtins.sh`), applies the patch series
-(`tools/apply-patches.sh`), runs gn (`tools/gen.sh`) and ninja
+(`tools/apply-patches.sh`), makes BoringSSL's assembly
+(`tools/gen-boringssl-asm.sh`), runs gn (`tools/gen.sh`) and ninja
 (`tools/ninja.sh`). `VI_ARCH=arm64` builds the 64-bit engine.
+
+The 32-bit one is built twice and linked once more. From the first build's
+symbols comes the profile it is compiled with again (`tools/pgo-profile.sh`,
+which fetches Google's profile for Chrome on 32-bit Android, 224 MB), and from
+the second's the order its functions are linked in (`tools/order-file.sh`).
+Both stay in `~/vi` for later builds. Each of the two takes some 55 hours of
+processor time, 5 to 8 hours with ten jobs (`VI_JOBS=10`), and Blink's largest
+files take their compilers over 1 GB each: 16 GB for WSL are just enough for ten.
 
 The ad blocker's lists, the package, and the check of what the engine
 imports:

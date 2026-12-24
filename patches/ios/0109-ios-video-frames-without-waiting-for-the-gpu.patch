@@ -1,0 +1,55 @@
+diff --git a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm b/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
+index 4c2a9eb..43889d2 100644
+--- a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
++++ b/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
+@@ -1004,8 +1004,12 @@ IOSurfaceImageBacking::IOSurfaceImageBacking(
+   CHECK(!is_thread_safe ||
+         base::FeatureList::IsEnabled(features::kIOSurfaceMultiThreading));
+ 
++#if !BUILDFLAG(IS_IOS)
+   // Set the color space for the underlying IOSurface when it's used as overlay.
++  // (Not on iOS, where the frame is drawn by OpenGL ES and nothing reads it:
++  // four calls of the kernel for each frame of a video.)
+   gfx::IOSurfaceSetColorSpace(io_surface_.get(), si_info.color_space);
++#endif
+ 
+   // If this will be bound to different GL backends, then make RetainGLTexture
+   // and ReleaseGLTexture actually create and destroy the texture.
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/FenceNVGL.cpp b/third_party/angle/src/libANGLE/renderer/gl/FenceNVGL.cpp
+index d88a421..b5019f8 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/FenceNVGL.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/FenceNVGL.cpp
+@@ -106,7 +106,10 @@ bool FenceNVSyncGL::Supported(const FunctionsGL *functions)
+     // GL 3.2 is required for desktop GL
+     ASSERT(functions->standard != STANDARD_GL_DESKTOP || functions->isAtLeastGL(gl::Version(3, 2)));
+     return functions->standard == STANDARD_GL_DESKTOP ||
+-           functions->isAtLeastGLES(gl::Version(3, 0));
++           functions->isAtLeastGLES(gl::Version(3, 0)) ||
++           (functions->hasGLESExtension("GL_APPLE_sync") && functions->fenceSync != nullptr &&
++            functions->isSync != nullptr && functions->deleteSync != nullptr &&
++            functions->clientWaitSync != nullptr && functions->getSynciv != nullptr);
+ }
+ 
+ }  // namespace rx
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/FunctionsGL.cpp b/third_party/angle/src/libANGLE/renderer/gl/FunctionsGL.cpp
+index c85ef62..4775ecd 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/FunctionsGL.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/FunctionsGL.cpp
+@@ -131,6 +131,17 @@ void FunctionsGL::initialize(const egl::AttributeMap &displayAttributes)
+     }
+ 
+     initProcsSharedExtensions(extensionSet);
++
++    // The fences of OpenGL ES 3.0 in OpenGL ES 2.0, by names of their own (iOS 6 and later).
++    if (standard == STANDARD_GL_ES && !isAtLeastGLES(gl::Version(3, 0)) &&
++        hasGLESExtension("GL_APPLE_sync"))
++    {
++        ASSIGN("glFenceSyncAPPLE", fenceSync);
++        ASSIGN("glIsSyncAPPLE", isSync);
++        ASSIGN("glDeleteSyncAPPLE", deleteSync);
++        ASSIGN("glClientWaitSyncAPPLE", clientWaitSync);
++        ASSIGN("glGetSyncivAPPLE", getSynciv);
++    }
+ }
+ 
+ bool FunctionsGL::isAtLeastGL(const gl::Version &glVersion) const

@@ -1,0 +1,495 @@
+diff --git a/v8/src/codegen/arm/assembler-arm.cc b/v8/src/codegen/arm/assembler-arm.cc
+index 690981b..88cc75d 100644
+--- a/v8/src/codegen/arm/assembler-arm.cc
++++ b/v8/src/codegen/arm/assembler-arm.cc
+@@ -1239,6 +1239,19 @@ void Assembler::Move32BitImmediate(Register rd, const Operand& x,
+ 
+ void Assembler::AddrMode1(Instr instr, Register rd, Register rn,
+                           const Operand& x) {
++  // Venetium for iOS: first what most operands are, a register or a small
++  // number, for which there is nothing to choose.
++  const bool is_register = x.IsImmediateShiftedRegister();
++  if (is_register || (x.IsImmediate() && x.rmode_ == RelocInfo::NO_INFO &&
++                      static_cast<uint32_t>(x.immediate()) <= 0xFF)) {
++    instr |= is_register ? x.shift_imm_ * B7 | x.shift_op_ | x.rm_.code()
++                         : I | x.immediate();
++    if (rd.is_valid()) instr |= rd.code() * B12;
++    if (rn.is_valid()) instr |= rn.code() * B16;
++    emit(instr);
++    if (V8_UNLIKELY(rn == pc || x.rm_ == pc)) BlockConstPoolFor(1);
++    return;
++  }
+   CheckBuffer();
+   uint32_t opcode = instr & kOpCodeMask;
+   bool set_flags = (instr & S) != 0;
+@@ -1326,7 +1339,9 @@ void Assembler::AddrMode1(Instr instr, Register rd, Register rn,
+   }
+ }
+ 
+-bool Assembler::AddrMode1TryEncodeOperand(Instr* instr, const Operand& x) {
++// (Venetium for iOS: V8_INLINE)
++V8_INLINE bool Assembler::AddrMode1TryEncodeOperand(Instr* instr,
++                                                    const Operand& x) {
+   if (x.IsImmediate()) {
+     // Immediate.
+     uint32_t rotate_imm;
+diff --git a/v8/src/parsing/literal-buffer.h b/v8/src/parsing/literal-buffer.h
+index d11fdbd..8b698e0 100644
+--- a/v8/src/parsing/literal-buffer.h
++++ b/v8/src/parsing/literal-buffer.h
+@@ -5,6 +5,10 @@
+ #ifndef V8_PARSING_LITERAL_BUFFER_H_
+ #define V8_PARSING_LITERAL_BUFFER_H_
+ 
++#if defined(__ARM_NEON__)
++#include <arm_neon.h>
++#endif
++
+ #include "include/v8config.h"
+ #include "src/base/strings.h"
+ #include "src/base/vector.h"
+@@ -38,6 +42,29 @@ class LiteralBuffer final {
+     AddTwoByteChar(code_unit);
+   }
+ 
++  // Venetium for iOS: ASCII characters by the run, from |begin| to |end|, for a
++  // literal of one-byte characters. The source has more of them behind, up to
++  // |source_end|, so that eight can be taken at a time.
++  V8_INLINE void AddAsciiChars(const uint16_t* begin, const uint16_t* end,
++                               const uint16_t* source_end) {
++    DCHECK(is_one_byte());
++    const size_t length = end - begin;
++    // (Whole eights are written: the last may be seven too long.)
++    while (V8_UNLIKELY(backing_store_.size() - position_ < length + 7)) {
++      ExpandBuffer();
++    }
++    uint8_t* to = backing_store_.begin() + position_;
++    position_ += length;
++#if defined(__ARM_NEON__)
++    while (begin < end && source_end - begin >= 8) {
++      vst1_u8(to, vmovn_u16(vld1q_u16(begin)));
++      begin += 8;
++      to += 8;
++    }
++#endif
++    while (begin < end) *to++ = static_cast<uint8_t>(*begin++);
++  }
++
+   bool is_one_byte() const { return is_one_byte_; }
+ 
+   bool Equals(base::Vector<const char> keyword) const {
+diff --git a/v8/src/parsing/scanner-inl.h b/v8/src/parsing/scanner-inl.h
+index be09e9f..57cfd1c 100644
+--- a/v8/src/parsing/scanner-inl.h
++++ b/v8/src/parsing/scanner-inl.h
+@@ -279,7 +279,7 @@ V8_INLINE Token::Value Scanner::ScanIdentifierOrKeywordInner() {
+       // Otherwise we'll fall into the slow path after scanning the identifier.
+       DCHECK(!IdentifierNeedsSlowPath(scan_flags));
+       AddLiteralChar(static_cast<char>(c0_));
+-      AdvanceUntil([this, &scan_flags](base::uc32 c0) {
++      AddAsciiCharsUntil([&scan_flags](base::uc32 c0) {
+         if (V8_UNLIKELY(static_cast<uint32_t>(c0) > kMaxAscii)) {
+           // A non-ascii character means we need to drop through to the slow
+           // path.
+@@ -291,12 +291,7 @@ V8_INLINE Token::Value Scanner::ScanIdentifierOrKeywordInner() {
+         }
+         uint8_t char_flags = character_scan_flags[c0];
+         scan_flags |= char_flags;
+-        if (TerminatesLiteral(char_flags)) {
+-          return true;
+-        } else {
+-          AddLiteralChar(static_cast<char>(c0));
+-          return false;
+-        }
++        return TerminatesLiteral(char_flags);
+       });
+ 
+       if (V8_LIKELY(!IdentifierNeedsSlowPath(scan_flags))) {
+diff --git a/v8/src/parsing/scanner.cc b/v8/src/parsing/scanner.cc
+index ccee690..67fe63a 100644
+--- a/v8/src/parsing/scanner.cc
++++ b/v8/src/parsing/scanner.cc
+@@ -556,21 +556,14 @@ Token::Value Scanner::ScanString() {
+   base::uc32 quote = c0_;
+ 
+   next().literal_chars.Start();
++  // Venetium for iOS: ASCII characters by the run, up to an escape, a quote,
++  // the line's end or a character that is none.
++  const auto ends_run = [](base::uc32 c0) {
++    return static_cast<uint32_t>(c0) > kMaxAscii ||
++           MayTerminateString(character_scan_flags[c0]);
++  };
++  AddAsciiCharsUntil(ends_run);
+   while (true) {
+-    AdvanceUntil([this](base::uc32 c0) {
+-      if (V8_UNLIKELY(static_cast<uint32_t>(c0) > kMaxAscii)) {
+-        if (V8_UNLIKELY(unibrow::IsStringLiteralLineTerminator(c0))) {
+-          return true;
+-        }
+-        AddLiteralChar(c0);
+-        return false;
+-      }
+-      uint8_t char_flags = character_scan_flags[c0];
+-      if (MayTerminateString(char_flags)) return true;
+-      AddLiteralChar(c0);
+-      return false;
+-    });
+-
+     while (c0_ == '\\') {
+       Advance();
+       // TODO(verwaest): Check whether we can remove the additional check.
+@@ -590,6 +583,23 @@ Token::Value Scanner::ScanString() {
+     }
+ 
+     AddLiteralChar(c0_);
++    if (V8_LIKELY(next().literal_chars.is_one_byte())) {
++      AddAsciiCharsUntil(ends_run);
++      continue;
++    }
++    AdvanceUntil([this](base::uc32 c0) {
++      if (V8_UNLIKELY(static_cast<uint32_t>(c0) > kMaxAscii)) {
++        if (V8_UNLIKELY(unibrow::IsStringLiteralLineTerminator(c0))) {
++          return true;
++        }
++        AddLiteralChar(c0);
++        return false;
++      }
++      uint8_t char_flags = character_scan_flags[c0];
++      if (MayTerminateString(char_flags)) return true;
++      AddLiteralChar(c0);
++      return false;
++    });
+   }
+ }
+ 
+diff --git a/v8/src/parsing/scanner.h b/v8/src/parsing/scanner.h
+index 4d3d96c..406e86b 100644
+--- a/v8/src/parsing/scanner.h
++++ b/v8/src/parsing/scanner.h
+@@ -95,6 +95,30 @@ class Utf16CharacterStream {
+     }
+   }
+ 
++  // Venetium for iOS: the same; |take| is given the code units before that one,
++  // as many at a time as there are in the buffer: the first of them, the end of
++  // them and the end of what the buffer has.
++  template <typename FunctionType, typename TakeFunctionType>
++  V8_INLINE base::uc32 AdvanceUntil(FunctionType check, TakeFunctionType take) {
++    while (true) {
++      const uint16_t* cursor = buffer_cursor_;
++      const uint16_t* const end = buffer_end_;
++      while (cursor < end && !check(static_cast<base::uc32>(*cursor))) {
++        ++cursor;
++      }
++      take(buffer_cursor_, cursor, end);
++      if (cursor < end) {
++        buffer_cursor_ = cursor + 1;
++        return static_cast<base::uc32>(*cursor);
++      }
++      buffer_cursor_ = end;
++      if (!ReadBlockChecked(pos())) {
++        buffer_cursor_++;
++        return kEndOfInput;
++      }
++    }
++  }
++
+   // Go back one by one character in the input stream.
+   // This undoes the most recent Advance().
+   inline void Back() {
+@@ -563,6 +587,17 @@ class V8_EXPORT_PRIVATE Scanner {
+     c0_ = source_->AdvanceUntil(check);
+   }
+ 
++  // The ASCII characters before the one |check| stops at are added to the
++  // literal, which has had no others.
++  template <typename FunctionType>
++  V8_INLINE void AddAsciiCharsUntil(FunctionType check) {
++    c0_ = source_->AdvanceUntil(
++        check, [this](const uint16_t* begin, const uint16_t* end,
++                      const uint16_t* source_end) {
++          next().literal_chars.AddAsciiChars(begin, end, source_end);
++        });
++  }
++
+   bool CombineSurrogatePair() {
+     DCHECK(!unibrow::Utf16::IsLeadSurrogate(kEndOfInput));
+     if (unibrow::Utf16::IsLeadSurrogate(c0_)) {
+diff --git a/v8/src/regexp/regexp-bytecode-generator.cc b/v8/src/regexp/regexp-bytecode-generator.cc
+index 0095942..95b1478 100644
+--- a/v8/src/regexp/regexp-bytecode-generator.cc
++++ b/v8/src/regexp/regexp-bytecode-generator.cc
+@@ -66,17 +66,11 @@ void BytecodeWriter::EmitRawBytecodeStream(const BytecodeWriter* src_writer,
+   EmitRawBytecodeStream(src_writer->buffer().data() + src_offset, length);
+ 
+   // Copy jumps in range.
+-  const auto& src_edges = src_writer->jump_edges();
+-  auto jump_iter = src_edges.lower_bound(src_offset);
+-  // Iterate over all jumps that start in the copied range.
+-  while (jump_iter != src_edges.end() &&
+-         jump_iter->first < src_offset + length) {
+-    int old_source = jump_iter->first;
+-    int old_target = jump_iter->second;
+-    int new_source = start_pc + (old_source - src_offset);
+-    jump_edges_.emplace(new_source, old_target);
+-    jump_iter++;
+-  }
++  src_writer->jump_edges().ForEach(
++      src_offset, src_offset + length, [&](int old_source, int old_target) {
++        int new_source = start_pc + (old_source - src_offset);
++        jump_edges_.emplace(new_source, old_target);
++      });
+ }
+ 
+ void BytecodeWriter::Finalize(Bytecode bc) {
+@@ -162,9 +156,8 @@ void BytecodeWriter::EmitOperand(T value, int offset) {
+ }
+ 
+ void BytecodeWriter::PatchJump(int target, int absolute_offset) {
+-  DCHECK(jump_edges_.contains(absolute_offset));
+   OverwriteValue<uint32_t>(target, absolute_offset);
+-  jump_edges_[absolute_offset] = target;
++  jump_edges_.emplace(absolute_offset, target);
+ }
+ 
+ template <typename T>
+diff --git a/v8/src/regexp/regexp-bytecode-generator.h b/v8/src/regexp/regexp-bytecode-generator.h
+index ee87fac..5d432fe 100644
+--- a/v8/src/regexp/regexp-bytecode-generator.h
++++ b/v8/src/regexp/regexp-bytecode-generator.h
+@@ -5,6 +5,8 @@
+ #ifndef V8_REGEXP_REGEXP_BYTECODE_GENERATOR_H_
+ #define V8_REGEXP_REGEXP_BYTECODE_GENERATOR_H_
+ 
++#include <algorithm>
++
+ #include "src/base/strings.h"
+ #include "src/codegen/label.h"
+ #include "src/regexp/regexp-bytecodes.h"
+@@ -14,6 +16,48 @@ namespace v8 {
+ namespace internal {
+ namespace regexp {
+ 
++// Venetium for iOS: the jumps of a bytecode: for each of its words, where a jump
++// goes that has its destination there. (As a tree, this cost more than all else
++// about a long expression's bytecode.)
++class JumpEdges {
++ public:
++  explicit JumpEdges(Zone* zone) : destinations_(zone) {}
++
++  void emplace(int source, int destination) {
++    DCHECK(IsAligned(source, kBytecodeAlignment));
++    DCHECK_GE(destination, 0);
++    const size_t word = source / kBytecodeAlignment;
++    if (word >= destinations_.size()) {
++      destinations_.resize(std::max(word + 1, destinations_.size() * 2), kNone);
++    }
++    destinations_[word] = destination;
++  }
++
++  // f(source, destination) for each jump from |begin| up to |end|, in order.
++  // |f| may emplace() what it is given anew.
++  template <typename F>
++  void ForEach(int begin, int end, F f) const {
++    const size_t last = std::min(
++        destinations_.size(),
++        static_cast<size_t>(RoundUp<kBytecodeAlignment>(end)) /
++            kBytecodeAlignment);
++    for (size_t word =
++             static_cast<size_t>(RoundUp<kBytecodeAlignment>(begin)) /
++             kBytecodeAlignment;
++         word < last; ++word) {
++      const int destination = destinations_[word];
++      if (destination != kNone) {
++        f(static_cast<int>(word) * kBytecodeAlignment, destination);
++      }
++    }
++  }
++
++ private:
++  static constexpr int kNone = -1;
++
++  ZoneVector<int> destinations_;
++};
++
+ class V8_EXPORT_PRIVATE BytecodeWriter {
+  public:
+   explicit BytecodeWriter(Zone* zone);
+@@ -60,8 +104,8 @@ class V8_EXPORT_PRIVATE BytecodeWriter {
+   }
+   void CopyBufferTo(uint8_t* a) const;
+ 
+-  ZoneMap<int, int>& jump_edges() { return jump_edges_; }
+-  const ZoneMap<int, int>& jump_edges() const { return jump_edges_; }
++  JumpEdges& jump_edges() { return jump_edges_; }
++  const JumpEdges& jump_edges() const { return jump_edges_; }
+ 
+   void PatchJump(int target, int absolute_offset);
+ 
+@@ -88,7 +132,7 @@ class V8_EXPORT_PRIVATE BytecodeWriter {
+   // BytecodePeepholeOptimization).
+   // Key: jump source (offset in buffer_ where jump destination is stored).
+   // Value: jump destination (offset in buffer_ to jump to).
+-  ZoneMap<int, int> jump_edges_;
++  JumpEdges jump_edges_;
+ 
+ #ifdef DEBUG
+   // End of the bytecode we are currently emitting (exclusive). Absolute value
+diff --git a/v8/src/regexp/regexp-bytecode-peephole.cc b/v8/src/regexp/regexp-bytecode-peephole.cc
+index d1bfe78..bd5652a 100644
+--- a/v8/src/regexp/regexp-bytecode-peephole.cc
++++ b/v8/src/regexp/regexp-bytecode-peephole.cc
+@@ -209,7 +209,9 @@ class BytecodeSequenceNode {
+   int index_in_sequence_;
+   int start_offset_;
+   BytecodeSequenceNode* parent_;
+-  std::unordered_map<Bytecode, std::unique_ptr<BytecodeSequenceNode>> children_;
++  // Venetium for iOS: (a power of two, src/zone/zone-containers.h)
++  std::unordered_map<Bytecode, std::unique_ptr<BytecodeSequenceNode>> children_{
++      size_t{8}};
+   std::vector<BytecodeArgumentMapping> argument_mapping_;
+   std::vector<BytecodeArgumentCheck> argument_check_;
+   std::vector<BytecodeArgument> argument_ignored_;
+@@ -555,10 +557,10 @@ BytecodePeephole::BytecodePeephole(Zone* zone, const BytecodeWriter* src_writer,
+       next_src_pc_to_emit_(0) {
+   dst_writer_->buffer().reserve(src_writer_->length());
+   // Prepare jump usage counts.
+-  for (auto jump_edge : src_writer_->jump_edges()) {
+-    int jump_destination = jump_edge.second;
+-    jump_usage_counts_[jump_destination]++;
+-  }
++  src_writer_->jump_edges().ForEach(
++      0, src_writer_->length(), [this](int jump_source, int jump_destination) {
++        jump_usage_counts_[jump_destination]++;
++      });
+   // Sentinel fixups at beginning of bytecode (position -1) so we don't have to
+   // check for end of iterator inside the fixup loop.
+   // In general fixups are deltas of original offsets of jump
+@@ -899,15 +901,12 @@ void BytecodePeephole::EmitOptimization(int start_pc, const uint8_t* bytecode,
+   // Update usage counts for all jumps originating in the sequence we are about
+   // to replace. Counts for the target locations are decremented here. Emitting
+   // kJumpTarget below will again increment for newly emitted destinations.
+-  auto edge_it = src_writer_->jump_edges().lower_bound(start_pc);
+-  while (edge_it != src_writer_->jump_edges().end() &&
+-         edge_it->first < start_pc + sequence_length) {
+-    int target = edge_it->second;
+-    auto count_it = jump_usage_counts_.find(target);
+-    DCHECK_NE(count_it, jump_usage_counts_.end());
+-    count_it->second--;
+-    edge_it++;
+-  }
++  src_writer_->jump_edges().ForEach(
++      start_pc, start_pc + sequence_length, [this](int source, int target) {
++        auto count_it = jump_usage_counts_.find(target);
++        DCHECK_NE(count_it, jump_usage_counts_.end());
++        count_it->second--;
++      });
+ 
+   int optimized_start_pc = pc();
+   // List of offsets in the optimized sequence that need to be patched to the
+@@ -963,15 +962,13 @@ void BytecodePeephole::EmitOptimization(int start_pc, const uint8_t* bytecode,
+     // destination inside the optimized sequence before the current position we
+     // want to preserve. If so we have to preserve all bytecodes starting at
+     // this jump destination.
+-    for (auto jump_iter = src_writer_->jump_edges().lower_bound(preserve_from);
+-         jump_iter != src_writer_->jump_edges().end() &&
+-         jump_iter->first /* jump source */ < start_pc + sequence_length;
+-         ++jump_iter) {
+-      int jump_destination = jump_iter->second;
+-      if (jump_destination > start_pc && jump_destination < preserve_from) {
+-        preserve_from = jump_destination;
+-      }
+-    }
++    src_writer_->jump_edges().ForEach(
++        preserve_from, start_pc + sequence_length,
++        [&](int jump_source, int jump_destination) {
++          if (jump_destination > start_pc && jump_destination < preserve_from) {
++            preserve_from = jump_destination;
++          }
++        });
+ 
+     // We preserve everything to the end of the sequence. This is conservative
+     // since it would be enough to preserve all bytecodes up to an unconditional
+@@ -1020,9 +1017,8 @@ void BytecodePeephole::SetJumpDestinationFixup(int fixup, int pos) {
+ }
+ 
+ void BytecodePeephole::FixJumps() {
+-  for (auto jump_edge : dst_writer_->jump_edges()) {
+-    int jump_source = jump_edge.first;
+-    int jump_destination = jump_edge.second;
++  dst_writer_->jump_edges().ForEach(0, pc(), [this](int jump_source,
++                                                    int jump_destination) {
+     int fixed_jump_destination =
+         jump_destination +
+         (--jump_destination_fixups_.upper_bound(jump_destination))->second;
+@@ -1035,7 +1031,7 @@ void BytecodePeephole::FixJumps() {
+     if (jump_destination != fixed_jump_destination) {
+       dst_writer_->PatchJump(fixed_jump_destination, jump_source);
+     }
+-  }
++  });
+ }
+ 
+ void BytecodePeephole::EmitArgument(int start_pc, const uint8_t* bytecode,
+diff --git a/v8/src/zone/zone-containers.h b/v8/src/zone/zone-containers.h
+index 5d680cc..c6ff3ae 100644
+--- a/v8/src/zone/zone-containers.h
++++ b/v8/src/zone/zone-containers.h
+@@ -716,6 +716,13 @@ class ZoneMap
+             Compare(), ZoneAllocator<std::pair<const K, V>>(zone)) {}
+ };
+ 
++// Venetium for iOS: how many buckets the tables below begin with. libc++ takes
++// prime numbers of them as a table grows, and a division to find an element's,
++// which 32-bit processors before 2012 have no instruction for (50 instructions,
++// for each access); but from a power of two it goes on to powers of two, and
++// masks. (base::hash<> spreads over all the bits.)
++constexpr size_t kZoneUnorderedBuckets = 8;
++
+ // A wrapper subclass for std::unordered_map to make it easy to construct one
+ // that uses a zone allocator.
+ template <typename K, typename V, typename Hash = base::hash<K>,
+@@ -725,7 +732,8 @@ class ZoneUnorderedMap
+                                 ZoneAllocator<std::pair<const K, V>>> {
+  public:
+   // Constructs an empty map.
+-  explicit ZoneUnorderedMap(Zone* zone, size_t bucket_count = 0)
++  explicit ZoneUnorderedMap(Zone* zone,
++                            size_t bucket_count = kZoneUnorderedBuckets)
+       : std::unordered_map<K, V, Hash, KeyEqual,
+                            ZoneAllocator<std::pair<const K, V>>>(
+             bucket_count, Hash(), KeyEqual(),
+@@ -740,7 +748,8 @@ class ZoneUnorderedSet
+     : public std::unordered_set<K, Hash, KeyEqual, ZoneAllocator<K>> {
+  public:
+   // Constructs an empty set.
+-  explicit ZoneUnorderedSet(Zone* zone, size_t bucket_count = 0)
++  explicit ZoneUnorderedSet(Zone* zone,
++                            size_t bucket_count = kZoneUnorderedBuckets)
+       : std::unordered_set<K, Hash, KeyEqual, ZoneAllocator<K>>(
+             bucket_count, Hash(), KeyEqual(), ZoneAllocator<K>(zone)) {}
+ };
+diff --git a/v8/third_party/rapidhash-v8/rapidhash.h b/v8/third_party/rapidhash-v8/rapidhash.h
+index c67b400..ee86999 100644
+--- a/v8/third_party/rapidhash-v8/rapidhash.h
++++ b/v8/third_party/rapidhash-v8/rapidhash.h
+@@ -169,6 +169,19 @@ inline std::pair<uint64_t, uint64_t> rapid_mul128(uint64_t A, uint64_t B) {
+   __uint128_t r = A;
+   r *= B;
+   return {static_cast<uint64_t>(r), static_cast<uint64_t>(r >> 64)};
++#elif defined(__arm__) && defined(__ARM_FEATURE_DSP)
++  // Venetium for iOS: 32-bit ARM has an instruction that multiplies 32 bits by
++  // 32 and adds two more numbers of 32 bits, which can not overflow.
++  const uint32_t a_low = static_cast<uint32_t>(A), a_high = A >> 32;
++  const uint32_t b_low = static_cast<uint32_t>(B), b_high = B >> 32;
++  uint32_t r0, r1, r2 = 0, r3 = 0;
++  __asm__("umull %0, %1, %2, %3"
++          : "=&r"(r0), "=&r"(r1)
++          : "r"(a_low), "r"(b_low));
++  __asm__("umaal %0, %1, %2, %3" : "+r"(r1), "+r"(r2) : "r"(a_high), "r"(b_low));
++  __asm__("umaal %0, %1, %2, %3" : "+r"(r1), "+r"(r3) : "r"(a_low), "r"(b_high));
++  __asm__("umaal %0, %1, %2, %3" : "+r"(r2), "+r"(r3) : "r"(a_high), "r"(b_high));
++  return {uint64_t{r1} << 32 | r0, uint64_t{r3} << 32 | r2};
+ #else
+   // High and low 32 bits of A and B.
+   uint64_t a_high = A >> 32, b_high = B >> 32, a_low = (uint32_t)A,

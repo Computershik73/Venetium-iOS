@@ -12,9 +12,14 @@
 #include <set>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/browser_context.h"
@@ -34,6 +39,7 @@
 #include "content/shell/browser/shell.h"
 #include "venetium_ios/shell/vi_ad_block.h"
 #include "venetium_ios/shell/vi_error_page.h"
+#include "venetium_ios/shell/vi_identity.h"
 #include "net/cert/cert_status_flags.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "skia/ext/skia_utils_ios.h"
@@ -78,11 +84,6 @@ NSUInteger MaxLiveTabs() {
   }();
   return max_live_tabs;
 }
-
-// "Desktop site": Chrome's on a Mac.
-constexpr char kDesktopUserAgent[] =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
 
 // An iPad's width, or a phone's on its side past 600 points: room for
 // Forward, Reload and a new tab button too.
@@ -1215,7 +1216,10 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)addShell:(content::Shell*)shell {
   content::WebContents* contents = shell->web_contents();
   contents->SetUserAgentOverride(
-      blink::UserAgentOverride::UserAgentOnly(kDesktopUserAgent), false);
+      blink::UserAgentOverride{
+          venetium::DesktopUserAgent(),
+          venetium::UserAgentMetadata(venetium::DesktopUserAgent())},
+      false);
   // (navigator.languages: the interface's language first, as the requests'
   // Accept-Language, venetium::AcceptLanguages.)
   contents->GetMutableRendererPrefs()->accept_languages =
@@ -2320,6 +2324,20 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   if (cache) {
     types |= content::BrowsingDataRemover::DATA_TYPE_CACHE;
+    // (And the pages' fonts, unpacked: vi_main.cc.)
+    const base::FilePath fonts =
+        base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
+            "kept-web-fonts");
+    if (!fonts.empty()) {
+      base::ThreadPool::PostTask(
+          FROM_HERE, {base::MayBlock()},
+          base::BindOnce(
+              [](const base::FilePath& path) {
+                base::DeletePathRecursively(path);
+                base::CreateDirectory(path);
+              },
+              fonts));
+    }
   }
   context->GetBrowsingDataRemover()->Remove(
       base::Time(), base::Time::Max(), types,
@@ -2482,6 +2500,15 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (_selected.shell) {
     _selected.shell->web_contents()->WasHidden();
   }
+}
+
+- (BOOL)isAudible {
+  for (VITab* tab in _tabs) {
+    if (tab.shell && tab.shell->web_contents()->IsCurrentlyAudible()) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 - (void)didBecomeActive {

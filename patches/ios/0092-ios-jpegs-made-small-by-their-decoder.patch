@@ -1,0 +1,523 @@
+diff --git a/cc/tiles/gpu_image_decode_cache.cc b/cc/tiles/gpu_image_decode_cache.cc
+index 1e4d0a8..d4e4fbb 100644
+--- a/cc/tiles/gpu_image_decode_cache.cc
++++ b/cc/tiles/gpu_image_decode_cache.cc
+@@ -336,10 +336,13 @@ std::optional<SkYUVAPixmapInfo> GetYUVADecodeInfo(
+     // the Y plane size will be (50, 50), but unscaled UV planes are already
+     // (50, 50) for 4:2:0, and (50, 100) for 4:2:2, so leaving them completely
+     // unscaled or only scaling the height for 4:2:2 has superior quality.
++    //
++    // (Here they are scaled all the same. The mip level has more pixels than
++    // are shown of it, up to four for one, so that a half of its color planes'
++    // resolution is no less than what an image has that is shown unscaled; and
++    // the image takes half of the memory.)
+     SkYUVAInfo scaled_yuva_info =
+-        original_yuva_pixmap_info.yuvaInfo()
+-            .makeSubsampling(SkYUVAInfo::Subsampling::k444)
+-            .makeDimensions(target_size);
++        original_yuva_pixmap_info.yuvaInfo().makeDimensions(target_size);
+     return SkYUVAPixmapInfo(scaled_yuva_info,
+                             original_yuva_pixmap_info.dataType(), nullptr);
+   }
+@@ -1591,10 +1594,20 @@ void GpuImageDecodeCache::OnImageUploadTaskCompleted(
+ int GpuImageDecodeCache::CalculateUploadScaleMipLevel(
+     const DrawImage& draw_image,
+     AuxImage aux_image) const {
++  // Venetium for iOS: a photograph, which is what formats with subsampled
++  // colors are for, looks beyond the edge of a part as it does within: nothing
++  // ends there. "object-fit: cover" and "background-size: cover" show parts,
++  // and pages that make thumbnails of large files with them had all of the
++  // pixels uploaded (rutube.ru: 95 MB instead of 11).
++  const ImageHeaderMetadata* metadata =
++      draw_image.paint_image().GetImageHeaderMetadata();
++  const bool is_photograph =
++      metadata && metadata->yuv_subsampling != YUVSubsampling::kUnknown;
++
+   // Images which are being clipped will have color-bleeding if scaled.
+   // TODO(ericrk): Investigate uploading clipped images to handle this case and
+   // provide further optimization. crbug.com/620899
+-  if (!enable_clipped_image_scaling_) {
++  if (!enable_clipped_image_scaling_ && !is_photograph) {
+     const bool is_clipped =
+         draw_image.src_rect() !=
+         SkIRect::MakeSize(draw_image.paint_image().GetSkISize(aux_image));
+@@ -1610,7 +1623,14 @@ int GpuImageDecodeCache::CalculateUploadScaleMipLevel(
+       gfx::ScaleToCeiledSize(base_size, std::abs(draw_image.scale().width()),
+                              std::abs(draw_image.scale().height()));
+ 
+-  return MipMapUtil::GetLevelForSize(base_size, scaled_size);
++  int level = MipMapUtil::GetLevelForSize(base_size, scaled_size);
++  const uint64_t pixels = base_size.Area64();
++  if (pixels > most_pixels_) {
++    while ((pixels >> (2 * level)) > most_pixels_ / 2) {
++      ++level;
++    }
++  }
++  return level;
+ }
+ 
+ GpuImageDecodeCache::InUseCacheKey
+@@ -2299,12 +2319,25 @@ GpuImageDecodeCache::CreateImageData(const DrawImage& draw_image,
+                                 upload_scale_mip_level == 0 &&
+                                 !cache_color_conversion_on_cpu;
+ 
++  // What the decoder itself makes four times smaller, or more, as JPEG's does,
++  // it makes in RGBA only, but in a fraction of the time and of the memory that
++  // the whole image takes, planes, mipmaps and all: often these are avatars of
++  // some megapixels, shown in 40x40.
++  const PaintImage& paint_image = draw_image.paint_image();
++  const bool decoded_smaller =
++      upload_scale_mip_level >= 2 &&
++      paint_image.GetSupportedDecodeSize(sk_image_info.dimensions(),
++                                         AuxImage::kDefault) !=
++          paint_image.GetSkISize(AuxImage::kDefault);
++
+   // Determine if we will do YUVA decoding for the image and the gainmap, and
+   // update `image_info` to reflect that.
+   if (!image_larger_than_max_texture) {
+-    auto yuva_info = GetYUVADecodeInfo(draw_image, AuxImage::kDefault,
+-                                       sk_image_info.dimensions(),
+-                                       yuva_supported_data_types_);
++    auto yuva_info = decoded_smaller
++                         ? std::nullopt
++                         : GetYUVADecodeInfo(draw_image, AuxImage::kDefault,
++                                             sk_image_info.dimensions(),
++                                             yuva_supported_data_types_);
+     if (yuva_info.has_value()) {
+       image_info[kAuxImageIndexDefault] = ImageInfo(yuva_info.value());
+     }
+diff --git a/cc/tiles/gpu_image_decode_cache.h b/cc/tiles/gpu_image_decode_cache.h
+index 3a22fde..70f226f 100644
+--- a/cc/tiles/gpu_image_decode_cache.h
++++ b/cc/tiles/gpu_image_decode_cache.h
+@@ -5,7 +5,10 @@
+ #ifndef CC_TILES_GPU_IMAGE_DECODE_CACHE_H_
+ #define CC_TILES_GPU_IMAGE_DECODE_CACHE_H_
+ 
++#include <stdint.h>
++
+ #include <array>
++#include <limits>
+ #include <memory>
+ #include <optional>
+ #include <string>
+@@ -163,6 +166,10 @@ class CC_EXPORT GpuImageDecodeCache
+ 
+   bool SupportsColorSpaceConversion() const;
+ 
++  // Venetium for iOS: an image of more pixels is uploaded with half as many at
++  // the most, however large it is drawn. To be called before any other method.
++  void set_most_pixels(uint64_t pixels) { most_pixels_ = pixels; }
++
+   // For testing only.
+   void SetWorkingSetLimitsForTesting(size_t bytes_limit, size_t items_limit) {
+     base::AutoLock locker(lock_);
+@@ -656,6 +663,7 @@ class CC_EXPORT GpuImageDecodeCache
+ 
+   raw_ptr<viz::RasterContextProvider> context_;
+   int max_texture_size_ = 0;
++  uint64_t most_pixels_ = std::numeric_limits<uint64_t>::max();
+   const PaintImage::GeneratorClientId generator_client_id_;
+   SkYUVAPixmapInfo::SupportedDataTypes yuva_supported_data_types_;
+   const bool enable_clipped_image_scaling_;
+diff --git a/cc/tiles/gpu_image_decode_cache_unittest.cc b/cc/tiles/gpu_image_decode_cache_unittest.cc
+index 59150db..43a8e20 100644
+--- a/cc/tiles/gpu_image_decode_cache_unittest.cc
++++ b/cc/tiles/gpu_image_decode_cache_unittest.cc
+@@ -3700,29 +3700,35 @@ TEST_P(GpuImageDecodeCacheTest, ScaledYUVDecodeScaledDrawCorrectlyMipsPlanes) {
+   gfx::Size image_size = GetNormalImageSize();
+   SkISize mipped_plane_sizes[kNumYUVPlanes];
+ 
++  // The color planes have the Y plane's size, divided by these.
++  auto set_chroma_sizes = [&mipped_plane_sizes](int across, int down) {
++    const SkISize y = mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)];
++    const SkISize uv = SkISize::Make((y.width() + across - 1) / across,
++                                     (y.height() + down - 1) / down);
++    mipped_plane_sizes[static_cast<size_t>(YUVIndex::kU)] = uv;
++    mipped_plane_sizes[static_cast<size_t>(YUVIndex::kV)] = uv;
++  };
++
+   SkSize less_than_half_scale = SkSize::Make(0.45f, 0.45f);
+ 
+   // Because we intend to draw this image at 0.45 x 0.45 scale, we will upload
+   // the Y plane at mip level 1 (corresponding to 1/2 the original size).
+   mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)] = SkISize::Make(
+       (image_size.width() + 1) / 2, (image_size.height() + 1) / 2);
+-  mipped_plane_sizes[static_cast<size_t>(YUVIndex::kU)] =
+-      mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)];
+-  mipped_plane_sizes[static_cast<size_t>(YUVIndex::kV)] =
+-      mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)];
+-
+-  // For 4:2:0, the chroma planes (U and V) should be uploaded at the same size
+-  // as the Y plane since they get promoted to 4:4:4 to avoid blurriness from
+-  // scaling.
++
++  // For 4:2:0, the chroma planes (U and V) stay half as large as the Y plane.
+   yuv_format_ = YUVSubsampling::k420;
++  set_chroma_sizes(2, 2);
+   decode_and_check_plane_sizes(less_than_half_scale, mipped_plane_sizes);
+ 
+-  // For 4:2:2, only the UV height plane should be scaled.
++  // For 4:2:2, they stay half as wide.
+   yuv_format_ = YUVSubsampling::k422;
++  set_chroma_sizes(2, 1);
+   decode_and_check_plane_sizes(less_than_half_scale, mipped_plane_sizes);
+ 
+   // For 4:4:4, all planes should be the same size.
+   yuv_format_ = YUVSubsampling::k444;
++  set_chroma_sizes(1, 1);
+   decode_and_check_plane_sizes(less_than_half_scale, mipped_plane_sizes);
+ 
+   // Now try at 1/4 scale.
+@@ -3732,23 +3738,20 @@ TEST_P(GpuImageDecodeCacheTest, ScaledYUVDecodeScaledDrawCorrectlyMipsPlanes) {
+   // the Y plane at mip level 2 (corresponding to 1/4 the original size).
+   mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)] = SkISize::Make(
+       (image_size.width() + 1) / 4, (image_size.height() + 1) / 4);
+-  mipped_plane_sizes[static_cast<size_t>(YUVIndex::kU)] =
+-      mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)];
+-  mipped_plane_sizes[static_cast<size_t>(YUVIndex::kV)] =
+-      mipped_plane_sizes[static_cast<size_t>(YUVIndex::kY)];
+-
+-  // For 4:2:0, the chroma planes (U and V) should be uploaded at the same size
+-  // as the Y plane since they get promoted to 4:4:4 to avoid blurriness from
+-  // scaling.
++
++  // For 4:2:0, the chroma planes (U and V) stay half as large as the Y plane.
+   yuv_format_ = YUVSubsampling::k420;
++  set_chroma_sizes(2, 2);
+   decode_and_check_plane_sizes(one_quarter_scale, mipped_plane_sizes);
+ 
+-  // For 4:2:2, only the UV height plane should be scaled.
++  // For 4:2:2, they stay half as wide.
+   yuv_format_ = YUVSubsampling::k422;
++  set_chroma_sizes(2, 1);
+   decode_and_check_plane_sizes(one_quarter_scale, mipped_plane_sizes);
+ 
+   // For 4:4:4, all planes should be the same size.
+   yuv_format_ = YUVSubsampling::k444;
++  set_chroma_sizes(1, 1);
+   decode_and_check_plane_sizes(one_quarter_scale, mipped_plane_sizes);
+ }
+ 
+@@ -3964,6 +3967,70 @@ TEST_P(GpuImageDecodeCacheTest, ClippedAndScaledDrawImageRemovesCacheEntry) {
+             enable_clipped_image_scaling_ ? 1u : 0u);
+ }
+ 
++// Venetium for iOS: a part of a photograph is drawn from the same mip level as
++// the whole.
++TEST_P(GpuImageDecodeCacheTest, PartOfPhotographIsScaled) {
++  auto cache = CreateCache();
++  const gfx::Size size = GetNormalImageSize();
++  for (YUVSubsampling subsampling :
++       {YUVSubsampling::k420, YUVSubsampling::kUnknown}) {
++    sk_sp<FakePaintImageGenerator> generator =
++        CreateFakePaintImageGenerator(size);
++    ImageHeaderMetadata metadata;
++    metadata.image_type = ImageType::kJPEG;
++    metadata.yuv_subsampling = subsampling;
++    generator->SetImageHeaderMetadata(metadata);
++    PaintImage image = PaintImageBuilder::WithDefault()
++                           .set_id(PaintImage::GetNextId())
++                           .set_paint_image_generator(generator)
++                           .TakePaintImage();
++    SkIRect part = SkIRect::MakeWH(size.width() / 2, size.height());
++    DrawImage draw_image = CreateDrawImageInternal(
++        image, CreateMatrix(SkSize::Make(0.5f, 0.5f)), nullptr,
++        PaintFlags::FilterQuality::kMedium, &part);
++
++    viz::RasterContextProvider::ScopedRasterContextLock context_lock(
++        context_provider());
++    DecodedDrawImage decoded =
++        EnsureImageBacked(cache->GetDecodedImageForDraw(draw_image));
++    ASSERT_TRUE(decoded.image());
++    const bool is_scaled = subsampling != YUVSubsampling::kUnknown;
++    EXPECT_EQ(is_scaled ? (size.width() + 1) / 2 : size.width(),
++              decoded.image()->width());
++    EXPECT_EQ(is_scaled ? (size.height() + 1) / 2 : size.height(),
++              decoded.image()->height());
++    EXPECT_EQ(is_scaled, decoded.scale_adjustment().width() < 0.6f);
++    cache->DrawWithImageFinished(draw_image, decoded);
++  }
++}
++
++// Venetium for iOS: an image of too many pixels is uploaded with fewer.
++TEST_P(GpuImageDecodeCacheTest, LargeImagesAreScaledDown) {
++  const gfx::Size size = GetNormalImageSize();
++  struct {
++    uint64_t most_pixels;
++    int part;
++  } cases[] = {
++      {size.Area64(), 1}, {size.Area64() - 1, 2}, {size.Area64() / 4, 4}};
++  for (const auto& c : cases) {
++    auto cache = CreateCache();
++    cache->set_most_pixels(c.most_pixels);
++    DrawImage draw_image =
++        CreateDrawImageInternal(CreatePaintImageInternal(size));
++    viz::RasterContextProvider::ScopedRasterContextLock context_lock(
++        context_provider());
++    DecodedDrawImage decoded =
++        EnsureImageBacked(cache->GetDecodedImageForDraw(draw_image));
++    ASSERT_TRUE(decoded.image());
++    EXPECT_NEAR(static_cast<float>(size.width()) / c.part,
++                decoded.image()->width(), 1);
++    EXPECT_NEAR(static_cast<float>(size.height()) / c.part,
++                decoded.image()->height(), 1);
++    EXPECT_NEAR(1.f / c.part, decoded.scale_adjustment().width(), 0.01f);
++    cache->DrawWithImageFinished(draw_image, decoded);
++  }
++}
++
+ SkColorType test_color_types[] = {kN32_SkColorType, kARGB_4444_SkColorType,
+                                   kRGBA_F16_SkColorType};
+ 
+diff --git a/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder.cc b/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder.cc
+index 4d4b446..b9673b6 100644
+--- a/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder.cc
++++ b/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder.cc
+@@ -37,6 +37,7 @@
+ 
+ #include "third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder.h"
+ 
++#include <algorithm>
+ #include <limits>
+ #include <memory>
+ 
+@@ -148,6 +149,52 @@ int Align(int size, int alignment) {
+   return ((size + alignment) / alignment) * alignment;
+ }
+ 
++// Of an image scaled down while it is decoded a pixel is the average of several
++// of the whole image's. Where the image ends within a block, its encoder may
++// have filled the rest of the block with anything: the pixels that lie across
++// the edge are made like the last ones inside. (Of a progressive image's first
++// scan the last ones' colors have to do with what lies beyond as well, where
++// colors have half of the resolution. It is little.)
++void RepeatLastWholePixels(const jpeg_decompress_struct& info,
++                           blink::ImageFrame& buffer) {
++  const int scaled_block = info.min_DCT_scaled_size;
++  // (A lossless image has blocks of one pixel, and is never scaled.)
++  if (scaled_block >= DCTSIZE || info.output_width == info.image_width) {
++    return;
++  }
++  const int width = info.output_width;
++  const int height = info.output_height;
++  int whole_width = width;
++  int whole_height = height;
++  for (int i = 0; i < info.num_components; ++i) {
++    // How many whole samples each component has, and how many pixels each is.
++    const jpeg_component_info& component = UNSAFE_TODO(info.comp_info[i]);
++    const int samples_h = component.h_samp_factor * component.DCT_scaled_size;
++    const int samples_v = component.v_samp_factor * component.DCT_scaled_size;
++    whole_width = std::min<int>(
++        whole_width, info.image_width * samples_h /
++                         (info.max_h_samp_factor * DCTSIZE) *
++                         (info.max_h_samp_factor * scaled_block / samples_h));
++    whole_height = std::min<int>(
++        whole_height, info.image_height * samples_v /
++                          (info.max_v_samp_factor * DCTSIZE) *
++                          (info.max_v_samp_factor * scaled_block / samples_v));
++  }
++  if (whole_width <= 0 || whole_height <= 0) {
++    return;
++  }
++  if (whole_width < width) {
++    for (int y = 0; y < whole_height; ++y) {
++      std::fill_n(buffer.GetAddr(whole_width, y), width - whole_width,
++                  *buffer.GetAddr(whole_width - 1, y));
++    }
++  }
++  for (int y = whole_height; y < height; ++y) {
++    std::copy_n(buffer.GetAddr(0, whole_height - 1), width,
++                buffer.GetAddr(0, y));
++  }
++}
++
+ }  // namespace
+ 
+ namespace blink {
+@@ -445,9 +492,23 @@ class JPEGImageReader final {
+           // the original size won't exceed the memory limit (see
+           // |max_decoded_bytes_| in ImageDecoder) or something less than
+           // |g_scale_denominator| otherwise to ensure the image is downscaled.
++          // (Not so to a half, a quarter and an eighth: with these a pixel is
++          // the average of 2x2, 4x4 or 8x8 others, and no farther ones have
++          // to do with it. See RepeatLastWholePixels() for the edges. An image
++          // of less than a block has nothing to gain, and its scale cannot be
++          // told from its area: see DesiredScaleNumerator().)
++          const bool is_tiny =
++              info_.image_width < DCTSIZE || info_.image_height < DCTSIZE;
+           Vector<SkISize> sizes;
+           if (max_numerator == g_scale_denominator &&
+               ShouldDecodeToOriginalSize()) {
++            for (int numerator = is_tiny ? max_numerator : 1;
++                 numerator < max_numerator; numerator *= 2) {
++              info_.scale_num = numerator;
++              jpeg_calc_output_dimensions(&info_);
++              sizes.push_back(
++                  SkISize::Make(info_.output_width, info_.output_height));
++            }
+             sizes.push_back(
+                 SkISize::Make(info_.image_width, info_.image_height));
+           } else {
+@@ -543,6 +604,13 @@ class JPEGImageReader final {
+           uv_size_ = ComputeYUVSize(&info_, 1);
+           // U size and V size have to be the same if we got here
+           DCHECK_EQ(uv_size_, ComputeYUVSize(&info_, 2));
++        } else if (info_.buffered_image && info_.min_DCT_scaled_size == 1 &&
++                   jpeg_use_only_dc_scan(&info_)) {
++          // An eighth of the size is what a progressive image has in its first
++          // scan. The others take several times as long, and a buffer of twice
++          // the size of the whole image's planes.
++          info_.buffered_image = false;
++          only_first_scan_ = true;
+         }
+ 
+         // Set parameters for decompression.
+@@ -684,6 +752,12 @@ class JPEGImageReader final {
+           ImageDecoder::UpdateBppHistogram<kType>(decoder_->Size(),
+                                                   data_->size());
+         }
++        if (only_first_scan_) {
++          // (jpeg_finish_decompress() would go through the other scans.)
++          decoder_->Complete();
++          jpeg_abort_decompress(&info_);
++          return true;
++        }
+         return jpeg_finish_decompress(&info_);
+     }
+ 
+@@ -766,6 +840,7 @@ class JPEGImageReader final {
+   decoder_source_mgr src_ = {};
+   jpeg_progress_mgr progress_mgr_;
+   jstate state_;
++  bool only_first_scan_ = false;
+ 
+   // The metadata decoder is populated once the full header (all segments up to
+   // the first StartOfScan) has been received.
+@@ -1295,19 +1370,27 @@ bool JPEGImageDecoder::OutputScanlines() {
+         DCHECK(color_conversion_successful);
+       }
+     }
++    RepeatLastWholePixels(*info, buffer);
+     buffer.SetPixelsChanged(true);
+     return true;
+   }
+ #endif
+ 
++  bool finished;
+   switch (info->out_color_space) {
+     case JCS_RGB:
+-      return OutputRows<JCS_RGB>(reader_.get(), buffer);
++      finished = OutputRows<JCS_RGB>(reader_.get(), buffer);
++      break;
+     case JCS_CMYK:
+-      return OutputRows<JCS_CMYK>(reader_.get(), buffer);
++      finished = OutputRows<JCS_CMYK>(reader_.get(), buffer);
++      break;
+     default:
+       NOTREACHED();
+   }
++  if (finished) {
++    RepeatLastWholePixels(*info, buffer);
++  }
++  return finished;
+ }
+ 
+ void JPEGImageDecoder::Complete() {
+diff --git a/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder_test.cc b/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder_test.cc
+index a9966f7..21399ff 100644
+--- a/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder_test.cc
++++ b/third_party/blink/renderer/platform/image-decoders/jpeg/jpeg_image_decoder_test.cc
+@@ -363,18 +363,20 @@ TEST(JPEGImageDecoderTest,
+ }
+ 
+ TEST(JPEGImageDecoderTest, SupportedSizesRectangleNotMultipleOfMCU) {
++  // The decoder downscales such images to an eighth, a quarter and a half: with
++  // these no pixel has to do with what lies beyond the image's edge, but those
++  // on the edge, which are made like their neighbors.
+   struct {
+     const char* jpeg_file;
+     SkISize expected_size;
+   } recs[] = {
+       {// This 264x192 image uses 4:2:0 sampling format. The MCU is therefore
+        // 16x16. The height is a multiple of 16, but the width is not a
+-       // multiple of 16, so it's not okay for the decoder to downscale it.
++       // multiple of 16.
+        "/images/resources/icc-v2-gbr-420-width-not-whole-mcu.jpg",
+        SkISize::Make(264, 192)},
+       {// This 272x200 image uses 4:2:0 sampling format. The MCU is therefore
+-       // 16x16. The width is a multiple of 16, but the width is not a multiple
+-       // of 16, so it's not okay for the decoder to downscale it.
++       // 16x16. The width is a multiple of 16, but the height is not.
+        "/images/resources/icc-v2-gbr-420-height-not-whole-mcu.jpg",
+        SkISize::Make(272, 200)}};
+   for (const auto& rec : recs) {
+@@ -386,11 +388,16 @@ TEST(JPEGImageDecoderTest, SupportedSizesRectangleNotMultipleOfMCU) {
+     // This will decode the size and needs to be called to avoid DCHECKs
+     ASSERT_TRUE(decoder->IsSizeAvailable());
+     auto sizes = decoder->GetSupportedDecodeSizes();
+-    ASSERT_EQ(1u, sizes.size());
+-    EXPECT_EQ(rec.expected_size, sizes[0])
+-        << "Expected " << rec.expected_size.width() << "x"
+-        << rec.expected_size.height() << ". Got " << sizes[0].width() << "x"
+-        << sizes[0].height();
++    ASSERT_EQ(4u, sizes.size());
++    for (int i = 0; i < 4; ++i) {
++      const int part = 8 >> i;
++      const SkISize expected =
++          SkISize::Make((rec.expected_size.width() + part - 1) / part,
++                        (rec.expected_size.height() + part - 1) / part);
++      EXPECT_EQ(expected, sizes[i])
++          << "Expected " << expected.width() << "x" << expected.height()
++          << ". Got " << sizes[i].width() << "x" << sizes[i].height();
++    }
+   }
+ }
+ 
+diff --git a/third_party/libjpeg_turbo/src/jdapimin.c b/third_party/libjpeg_turbo/src/jdapimin.c
+index f2419f8..ce13cb4 100644
+--- a/third_party/libjpeg_turbo/src/jdapimin.c
++++ b/third_party/libjpeg_turbo/src/jdapimin.c
+@@ -382,6 +382,30 @@ jpeg_has_multiple_scans(j_decompress_ptr cinfo)
+ }
+ 
+ 
++/*
++ * For an image scaled to an eighth: whether the first scan of a progressive
++ * file has the DC coefficients of all components (as all that jpegtran and
++ * cjpeg write have).  If so it alone is decoded, as a sequential file's, without
++ * a buffer for the whole image's coefficients.  To be called between
++ * jpeg_read_header() and jpeg_start_decompress(); after the last scanline
++ * comes jpeg_abort_decompress(), as jpeg_finish_decompress() reads on.
++ */
++
++GLOBAL(boolean)
++jpeg_use_only_dc_scan(j_decompress_ptr cinfo)
++{
++  if (cinfo->global_state != DSTATE_READY)
++    ERREXIT1(cinfo, JERR_BAD_STATE, cinfo->global_state);
++  /* (Al: the last bit may be missing, which is a gray level or two.) */
++  if (!cinfo->progressive_mode || cinfo->arith_code ||
++      cinfo->comps_in_scan != cinfo->num_components || cinfo->Ss != 0 ||
++      cinfo->Se != 0 || cinfo->Ah != 0 || cinfo->Al > 1)
++    return FALSE;
++  cinfo->inputctl->has_multiple_scans = FALSE;
++  return TRUE;
++}
++
++
+ /*
+  * Finish JPEG decompression.
+  *
+diff --git a/third_party/libjpeg_turbo/src/jpeglib.h b/third_party/libjpeg_turbo/src/jpeglib.h
+index cc37f03..f54c2f7 100644
+--- a/third_party/libjpeg_turbo/src/jpeglib.h
++++ b/third_party/libjpeg_turbo/src/jpeglib.h
+@@ -1107,6 +1107,7 @@ EXTERN(JDIMENSION) jpeg12_read_raw_data(j_decompress_ptr cinfo,
+ 
+ /* Additional entry points for buffered-image mode. */
+ EXTERN(boolean) jpeg_has_multiple_scans(j_decompress_ptr cinfo);
++EXTERN(boolean) jpeg_use_only_dc_scan(j_decompress_ptr cinfo);
+ EXTERN(boolean) jpeg_start_output(j_decompress_ptr cinfo, int scan_number);
+ EXTERN(boolean) jpeg_finish_output(j_decompress_ptr cinfo);
+ EXTERN(boolean) jpeg_input_complete(j_decompress_ptr cinfo);

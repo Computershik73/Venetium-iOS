@@ -1,0 +1,681 @@
+diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
+index c656711..8c39c87 100644
+--- a/build/config/compiler/BUILD.gn
++++ b/build/config/compiler/BUILD.gn
+@@ -2525,6 +2525,11 @@ config("default_stack_frames") {
+       if (is_clang && current_cpu == "x86" && !is_apple) {
+         cflags += [ "-momit-leaf-frame-pointer" ]
+       }
++
++      # Nor on 32-bit ARM iOS, whose own code has none there either.
++      if (is_ios && current_cpu == "arm") {
++        cflags += [ "-momit-leaf-frame-pointer" ]
++      }
+     } else {
+       cflags = [ "-fomit-frame-pointer" ]
+     }
+diff --git a/build/config/compiler/pgo/BUILD.gn b/build/config/compiler/pgo/BUILD.gn
+index 37251f8..be395bb 100644
+--- a/build/config/compiler/pgo/BUILD.gn
++++ b/build/config/compiler/pgo/BUILD.gn
+@@ -7,6 +7,7 @@ import("//build/config/clang/clang.gni")
+ import("//build/config/compiler/compiler.gni")
+ import("//build/config/compiler/pgo/pgo.gni")
+ import("//build/config/features.gni")
++import("//build/config/ios/ios_sdk_overrides.gni")
+ import("//build/toolchain/toolchain.gni")
+ 
+ # Configuration that enables PGO instrumentation.
+@@ -167,13 +168,56 @@ config("pgo_optimization_flags") {
+     ]
+ 
+     # TODO(crbug.com/383537825): Try enabling on all platforms.
+-    if (is_android || is_fuchsia) {
++    if (is_android || is_fuchsia || is_ios) {
+       cflags += [
+         "-mllvm",
+         "-pgo-cold-func-opt=minsize",
+       ]
+     }
+ 
++    # What the profile has as never run leaves the functions that do run, and
++    # the pages these share (LLVM's hot/cold splitting, which Xcode's clang
++    # does by default): a sixth of the code a device of 512 MB kept in memory.
++    if (is_ios && current_cpu == "arm") {
++      cflags += [
++        "-mllvm",
++        "-hot-cold-split=true",
++        "-mllvm",
++        "-hotcoldsplit-threshold=1",
++        "-mllvm",
++        "-hotcoldsplit-max-params=6",
++      ]
++
++      # With a profile the code generator goes for size but in the busiest 95 %
++      # of all that ran in it: here, but in what never ran. Seven thousandths
++      # more code; much of what a page needs on iOS is not among those, or is
++      # iOS's own, which the profile does not know. (What is compiled to
++      # bitcode gets it at the link, build/toolchain/apple/thin_link.py.)
++      _speed = [
++        "-mllvm",
++        "-pgso-cold-code-only-for-instr-pgo=true",
++      ]
++      cflags_c = _speed
++      cflags_objc = _speed
++      cflags_objcc = _speed
++
++      # C++ functions of more than 160 instructions stay calls where the
++      # profile has them hot too (by default, of more than 600): as many
++      # instructions run, and an A5's 32 KB of instruction cache miss less.
++      # (At the link too: thin_link.py.)
++      cflags_cc = [
++        "-mllvm",
++        "-hot-callsite-threshold=800",
++        "-mllvm",
++        "-inline-savings-multiplier=2",
++        "-mllvm",
++        "-inline-savings-profitable-multiplier=1",
++      ]
++      if (!ios_thin_lto) {
++        cflags_cc += _speed
++      }
++    }
++
+     # Enable basic block layout based on the extended TSP problem. This aims to
+     # improve icache utilization and reduce the binary size.
+     if (use_thin_lto) {
+diff --git a/build/config/ios/BUILD.gn b/build/config/ios/BUILD.gn
+index 3b996c3..b9cd53c 100644
+--- a/build/config/ios/BUILD.gn
++++ b/build/config/ios/BUILD.gn
+@@ -120,8 +120,28 @@ config("compiler") {
+     # Thumb-2, as Xcode built armv7: a quarter smaller than ARM code, which
+     # matters in a binary this size. The compiler's default CPU for armv7 is
+     # the Cortex-A8 of the iPhone 3GS and 4 (VFPv3, NEON; no integer divide).
++    # (Tuned for none in particular: on the A5, code scheduled for the A8 does
++    # floating point a third slower, and code for the A9 8 % slower.)
+     cflags += [ "-mthumb" ]
+     asmflags += [ "-mthumb" ]
++
++    if (ios_position_dependent) {
++      cflags += [ "-mdynamic-no-pic" ]
++    }
++
++    # (C, Objective-C and assembly stay machine code.)
++    if (ios_thin_lto) {
++      if (!defined(cflags_cc)) {
++        cflags_cc = []
++      }
++      cflags_cc += [ "-flto=thin" ]
++    }
++
++    # 32-bit ARM's exceptions are setjmp and longjmp: every function with
++    # something to destroy registers itself at each call. Chromium's
++    # Objective-C++ does not count on destructors running when an
++    # NSException passes; the files with @try have :objc_exceptions.
++    cflags_objcc += [ "-fno-objc-exceptions" ]
+   }
+ 
+   # This is on by default in ld64 for our deployment target, but not yet
+@@ -208,9 +228,18 @@ config("runtime_library") {
+   ldflags = _link_flags
+ }
+ 
++# For targets with @try (see config("compiler")).
++config("objc_exceptions") {
++  cflags_objcc = [ "-fobjc-exceptions" ]
++}
++
+ config("ios_executable_flags") {
+   ldflags = []
+ 
++  if (current_cpu == "arm" && ios_position_dependent) {
++    ldflags += [ "-Wl,-no_pie" ]
++  }
++
+   if (ios_crt_dir != "") {
+     lib_dirs = [ ios_crt_dir ]
+   }
+@@ -457,3 +486,17 @@ buildflag_header("swift_buildflags") {
+     "HAS_SWIFT_6_3_SUPPORT=$has_swift_6_3_support",
+   ]
+ }
++
++# Structures of up to 144 bytes are copied and cleared in place. The compiler
++# calls memcpy from 65 bytes on and bzero from 129 for 32-bit ARM, and the
++# compositor copies matrices (132 bytes) for every layer in every frame.
++config("inline_small_copies") {
++  if (current_cpu == "arm") {
++    cflags = [
++      "-mllvm",
++      "-max-store-memcpy=9",
++      "-mllvm",
++      "-max-store-memset=9",
++    ]
++  }
++}
+diff --git a/build/config/ios/ios_sdk_overrides.gni b/build/config/ios/ios_sdk_overrides.gni
+index cc5a615..8f1f928 100644
+--- a/build/config/ios/ios_sdk_overrides.gni
++++ b/build/config/ios/ios_sdk_overrides.gni
+@@ -26,6 +26,21 @@ declare_args() {
+   # thread_local through __emutls_get_address (pthread keys) instead of dyld's
+   # thread-local variables, which iOS has only since 8 (64-bit) and 9.
+   ios_emulated_tls = false
++
++  # 32-bit ARM: an executable that always loads at the address it is linked
++  # for (-mdynamic-no-pic, -no_pie), as Xcode built armv7 before iOS 4.3.
++  # Globals are then addressed directly, without the PC, and dyld has no
++  # pointer to rebase: the constant data's pages (3 MB of virtual tables)
++  # stay clean and shared with the file. No address space randomization of
++  # the executable in return.
++  ios_position_dependent = false
++
++  # 32-bit ARM: C++ optimized across files. No linker for armv7 Mach-O knows
++  # LLVM's LTO of today, but ThinLTO does not need one: C++ compiles to
++  # bitcode, and the link step (build/toolchain/apple/thin_link.py) has lld
++  # find what each file should take from which others, clang make the machine
++  # code of each file with that, and ld64 link it.
++  ios_thin_lto = false
+ }
+ 
+ if (ios_link_deployment_target == "") {
+@@ -39,5 +54,7 @@ if (!is_ios) {
+     "ios_deployment_target",
+     "ios_link_deployment_target",
+     "ios_emulated_tls",
++    "ios_position_dependent",
++    "ios_thin_lto",
+   ])
+ }
+diff --git a/build/toolchain/apple/thin_link.py b/build/toolchain/apple/thin_link.py
+new file mode 100644
+index 0000000..db51b17
+--- /dev/null
++++ b/build/toolchain/apple/thin_link.py
+@@ -0,0 +1,381 @@
++#!/usr/bin/env python3
++# Copyright 2026 The Venetium-iOS Authors
++# Use of this source code is governed by a BSD-style license that can be
++# found in the LICENSE file.
++"""Links with ThinLTO for a target no LTO linker supports (32-bit ARM Mach-O).
++
++  thin_link.py LINK-COMMAND... @FILE.rsp ...
++
++The build compiled C++ to bitcode (ios_thin_lto). ThinLTO, done as distributed
++builds do it, needs a linker only to say which definition of a symbol is the one
++used, and to decide which functions each file should import from which others:
++
++  1. which members of the archives ld64 would load is found out as ld64 does it
++     (the bitcode of the others takes no part);
++  2. lld, as an ELF linker (bitcode is bitcode), writes an index for each file
++     (--thinlto-index-only; -r, so that every symbol stays there for the
++     machine code of C, Objective-C, Rust and assembly);
++  3. clang makes each file's machine code from its bitcode and its index, with
++     the options for code generation it was compiled with (a ninja of its own:
++     only what changed is made again);
++  4. LINK-COMMAND runs with the machine code in the bitcode's place, and the
++     archives' members named one by one.
++
++Everything it makes is in thinlto/NAME, NAME being FILE's.
++"""
++
++import json
++import multiprocessing
++import os
++import re
++import shlex
++import shutil
++import struct
++import subprocess
++import sys
++import time
++
++BITCODE = (b"\xde\xc0\x17\x0b", b"BC\xc0\xde")
++MACHO = b"\xce\xfa\xed\xfe"
++LLVM = "../../third_party/llvm-build/Release+Asserts/bin/"
++# How large a function may be to be inlined from another file, and how many
++# times larger where the profile has the call as hot (never where as cold).
++# Chromium's 30 and 10 make V8 4 % larger, and run the same instructions.
++IMPORT_INSTR_LIMIT = 10
++IMPORT_HOT_MULTIPLIER = 30
++# With a PGO profile the code generator goes for size but in the busiest 95 % of
++# all that ran in it: here, but in what never ran (as the build's own options
++# say for C, build/config/compiler/pgo/BUILD.gn).
++SPEED = ("-mllvm -pgso-cold-code-only-for-instr-pgo=true "
++         # Functions of more than 160 instructions stay calls where the
++         # profile has them hot too (by default, of more than 600). As many
++         # instructions run, and an A5's 32 KB of instruction cache miss less.
++         "-mllvm -hot-callsite-threshold=800 -mllvm -inline-savings-multiplier=2 "
++         "-mllvm -inline-savings-profitable-multiplier=1")
++
++# The options that code generation from bitcode needs again. (What the front
++# end puts into the bitcode, like the visibility or the stack protector's
++# functions, is there.)
++CODEGEN = re.compile(
++    r"-(O.|m(?!llvm$).*|femulated-tls|ffp-contract=.*|f(no-)?omit-frame-pointer|"
++    r"fmerge-all-constants|fno-math-errno|fno-ident|fstack-protector.*|"
++    r"fno-strict-aliasing|fno-delete-null-pointer-checks|f(no-)?exceptions)$")
++
++
++def log(text):
++  print("thin_link: " + text, flush=True)
++
++
++def macho_symbols(data, offset=0, size=None):
++  """(defined, undefined, has Objective-C classes or categories) of a 32-bit
++  Mach-O object at |offset| of |data|."""
++  defined, undefined, objc = [], [], False
++  if data[offset:offset + 4] != MACHO:
++    return defined, undefined, objc
++  count = struct.unpack_from("<I", data, offset + 16)[0]
++  at, table = offset + 28, None
++  for _ in range(count):
++    command, length = struct.unpack_from("<II", data, at)
++    if command == 1:
++      for i in range(struct.unpack_from("<I", data, at + 48)[0]):
++        name = data[at + 56 + 68 * i:at + 56 + 68 * i + 16]
++        if (name.startswith((b"__objc_classlist", b"__objc_catlist")) and
++            struct.unpack_from("<I", data, at + 56 + 68 * i + 36)[0]):
++          objc = True
++    elif command == 2:
++      table = struct.unpack_from("<IIII", data, at + 8)
++    at += length
++  if table:
++    symbols, number, strings, _ = table
++    symbols += offset
++    strings += offset
++    for i in range(number):
++      name, kind, _, _, value = struct.unpack_from("<IBBHI", data,
++                                                   symbols + 12 * i)
++      if kind & 0xe0 or not kind & 1:
++        continue  # a debugger's, or the file's own
++      start = strings + name
++      text = data[start:data.index(b"\0", start)]
++      if kind & 0x0e == 0 and value == 0:
++        undefined.append(text)
++      else:
++        defined.append(text)
++  return defined, undefined, objc
++
++
++def is_thin(path):
++  with open(path, "rb") as f:
++    return f.read(8) == b"!<thin>\n"
++
++
++def arm_part(data):
++  """(start, end) of what a file for several processors (the compiler's runtime
++  library) has for 32-bit ARM, or of all of another file."""
++  if data[:4] == b"\xca\xfe\xba\xbe":
++    for i in range(struct.unpack_from(">I", data, 4)[0]):
++      cpu, _, start, size = struct.unpack_from(">IIII", data, 8 + 20 * i)
++      if cpu == 12:  # CPU_TYPE_ARM
++        return start, start + size
++  return 0, len(data)
++
++
++def archive_members(path):
++  """[(path, None)] of a thin archive, [(name, (offset, size))] of another."""
++  with open(path, "rb") as f:
++    data = f.read()
++  begin, end = arm_part(data)
++  thin = data[begin:begin + 8] == b"!<thin>\n"
++  if not thin and data[begin:begin + 8] != b"!<arch>\n":
++    raise SystemExit("thin_link.py: %s is no archive" % path)
++  folder = os.path.dirname(path)
++  members, names, at = [], b"", begin + 8
++  while at + 60 <= end:
++    name = data[at:at + 16].rstrip()
++    size = int(data[at + 48:at + 58])
++    at += 60
++    start, length = at, size
++    if name == b"//":
++      names = data[at:at + size]
++    elif name in (b"/", b"/SYM64/") or name.startswith(b"__.SYMDEF"):
++      pass
++    else:
++      if name.startswith(b"#1/"):
++        n = int(name[3:])
++        name = data[at:at + n].rstrip(b"\0")
++        start, length = at + n, size - n
++      elif re.match(rb"/\d+$", name):
++        o = int(name[1:])
++        name = names[o:names.index(b"/\n", o)]
++      else:
++        name = name.rstrip(b"/")
++      if name.startswith(b"__.SYMDEF"):
++        pass
++      elif thin:
++        members.append((os.path.normpath(os.path.join(folder, name.decode())),
++                        None))
++        continue  # (No data here.)
++      else:
++        members.append((name.decode(), (start, length)))
++    at += size + (size & 1)
++  return members
++
++
++def read_symbols(files):
++  """{file: (is bitcode, defined, undefined, objc)} of object files."""
++  result, bitcode = {}, []
++  for path in files:
++    with open(path, "rb") as f:
++      data = f.read()
++    if data[:4] in BITCODE:
++      bitcode.append(path)
++    else:
++      result[path] = (False,) + macho_symbols(data)
++  if bitcode:
++    out = subprocess.run([LLVM + "llvm-nm", "-g", "-A", "-P", "--quiet"] + bitcode,
++                         stdout=subprocess.PIPE, check=True).stdout
++    for path in bitcode:
++      result[path] = (True, [], [], False)
++    for line in out.split(b"\n"):
++      # FILE: NAME TYPE VALUE SIZE
++      path, _, rest = line.partition(b": ")
++      fields = rest.split(b" ")
++      if len(fields) < 2:
++        continue
++      entry = result[path.decode()]
++      (entry[2] if fields[1] in (b"U", b"w", b"v") else
++       entry[1]).append(fields[0])
++  return result
++
++
++def loaded_objects(items, force_objc, jobs):
++  """The objects a link of |items| (paths of objects and archives, in order)
++  has, as ld64 picks them: all the objects, and the members of archives that
++  define what is undefined, or (-ObjC) that have classes or categories.
++  Returns [(path, is bitcode)] and what stays undefined; the path is (archive,
++  member) for one inside its archive."""
++  objects, archives = [], []
++  for item in items:
++    if item.endswith(".o"):
++      objects.append(item)
++    else:
++      archives.append((item, archive_members(item)))
++  files = list(objects)
++  for _, members in archives:
++    files += [path for path, place in members if place is None]
++  files = list(dict.fromkeys(files))
++  symbols = {}
++  chunks = [files[i:i + 100] for i in range(0, len(files), 100)]
++  with multiprocessing.Pool(jobs) as pool:
++    for part in pool.imap_unordered(read_symbols, chunks):
++      symbols.update(part)
++  # (Rust's libraries are archives with their members in them.)
++  for path, members in archives:
++    data = None
++    for name, place in members:
++      if place is not None:
++        data = data or open(path, "rb").read()
++        member = data[place[0]:place[0] + place[1]]
++        if member[:4] in BITCODE:
++          raise SystemExit("thin_link.py: bitcode in %s, which is no thin "
++                           "archive" % path)
++        symbols[(path, name)] = (False,) + macho_symbols(member)
++
++  # The first archive that has a symbol, and of it the first member.
++  table, order = {}, {}
++  for path, members in archives:
++    for name, place in members:
++      key = name if place is None else (path, name)
++      if key in order:
++        continue
++      order[key] = len(order)
++      for symbol in symbols[key][1]:
++        table.setdefault(symbol, key)
++
++  defined, wanted, loaded = set(), [], set()
++
++  def load(key):
++    if key in loaded:
++      return
++    loaded.add(key)
++    _, own, undefined, _ = symbols[key]
++    defined.update(own)
++    wanted.extend(undefined)
++
++  for path in objects:
++    load(path)
++  if force_objc:
++    for key in order:
++      if symbols[key][3]:
++        load(key)
++  missing = set()
++  while wanted:
++    symbol = wanted.pop()
++    if symbol in defined:
++      continue
++    key = table.get(symbol)
++    if key is None:
++      missing.add(symbol)
++    else:
++      load(key)
++  own = dict.fromkeys(objects)
++  keys = list(own) + [key for key in order if key in loaded and key not in own]
++  return [(key, symbols[key][0]) for key in keys], missing
++
++
++def codegen_flags():
++  """{object: options} from the build's own commands."""
++  out = subprocess.run(["ninja", "-t", "compdb", "cxx"], check=True,
++                       stdout=subprocess.PIPE).stdout
++  flags = {}
++  for entry in json.loads(out):
++    words, options, i = entry["command"].split(), [], 0
++    while i < len(words):
++      if words[i] in ("-target", "-mllvm"):
++        options += words[i:i + 2]
++        i += 1
++      elif CODEGEN.match(words[i]):
++        options.append(words[i])
++      i += 1
++    flags[os.path.normpath(entry["output"])] = " ".join(options)
++  return flags
++
++
++def main():
++  command = sys.argv[1:]
++  place = next((i for i, word in enumerate(command) if word.startswith("@")),
++               None)
++  if place is None:
++    os.execvp(command[0], command)
++  began = time.time()
++  rsp = command[place][1:]
++  jobs = int(os.environ.get("VI_JOBS") or max(1, (os.cpu_count() or 4) - 4))
++  words = shlex.split(open(rsp).read())
++  work = os.path.join("thinlto", os.path.basename(rsp)[:-len(".rsp")])
++  os.makedirs(work, exist_ok=True)
++
++  inputs = [os.path.normpath(w) for w in words if w.endswith((".o", ".a"))]
++  rlibs = [w for w in command if w.endswith((".rlib", ".a"))]
++  objects, missing = loaded_objects(inputs + rlibs, "-Wl,-ObjC" in command,
++                                    jobs)
++  # (Members that are inside their archives, Rust's and the compiler's
++  # runtime, stay there: ld64 gets the archives.)
++  objects = [o for o in objects if not isinstance(o[0], tuple)]
++  bitcode = [path for path, is_bitcode in objects if is_bitcode]
++  with open(work + "/undefined.txt", "wb") as f:
++    f.write(b"\n".join(sorted(missing)) + b"\n")
++  log("%d objects, %d of them bitcode, %d symbols from elsewhere (%.0f s)" %
++      (len(objects), len(bitcode), len(missing), time.time() - began))
++  if not bitcode:
++    os.execvp(command[0], command)
++
++  # The indexes, and what each file imports from.
++  fresh = work + "/fresh/"
++  shutil.rmtree(fresh, ignore_errors=True)
++  with open(work + "/index.rsp", "w") as f:
++    f.write("\n".join(bitcode) + "\n")
++  subprocess.run([
++      LLVM + "ld.lld", "-r", "--thinlto-index-only=" + work + "/index.txt",
++      "--thinlto-emit-imports-files",
++      "--thinlto-prefix-replace=obj/;" + fresh + "obj/",
++      "-mllvm", "-import-instr-limit=%d" % IMPORT_INSTR_LIMIT,
++      "-mllvm", "-import-hot-multiplier=%d" % IMPORT_HOT_MULTIPLIER,
++      "-o", work + "/none.o", "@" + work + "/index.rsp"
++  ], check=True)
++  flags = codegen_flags()
++  native, statements, changed = {}, [], 0
++  for path in bitcode:
++    if not path.startswith("obj/"):
++      raise SystemExit("thin_link.py: bitcode outside obj/: " + path)
++    index = work + "/index/" + path + ".thinlto.bc"
++    new = fresh + path + ".thinlto.bc"
++    with open(new, "rb") as f:
++      content = f.read()
++    try:
++      with open(index, "rb") as f:
++        same = f.read() == content
++    except OSError:
++      same = False
++    if not same:
++      changed += 1
++      os.makedirs(os.path.dirname(index), exist_ok=True)
++      os.replace(new, index)
++    with open(fresh + path + ".imports") as f:
++      imports = f.read().split()
++    native[path] = work + "/" + path
++    statements.append("build %s: codegen %s | %s %s\n  index = %s\n  flags = %s\n"
++                      % (native[path], path, index, " ".join(imports), index,
++                         flags[path]))
++  shutil.rmtree(fresh, ignore_errors=True)
++  with open(work + "/build.ninja", "w") as f:
++    f.write("builddir = %s\nrule codegen\n  command = %sclang $flags %s "
++            "-Wno-unused-command-line-argument -x ir $in "
++            "-fthinlto-index=$index -c -o $out\n"
++            "  description = CODEGEN $out\n" % (work, LLVM, SPEED))
++    f.write("".join(statements))
++  log("%d indexes, %d of them changed (%.0f s)" %
++      (len(bitcode), changed, time.time() - began))
++  with open(work + "/codegen.log", "wb") as f:
++    result = subprocess.run(["ninja", "-f", work + "/build.ninja", "-j",
++                             str(jobs), "-k", "20"], stdout=f, stderr=f)
++  if result.returncode:
++    with open(work + "/codegen.log", errors="replace") as f:
++      sys.stdout.write("".join(line for line in f
++                               if not line.startswith("["))[-20000:])
++    raise SystemExit("thin_link.py: no machine code (%s/codegen.log)" % work)
++  log("machine code made (%.0f s)" % (time.time() - began))
++
++  # The link: every object by name (what is left of the thin archives' members
++  # was not to be loaded), the rest as it was.
++  final = [native.get(path, path) for path, _ in objects]
++  final += [w for w in words
++            if not w.endswith(".o") and not (w.endswith(".a") and is_thin(w))]
++  with open(work + "/link.rsp", "w") as f:
++    f.write("\n".join(shlex.quote(w) for w in final) + "\n")
++  command[place] = "@" + work + "/link.rsp"
++  result = subprocess.run(command).returncode
++  log("linked: %d (%.0f s)" % (result, time.time() - began))
++  sys.exit(result)
++
++
++if __name__ == "__main__":
++  main()
+diff --git a/build/toolchain/apple/toolchain.gni b/build/toolchain/apple/toolchain.gni
+index 151dfb5..5e27fb4 100644
+--- a/build/toolchain/apple/toolchain.gni
++++ b/build/toolchain/apple/toolchain.gni
+@@ -25,6 +25,7 @@ if (is_ios) {
+   import("//build/config/apple/mobile_config.gni")
+   import("//build/config/ios/ios_sdk.gni")
+ }
++import("//build/config/ios/ios_sdk_overrides.gni")
+ 
+ assert((target_os == "ios" && host_os == "mac") || host_os != "win")
+ 
+@@ -91,6 +92,7 @@ tool_versions = exec_script(
+               "//build/toolchain/apple/linker_driver.py",
+               "//build/toolchain/apple/swift_const_gather_protocols.json",
+               "//build/toolchain/apple/swiftc.py",
++              "//build/toolchain/apple/thin_link.py",
+             ],
+             root_build_dir),
+         "trim scope")
+@@ -232,6 +234,17 @@ template("single_apple_toolchain") {
+         rebase_path("//build/toolchain/apple/linker_driver.py", root_build_dir)
+     linker_driver_args = "-Wcrl,driver,$ld"
+ 
++    # Bitcode to machine code before the link (see ios_thin_lto).
++    _ios_thin_lto = ios_thin_lto && toolchain_args.current_os == "ios" &&
++                    toolchain_args.current_cpu == "arm"
++    if (_ios_thin_lto) {
++      _thin_link = "THIN_LINK_VERSION=${tool_versions.thin_link} $python_path " +
++                   rebase_path("//build/toolchain/apple/thin_link.py",
++                               root_build_dir) + " "
++    } else {
++      _thin_link = ""
++    }
++
+     # Specify an explicit path for the strip binary.
+     _strippath = "${prefix}llvm-strip"
+     _installnametoolpath = "${prefix}llvm-install-name-tool"
+@@ -583,7 +596,12 @@ template("single_apple_toolchain") {
+       rspfile = "{{output}}.rsp"
+       rspfile_content = "{{inputs}}"
+ 
+-      if (!toolchain_uses_lld) {
++      if (_ios_thin_lto) {
++        # Apple's libtool cannot read bitcode: only the members' names, of
++        # which thin_link.py makes the archives that ld64 gets.
++        command = "rm -f {{output}} && \"${prefix}llvm-ar\" --thin -r -c -s -D {{output}} @$rspfile"
++        description = "AR {{output}}"
++      } else if (!toolchain_uses_lld) {
+         script = rebase_path("//build/toolchain/apple/filter_libtool.py",
+                              root_build_dir)
+ 
+@@ -722,7 +740,7 @@ template("single_apple_toolchain") {
+       rspfile = "$outfile.rsp"
+       pool = "//build/toolchain:link_pool($default_toolchain)"
+ 
+-      command = "$linker_driver_env $linker_driver $linker_driver_args $bin_flag $dsym_switch {{ldflags}} -o \"$outfile\" \"@$rspfile\" {{rlibs}}"
++      command = "$linker_driver_env $_thin_link$linker_driver $linker_driver_args $bin_flag $dsym_switch {{ldflags}} -o \"$outfile\" \"@$rspfile\" {{rlibs}}"
+       description = "LINK $outfile"
+       rspfile_content =
+           "{{inputs}} {{frameworks}} {{swiftmodules}} {{solibs}} {{libs}}"
+diff --git a/device/gamepad/BUILD.gn b/device/gamepad/BUILD.gn
+index 3048a14..25fb5a3 100644
+--- a/device/gamepad/BUILD.gn
++++ b/device/gamepad/BUILD.gn
+@@ -141,6 +141,10 @@ component("gamepad") {
+     ]
+   }
+ 
++  if (is_ios) {
++    configs += [ "//build/config/ios:objc_exceptions" ]
++  }
++
+   if (is_apple) {
+     sources += [
+       "game_controller_data_fetcher_mac.h",
+diff --git a/media/base/mac/BUILD.gn b/media/base/mac/BUILD.gn
+index 186acd2..c77f549 100644
+--- a/media/base/mac/BUILD.gn
++++ b/media/base/mac/BUILD.gn
+@@ -39,6 +39,9 @@ source_set("mac") {
+     ]
+   }
+   configs += [ "//media:subcomponent_config" ]
++  if (is_ios) {
++    configs += [ "//build/config/ios:objc_exceptions" ]
++  }
+ 
+   deps = [
+     "//media/base",
+diff --git a/media/capture/video/apple/BUILD.gn b/media/capture/video/apple/BUILD.gn
+index f9d5b03..8bf2aef 100644
+--- a/media/capture/video/apple/BUILD.gn
++++ b/media/capture/video/apple/BUILD.gn
+@@ -13,6 +13,9 @@ source_set("apple") {
+     "//media/capture/video/apple/test:test_support",
+   ]
+   defines = [ "CAPTURE_IMPLEMENTATION" ]
++  if (is_ios) {
++    configs += [ "//build/config/ios:objc_exceptions" ]
++  }
+ 
+   sources = [
+     "gpu_memory_buffer_tracker_apple.cc",

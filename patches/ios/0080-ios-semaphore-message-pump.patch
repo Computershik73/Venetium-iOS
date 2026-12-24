@@ -1,0 +1,271 @@
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+index cd57269..7b1d347 100644
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -2247,6 +2247,10 @@ component("base") {
+       "ios/ns_error_util.h",
+       "ios/ns_error_util.mm",
+       "ios/ns_range.h",
++      "ios/device_memory.h",
++      "ios/old_processor.h",
++      "message_loop/message_pump_semaphore_ios.cc",
++      "message_loop/message_pump_semaphore_ios.h",
+       "process/process_metrics_ios.cc",
+       "process/process_metrics_posix.cc",
+       "profiler/core_unwinders_ios.cc",
+diff --git a/base/message_loop/message_pump.cc b/base/message_loop/message_pump.cc
+index bfb28d5..7866a34 100644
+--- a/base/message_loop/message_pump.cc
++++ b/base/message_loop/message_pump.cc
+@@ -20,6 +20,10 @@
+ #include "base/message_loop/message_pump_apple.h"
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/message_loop/message_pump_semaphore_ios.h"
++#endif
++
+ namespace base {
+ 
+ namespace {
+@@ -200,8 +204,9 @@ std::unique_ptr<MessagePump> MessagePump::Create(MessagePumpType type) {
+ 
+     case MessagePumpType::DEFAULT:
+ #if BUILDFLAG(IS_IOS)
+-      // On iOS, a native runloop is always required to pump system work.
+-      return std::make_unique<MessagePumpCFRunLoop>();
++      // (Upstream: MessagePumpCFRunLoop, for the system's work. What needs a
++      // run loop here is on a thread that asks for one.)
++      return std::make_unique<MessagePumpSemaphore>();
+ #else
+       return std::make_unique<MessagePumpDefault>();
+ #endif
+diff --git a/base/message_loop/message_pump_semaphore_ios.cc b/base/message_loop/message_pump_semaphore_ios.cc
+new file mode 100644
+index 0000000..a89841f
+--- /dev/null
++++ b/base/message_loop/message_pump_semaphore_ios.cc
+@@ -0,0 +1,115 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "base/message_loop/message_pump_semaphore_ios.h"
++
++#include <mach/mach.h>
++
++#include <algorithm>
++
++#include "base/apple/mach_logging.h"
++#include "base/apple/scoped_nsautorelease_pool.h"
++#include "base/auto_reset.h"
++#include "base/time/time_override.h"
++
++namespace base {
++
++MessagePumpSemaphore::MessagePumpSemaphore() {
++  kern_return_t kr = semaphore_create(mach_task_self(), &semaphore_,
++                                      SYNC_POLICY_FIFO, /*value=*/0);
++  MACH_CHECK(kr == KERN_SUCCESS, kr) << "semaphore_create";
++}
++
++MessagePumpSemaphore::~MessagePumpSemaphore() {
++  semaphore_destroy(mach_task_self(), semaphore_);
++}
++
++void MessagePumpSemaphore::Run(Delegate* delegate) {
++  AutoReset<bool> auto_reset_keep_running(&keep_running_, true);
++
++  for (;;) {
++    TimeDelta delay;
++    {
++      // (Emptied before the thread sleeps, not once it is awake again.)
++      apple::ScopedNSAutoreleasePool autorelease_pool;
++
++      Delegate::NextWorkInfo next_work_info = delegate->DoWork();
++      if (!keep_running_) {
++        break;
++      }
++      if (next_work_info.is_immediate()) {
++        continue;
++      }
++
++      delegate->DoIdleWork();
++      if (!keep_running_) {
++        break;
++      }
++      delay = next_work_info.remaining_delay();
++    }
++    WaitForWork(delay);
++  }
++}
++
++void MessagePumpSemaphore::Quit() {
++  keep_running_ = false;
++}
++
++void MessagePumpSemaphore::ScheduleWork() {
++  if (state_.exchange(State::kWork, std::memory_order_acq_rel) ==
++      State::kAsleep) {
++    semaphore_signal(semaphore_);
++  }
++}
++
++void MessagePumpSemaphore::ScheduleDelayedWork(
++    const Delegate::NextWorkInfo& next_work_info) {
++  // Always called on the thread Run() is on, which looks at the time of the
++  // next task before it sleeps.
++}
++
++void MessagePumpSemaphore::WaitForWork(TimeDelta delay) {
++  State expected = State::kNoWork;
++  if (!delay.is_positive() ||
++      !state_.compare_exchange_strong(expected, State::kAsleep,
++                                      std::memory_order_acq_rel)) {
++    // (Work, or its time, has come: Run() looks at the tasks after this.)
++    state_.exchange(State::kNoWork, std::memory_order_acq_rel);
++    return;
++  }
++
++  kern_return_t kr;
++  if (delay.is_max()) {
++    do {
++      kr = semaphore_wait(semaphore_);
++    } while (kr == KERN_ABORTED);
++  } else {
++    const TimeTicks end = subtle::TimeTicksNowIgnoringOverride() + delay;
++    do {
++      // (Run() sleeps again if a day was not enough.)
++      const int64_t us = std::min(delay, Days(1)).InMicroseconds();
++      const mach_timespec_t timeout = {
++          .tv_sec = static_cast<unsigned int>(us / Time::kMicrosecondsPerSecond),
++          .tv_nsec = static_cast<clock_res_t>(
++              us % Time::kMicrosecondsPerSecond *
++              Time::kNanosecondsPerMicrosecond)};
++      kr = semaphore_timedwait(semaphore_, timeout);
++      if (kr != KERN_ABORTED) {
++        break;
++      }
++      delay = end - subtle::TimeTicksNowIgnoringOverride();
++    } while (delay.is_positive());
++  }
++
++  if (state_.exchange(State::kNoWork, std::memory_order_acq_rel) ==
++          State::kWork &&
++      kr != KERN_SUCCESS) {
++    // ScheduleWork() found the thread still asleep as its time was up: the
++    // semaphore is signaled, or about to be, and is not to be the next time.
++    while (semaphore_wait(semaphore_) == KERN_ABORTED) {
++    }
++  }
++}
++
++}  // namespace base
+diff --git a/base/message_loop/message_pump_semaphore_ios.h b/base/message_loop/message_pump_semaphore_ios.h
+new file mode 100644
+index 0000000..d4e034e
+--- /dev/null
++++ b/base/message_loop/message_pump_semaphore_ios.h
+@@ -0,0 +1,59 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_MESSAGE_LOOP_MESSAGE_PUMP_SEMAPHORE_IOS_H_
++#define BASE_MESSAGE_LOOP_MESSAGE_PUMP_SEMAPHORE_IOS_H_
++
++#include <mach/semaphore.h>
++
++#include <atomic>
++
++#include "base/base_export.h"
++#include "base/message_loop/message_pump.h"
++#include "base/time/time.h"
++
++namespace base {
++
++// The pump of a thread that runs tasks alone, no sources or timers of the
++// system's: what MessagePumpDefault is elsewhere. MessagePumpCFRunLoop, which
++// such a thread otherwise has on iOS, makes one or two mach_msg() calls a pass
++// of its loop, also between two tasks that are there already: a sixth to a
++// quarter of the processor's time on an iPad 2 while a page draws frames. Here
++// tasks run one after the other with no system call, the thread sleeps on a
++// semaphore, and who gives it work makes a system call only if it sleeps.
++class BASE_EXPORT MessagePumpSemaphore : public MessagePump {
++ public:
++  MessagePumpSemaphore();
++
++  MessagePumpSemaphore(const MessagePumpSemaphore&) = delete;
++  MessagePumpSemaphore& operator=(const MessagePumpSemaphore&) = delete;
++
++  ~MessagePumpSemaphore() override;
++
++  // MessagePump methods:
++  void Run(Delegate* delegate) override;
++  void Quit() override;
++  void ScheduleWork() override;
++  void ScheduleDelayedWork(
++      const Delegate::NextWorkInfo& next_work_info) override;
++
++ private:
++  enum class State { kNoWork, kWork, kAsleep };
++
++  // Returns once ScheduleWork() was called since the last time, or after
++  // `delay`.
++  void WaitForWork(TimeDelta delay);
++
++  // Set to false when Run() should return.
++  bool keep_running_ = true;
++
++  std::atomic<State> state_{State::kNoWork};
++
++  // Signaled once for every time ScheduleWork() found the thread asleep.
++  semaphore_t semaphore_ = SEMAPHORE_NULL;
++};
++
++}  // namespace base
++
++#endif  // BASE_MESSAGE_LOOP_MESSAGE_PUMP_SEMAPHORE_IOS_H_
+diff --git a/components/viz/service/display_embedder/software_output_device_ios.mm b/components/viz/service/display_embedder/software_output_device_ios.mm
+index 4fe5873..2b2c171 100755
+--- a/components/viz/service/display_embedder/software_output_device_ios.mm
++++ b/components/viz/service/display_embedder/software_output_device_ios.mm
+@@ -170,6 +170,9 @@ struct SoftwareOutputDeviceIOS::GLPresenter {
+       LOG(ERROR) << "SoftwareOutputDeviceIOS: no drawable";
+       return false;
+     }
++    // (The layer has its new contents once the thread's transaction is
++    // committed: a run loop does that, which this thread has none of.)
++    [CATransaction flush];
+     GLint width = 0;
+     GLint height = 0;
+     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH,
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index 07f9b6c..19a870b 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -7,6 +7,7 @@
+ #import <objc/runtime.h>
+ 
+ #include "base/apple/foundation_util.h"
++#include "base/logging.h"
+ #include "base/strings/sys_string_conversions.h"
+ #include "components/input/native_web_keyboard_event.h"
+ #include "components/input/web_input_event_builders_ios.h"
+@@ -150,6 +151,16 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)layoutSubviews {
++  if (!NSThread.isMainThread) {
++    // The GPU's thread commits a transaction of Core Animation's when it takes
++    // new storage for the frames, and that may lay out what the main thread has
++    // changed and not committed yet.
++    LOG(ERROR) << "The web view is to be laid out on the main thread only.";
++    dispatch_async(dispatch_get_main_queue(), ^{
++      [self setNeedsLayout];
++    });
++    return;
++  }
+   CHECK(_view);
+   [super layoutSubviews];
+   _view->UpdateScreenInfo();

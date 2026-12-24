@@ -36,7 +36,19 @@
 #include <string>
 #include <vector>
 
+#include "base/ios/old_processor.h"
+
 extern "C" int ContentAppMain(int argc, const char** argv);
+
+// How much less important than the page's a thread is for iOS before 8, by its
+// class (compat/libsystem.c).
+extern "C" int vi_thread_importance[3];
+
+// The last of the code the linker's order file puts first
+// (ReadHotCodeAhead(), below).
+extern "C" __attribute__((noinline, used)) void vi_hot_code_end() {
+  __asm__ volatile("");
+}
 
 namespace {
 
@@ -57,6 +69,24 @@ std::string DocumentsDirectory(const char* executable, const char* home) {
 
 bool HasDocument(const std::string& documents, const char* name) {
   return access((documents + "/" + name).c_str(), F_OK) == 0;
+}
+
+// Where the app's caches are, or an empty string: Library/Caches of its own
+// directory, or for one in /Applications the bundle's in the user's.
+std::string CachesDirectory(const char* executable, const char* home) {
+  std::string caches = std::string(home) + "/Library/Caches";
+  if (strncmp(executable, "/Applications/", strlen("/Applications/")) != 0) {
+    return caches;
+  }
+  CFStringRef bundle_id = CFBundleGetIdentifier(CFBundleGetMainBundle());
+  char id[256] = {};
+  if (!bundle_id ||
+      !CFStringGetCString(bundle_id, id, sizeof(id), kCFStringEncodingUTF8)) {
+    return std::string();
+  }
+  caches = caches + "/" + id;
+  mkdir(caches.c_str(), 0755);
+  return caches;
 }
 
 // The device's memory in MB (an iPad 4's 1 GB is 987), or 0.
@@ -89,21 +119,28 @@ bool IsPad() {
 // com.apple.opengl/shaders.maps), which its driver keeps locked. A file in
 // the directory's place leaves the driver without a cache (shaders are
 // compiled anew each start; Chromium's own caches stay).
-void BlockDriverShaderCache(const char* executable, const char* home) {
-  if (strncmp(executable, "/Applications/", strlen("/Applications/")) != 0) {
+//
+// With |keep| (drivercache in Venetium's documents, being tried) the driver
+// has its cache, whose locks are let go of as the app enters the background
+// (content/gpu/in_process_gpu_thread_ios.mm).
+void BlockDriverShaderCache(const char* executable,
+                            const std::string& caches,
+                            bool keep) {
+  if (caches.empty() ||
+      strncmp(executable, "/Applications/", strlen("/Applications/")) != 0) {
     return;
   }
-  std::string caches = std::string(home) + "/Library/Caches/";
-  CFStringRef bundle_id = CFBundleGetIdentifier(CFBundleGetMainBundle());
-  char id[256] = {};
-  if (!bundle_id ||
-      !CFStringGetCString(bundle_id, id, sizeof(id), kCFStringEncodingUTF8)) {
-    return;
-  }
-  std::string app_caches = caches + id;
-  std::string cache = app_caches + "/com.apple.opengl";
+  std::string cache = caches + "/com.apple.opengl";
   struct stat info;
-  if (stat(cache.c_str(), &info) == 0 && S_ISREG(info.st_mode)) {
+  const bool blocked =
+      stat(cache.c_str(), &info) == 0 && S_ISREG(info.st_mode);
+  if (keep) {
+    if (blocked) {
+      unlink(cache.c_str());
+    }
+    return;
+  }
+  if (blocked) {
     return;
   }
   if (DIR* dir = opendir(cache.c_str())) {
@@ -115,7 +152,6 @@ void BlockDriverShaderCache(const char* executable, const char* home) {
     closedir(dir);
     rmdir(cache.c_str());
   }
-  mkdir(app_caches.c_str(), 0755);
   if (int fd = open(cache.c_str(), O_CREAT | O_WRONLY, 0644); fd >= 0) {
     close(fd);
   }
@@ -784,9 +820,116 @@ CodeMode KernelCodeMode(const std::string& documents,
 
 #endif  // defined(__arm__)
 
+// The code every page runs lies together at the start of the binary's
+// __text, up to vi_hot_code_end() (the linker's order file has it there). It
+// is read in one go as the app starts, not in some two thousand page faults,
+// each a read of its own from the flash.
+void ReadHotCodeAhead(const char* executable) {
+#if !defined(__LP64__)
+  extern const char text_start[] __asm("section$start$__TEXT$__text");
+  const uintptr_t header = reinterpret_cast<uintptr_t>(_dyld_get_image_header(0));
+  const uintptr_t start = reinterpret_cast<uintptr_t>(text_start);
+  const uintptr_t end = reinterpret_cast<uintptr_t>(&vi_hot_code_end) & ~1u;
+  // (Without an order file it is where its object file came.)
+  constexpr uintptr_t kMostExpected = 16 << 20;
+  if (header == 0 || end < start || end - start > kMostExpected) {
+    return;
+  }
+  const int fd = open(executable, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    return;
+  }
+  // (__TEXT is the file from its start. The kernel reads on after this.)
+  struct radvisory advice = {static_cast<off_t>(start - header),
+                             static_cast<int>(end - start)};
+  fcntl(fd, F_RDADVISE, &advice);
+  close(fd);
+#endif
+}
+
 }  // namespace
 
+// Features that do nothing for a page here, but cost it time or memory:
+//   MemoryCacheStrongReference: up to 15 MB of the files of pages left, kept
+//     for one that may want them (off on Android too; the HTTP cache has
+//     them);
+//   NavigationPredictor: where every link of the page is and how large, told
+//     after each layout to a predictor only Chrome has (1.2 % of the time an
+//     iPad 2 took to show a long article of Wikipedia's);
+//   PartitionAllocUseDenserDistribution: twice as many sizes of memory
+//     blocks, each with pages of its own that are partly empty (off on 32-bit
+//     Android too);
+//   PrivacySandboxAdsAPIsM1Override to FencedFrames: Google's interfaces for
+//     advertisers, which Safari and Firefox do not have (the browser telling
+//     sites one's topics of interest, auctions of ads in JavaScript engines of
+//     their own, a count of what ads sold): databases, and work for ads;
+//   DIPS: a database of the sites used and when, to clear those that only
+//     pass one on to others; without a block of third-party cookies, which
+//     there is not, it clears nothing.
+// And one that tells pages of 2 GB of memory where there are less: by what
+// navigator.deviceMemory says (0.5 on an iPad 2), a page can choose what to
+// load, and Google's do.
+#define VI_DISABLED_FEATURES                            \
+  "MemoryCacheStrongReference,NavigationPredictor,"     \
+  "PartitionAllocUseDenserDistribution,"                \
+  "PrivacySandboxAdsAPIsM1Override,Fledge,"             \
+  "InterestGroupStorage,BrowsingTopics,"                \
+  "SharedStorageAPI,ConversionMeasurement,"             \
+  "PrivateAggregationApi,FencedFrames,DIPS,"            \
+  "UpdatedDeviceMemoryLimitsFor2026"
+
+// And features that Chromium has ready, but not on:
+//   IgnoreMemoryPressureForSslClientSessionCache and
+//   IgnoreQuicCryptoConfigMemoryPressure: what the servers a page uses gave
+//     for the next connection to them stays when memory runs low, which it
+//     does here every few minutes with a heavy page: some KB each, against
+//     another round trip, a key exchange and the check of the certificates.
+// The others Google has on in Chrome, on Android and the desktops alike. Builds
+// that are not Google's take them from testing/variations, whose list for iOS
+// lacks them only because Chrome there is WebKit:
+//   EnableTLS13EarlyData: to a server known from before that takes it
+//     (Google's, Cloudflare's, VK's) the request goes with the first packet,
+//     one round trip sooner;
+//   SpdyHeadersToHttpResponseUseBuilder: the headers of an HTTP/2 answer are
+//     not written out as text only to be read again;
+//   NetworkServicePerPriorityTaskQueues, NetTaskScheduler2: on the network's
+//     thread, too, a style sheet or a script goes before a picture;
+//   SQLitePersistentCookieStoreEarlyInit,
+//   HttpCacheInitializeDiskCacheBackendEarly: the cookies and the cache are
+//     opened as the app starts, not when the first page asks for them;
+//   StreamlineRendererInit: a new tab's empty document without the parser;
+//   DeferSpeculativeRFHCreation: a page's request is sent first, and what will
+//     show the page is made while the server answers;
+//   IgnoreDuplicateNavs: a second tap on a link within 3 s does not start the
+//     same navigation again;
+//   AsyncBeforeUnload: a page that may not ask whether to leave it does not
+//     hold up the next one until its busy thread has run its handlers;
+//   ProcessHtmlDataImmediately: HTML is parsed as it comes, not in a task of
+//     its own behind the page's others;
+//   AvoidUnnecessaryForcedLayoutMeasurements: the clock is not read twice each
+//     time a script asks for a size;
+//   Canvas2DReclaimUnusedResources: a canvas not drawn to for 5 s gives its
+//     spare buffers back;
+//   V8MemoryPoolReleaseOnMallocFailures: V8's spare pages go before an
+//     allocation fails, as those of 32-bit addresses do.
+#define VI_ENABLED_FEATURES                                              \
+  "IgnoreMemoryPressureForSslClientSessionCache,"                        \
+  "IgnoreQuicCryptoConfigMemoryPressure,"                                \
+  "EnableTLS13EarlyData,SpdyHeadersToHttpResponseUseBuilder,"            \
+  "NetworkServicePerPriorityTaskQueues,"                                 \
+  "NetTaskScheduler2:http_cache/true/http_cache_transaction/true,"       \
+  "SQLitePersistentCookieStoreEarlyInit,"                                \
+  "HttpCacheInitializeDiskCacheBackendEarly,"                            \
+  "StreamlineRendererInit,"                                              \
+  "DeferSpeculativeRFHCreation:create_speculative_rfh_delay_ms/1/"       \
+  "create_speculative_rfh_filter_restore/true,"                          \
+  "IgnoreDuplicateNavs:duplicate_nav_threshold/3s,AsyncBeforeUnload,"    \
+  "ProcessHtmlDataImmediately:first/true/main/true/rest/true,"           \
+  "AvoidUnnecessaryForcedLayoutMeasurements,"                            \
+  "Canvas2DReclaimUnusedResources,V8MemoryPoolReleaseOnMallocFailures"
+
 int main(int argc, char** argv) {
+  ReadHotCodeAhead(argv[0]);
   static const char* const kSwitches[] = {
       "--single-process",
       "--in-process-gpu",
@@ -801,24 +944,31 @@ int main(int argc, char** argv) {
       "--autoplay-policy=no-user-gesture-required",
       // A 32-bit process's address space, which runs out before an iPad's
       // memory does (vi_platform_delegate.mm): a page's media buffered ahead
-      // up to Android Go's limits, 30 MB of video and 4 of sound, not a
-      // desktop's 150 and 12.
+      // (and kept once played, until there is as much) up to Android Go's
+      // limits, 30 MB of video and 4 of sound, not a desktop's 150 and 12.
+      // (Half of it on 512 MB: below.)
       "--mse-video-buffer-size-limit-mb=30",
       "--mse-audio-buffer-size-limit-mb=4",
+      // As on Android; of more, the page loses the oldest.
+      "--max-active-webgl-contexts=8",
       // No LCD text (iOS draws none), so Blink composites a page's scrolling
       // boxes on a screen of scale 1 (an iPad 2's) too: else, to keep LCD
       // text, it scrolls them on the page's main thread, which a page's
       // JavaScript keeps busy for seconds on such a device, and a swipe went
       // unanswered (a phone's scale of 2 composites them anyway).
       "--disable-lcd-text",
+      // (With the GPU's own to them, below: the last of a switch wins.)
+      "--disable-features=" VI_DISABLED_FEATURES,
+      "--enable-features=" VI_ENABLED_FEATURES,
   };
   // Less memory (but with nolowend in Venetium's documents, for comparing):
   static const char* const kLowMemorySwitches[] = {
       // Chromium's low-end mode, as on Android Go (which iOS never detects:
       // Android and ChromeOS do): an iPad 2's and an iPhone 4's 512 MB, and
-      // a 32-bit address space. V8 optimizes for size, Skia's caches are
-      // halved (48 MB of resources, 2 MB of glyphs), the raster's staging
-      // buffers are a quarter, trivial 3D transforms make no layers.
+      // a 32-bit address space. V8's young generation is small (and on
+      // 256 MB V8 saves memory before all else), Skia's caches are halved
+      // (48 MB of resources, 2 MB of glyphs), the raster's staging buffers
+      // are a quarter, trivial 3D transforms make no layers.
       "--enable-low-end-device-mode",
       // (Not its 16-bit tiles for 512 MB: the tiles' memory is capped below
       // anyway, and they band gradients.)
@@ -847,10 +997,18 @@ int main(int argc, char** argv) {
       // on 256 MB: below.)
       "--force-gpu-mem-available-mb=48",
       "--force-gpu-mem-discardable-limit-mb=24",
+      // The shaders Skia writes, and ANGLE's translations of them, are kept
+      // for the next start (GrShaderCache in the profile), up to 1 MB.
+      ("--enable-features=" VI_ENABLED_FEATURES ","
+       "ANGLEPerContextBlobCache"),
+      "--gpu-disk-cache-size-kb=1024",
       // (FallbackToSWIfGLES3NotSupported: OpenGL ES 2.0 is all an SGX 5
-      // has, which Chromium would otherwise draw in software for.)
-      "--disable-features=CanvasResourceIsWebGPUCompatible,"
-      "FallbackToSWIfGLES3NotSupported",
+      // has, which Chromium would otherwise draw in software for.
+      // GpuPersistentCache: a database for these shaders, an error of which
+      // ends the GPU's process on purpose, and that is the app's here.)
+      ("--disable-features=" VI_DISABLED_FEATURES ","
+       "CanvasResourceIsWebGPUCompatible,FallbackToSWIfGLES3NotSupported,"
+       "GpuPersistentCache"),
   };
   static const char* const kSoftwareSwitches[] = {
       "--disable-gpu",
@@ -862,9 +1020,19 @@ int main(int argc, char** argv) {
   }
   static std::string documents;
   static std::string log_file;
+  static std::string web_fonts;
   if (const char* home = getenv("HOME")) {
-    BlockDriverShaderCache(argv[0], home);
     documents = DocumentsDirectory(argv[0], home);
+    const std::string caches = CachesDirectory(argv[0], home);
+    BlockDriverShaderCache(argv[0], caches,
+                           HasDocument(documents, "drivercache"));
+    // Pages' fonts, unpacked and checked once, are used mapped from files
+    // (Blink's KeptWebFonts; "Clear browsing data" removes them with the
+    // cache).
+    if (!caches.empty()) {
+      web_fonts = "--kept-web-fonts=" + caches + "/Web Fonts";
+      args.push_back(web_fonts.c_str());
+    }
     // (For the platform delegate's snapshots.)
     setenv("VI_DOCUMENTS", documents.c_str(), 1);
     // (The last three runs' logs are kept: after a crash, what led to it is
@@ -900,6 +1068,16 @@ int main(int argc, char** argv) {
   // YouTube). The tiles get a third as much and 16 bits a pixel (low-end
   // mode's own choice), the decoded images' cache a third.
   const bool little_memory = HasLittleMemory();
+  // What Android gives a device of 512 MB: half a minute of 4 Mbit/s, two
+  // minutes of what YouTube sends an iPad 2's screen. Of that a minute on
+  // 256 MB, where iOS ends the app at some 100 MB of its own.
+  if (little_memory) {
+    args.push_back("--mse-video-buffer-size-limit-mb=8");
+    args.push_back("--mse-audio-buffer-size-limit-mb=1");
+  } else if (MemoryMB() < 768) {
+    args.push_back("--mse-video-buffer-size-limit-mb=15");
+    args.push_back("--mse-audio-buffer-size-limit-mb=2");
+  }
   if (documents.empty() || !HasDocument(documents, "nolowend")) {
     for (const char* sw : kLowMemorySwitches) {
       if (little_memory &&
@@ -987,12 +1165,30 @@ int main(int argc, char** argv) {
         if (sw.rfind("--", 0) == 0) {
           extra_switches.push_back(sw);
         }
+        // (0,0,0: all threads equal.)
+        sscanf(sw.c_str(), "--vi-thread-importance=%d,%d,%d",
+               &vi_thread_importance[0], &vi_thread_importance[1],
+               &vi_thread_importance[2]);
       }
       fclose(file);
     }
   }
+  bool quic = false;
   for (const std::string& sw : extra_switches) {
     args.push_back(sw.c_str());
+    quic |= sw == "--enable-quic";
+  }
+  // Over QUIC (HTTP/3: Google's servers, Cloudflare's) the browser does the
+  // transport's work itself: each packet of some 1300 bytes is a system call,
+  // a decryption, a search for its stream and a share of an acknowledgement
+  // to send. Over TCP the kernel does it, and TLS hands on 16 KB at a time.
+  // What QUIC saves, a round trip for each new connection, is less than what
+  // that takes these processors at a page's load; and where a network lets no
+  // QUIC through, it is tried in vain.
+  const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
+  if (!quic && (processor == base::ios::OldProcessor::kA4 ||
+                processor == base::ios::OldProcessor::kA5)) {
+    args.push_back("--disable-quic");
   }
   // content_shell's first window, blank (not google.com): the browser keeps
   // it hidden, and the tabs open windows of their own (vi_browser.h).

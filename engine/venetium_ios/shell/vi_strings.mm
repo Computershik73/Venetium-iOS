@@ -4,7 +4,9 @@
 
 #include <iterator>
 
+#include "base/no_destructor.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/synchronization/lock.h"
 
 namespace {
 
@@ -98,9 +100,9 @@ NSString* MatchLanguage(NSString* preferred) {
 NSString* g_code;
 NSBundle* g_bundle;
 
-NSObject* Lock() {
-  static NSObject* lock = [[NSObject alloc] init];
-  return lock;
+base::Lock& GetLock() {
+  static base::NoDestructor<base::Lock> lock;
+  return *lock;
 }
 
 NSString* ResolveLanguage() {
@@ -112,18 +114,17 @@ NSString* ResolveLanguage() {
 }
 
 NSBundle* LanguageBundle(NSString** code) {
-  @synchronized(Lock()) {
-    if (!g_code) {
-      g_code = ResolveLanguage();
-      NSString* path = [[NSBundle mainBundle] pathForResource:g_code
-                                                       ofType:@"lproj"];
-      g_bundle = path ? [NSBundle bundleWithPath:path] : nil;
-    }
-    if (code) {
-      *code = g_code;
-    }
-    return g_bundle;
+  base::AutoLock hold(GetLock());
+  if (!g_code) {
+    g_code = ResolveLanguage();
+    NSString* path = [[NSBundle mainBundle] pathForResource:g_code
+                                                     ofType:@"lproj"];
+    g_bundle = path ? [NSBundle bundleWithPath:path] : nil;
   }
+  if (code) {
+    *code = g_code;
+  }
+  return g_bundle;
 }
 
 }  // namespace
@@ -166,10 +167,9 @@ void VISetChosenLanguage(NSString* code) {
     [defaults removeObjectForKey:@"AppleLanguages"];
   }
   [defaults synchronize];
-  @synchronized(Lock()) {
-    g_code = nil;
-    g_bundle = nil;
-  }
+  base::AutoLock hold(GetLock());
+  g_code = nil;
+  g_bundle = nil;
 }
 
 NSString* VICurrentLanguage() {

@@ -14,6 +14,7 @@ dcheck_always_on = false
 is_component_build = false
 is_official_build = true
 use_thin_lto = false
+# (tools/gen.sh says otherwise, below, once there is a profile.)
 chrome_pgo_phase = 0
 symbol_level = 0
 v8_symbol_level = 0
@@ -129,3 +130,29 @@ enable_gwp_asan_partitionalloc = false
 # base's test support (content_shell links it) without Perfetto's trace
 # processor, a shared library of its own.
 base_test_trace_processor = false
+
+# --- speed and memory ---------------------------------------------------------------
+# V8's builtins by V8's own profile of them (for 32-bit ARM too): the hot code
+# of each together, its branches laid out the way they mostly go.
+v8_enable_builtins_optimization = true
+# The app is linked to be where it is linked: 3 MB of its constant data hold
+# addresses, which the loader would otherwise write anew at every start, into
+# pages that stay in memory from then on, and code finds what it uses by
+# constants, not by its own place and a table. (No random address for the
+# executable then; the system's libraries, the heap and the stacks keep
+# theirs.)
+ios_position_dependent = true
+# C++ optimized across files (clang's ThinLTO) for a linker that knows
+# nothing of it: build/toolchain/apple/thin_link.py. See docs/PORTING-IOS.md.
+ios_thin_lto = true
+# A count for every raw_ptr<>, in every allocation: the defence of a browser
+# process against renderers. Here one process has them both.
+enable_backup_ref_ptr_support = false
+# Class names for heap snapshots (off on Android too): with them, every
+# Persistent handle keeps the source location it was made at, 20 bytes and
+# not 8.
+cppgc_enable_object_names = false
+# Tracing that nothing here records.
+optional_trace_events_enabled = false
+angle_enable_platform_trace_events = false
+rtc_disable_trace_events = true

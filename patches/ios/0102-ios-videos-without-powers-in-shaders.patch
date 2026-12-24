@@ -1,0 +1,42 @@
+diff --git a/ui/gfx/color_space.cc b/ui/gfx/color_space.cc
+index f1c01c3..0ae25ad 100644
+--- a/ui/gfx/color_space.cc
++++ b/ui/gfx/color_space.cc
+@@ -20,6 +20,7 @@
+ #include "base/logging.h"
+ #include "base/notreached.h"
+ #include "base/synchronization/lock.h"
++#include "build/build_config.h"
+ #include "skia/ext/skcolorspace_primaries.h"
+ #include "skia/ext/skcolorspace_trfn.h"
+ #include "skia/ext/skia_utils_base.h"
+@@ -759,6 +760,14 @@ sk_sp<SkColorSpace> ColorSpace::ToSkColorSpace(
+     case PrimaryID::BT2020:
+       gamut = SkNamedGamut::kRec2020;
+       break;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // Those of older videos, nearly BT709's: not worth powers either.
++    case PrimaryID::BT470BG:
++    case PrimaryID::SMPTE170M:
++    case PrimaryID::SMPTE240M:
++    case PrimaryID::EBU_3213_E:
++      break;
++#endif
+     default:
+       GetPrimaryMatrix(&gamut);
+       break;
+@@ -996,7 +1005,14 @@ bool ColorSpace::GetTransferFunction(TransferID transfer,
+       *fn = SkNamedTransferFn::kSRGB;
+       return true;
+     case ColorSpace::TransferID::BT709_APPLE:
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++      // As BT709 above. The GPUs of these devices (PowerVR SGX) take longer for
++      // six powers a pixel than for all the rest of a video's frame, and their
++      // systems' own players convert none.
++      *fn = SkNamedTransferFn::kSRGB;
++#else
+       *fn = SkNamedTransferFnExt::kRec709Apple;
++#endif
+       return true;
+     case ColorSpace::TransferID::SMPTEST428_1:
+       *fn = SkNamedTransferFn::kSMPTE_ST_428_1;

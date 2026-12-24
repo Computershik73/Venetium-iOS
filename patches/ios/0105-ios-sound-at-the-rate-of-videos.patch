@@ -1,0 +1,48 @@
+diff --git a/media/audio/ios/audio_session_manager_ios.mm b/media/audio/ios/audio_session_manager_ios.mm
+index 8b93bae..3111ea9 100644
+--- a/media/audio/ios/audio_session_manager_ios.mm
++++ b/media/audio/ios/audio_session_manager_ios.mm
+@@ -11,6 +11,11 @@
+ #include "base/strings/sys_string_conversions.h"
+ #include "build/build_config.h"
+ 
++// (iOS 5's name for setPreferredSampleRate:error:, gone from the SDK.)
++@protocol VenetiumLegacyAudioSession
++- (BOOL)setPreferredHardwareSampleRate:(double)rate error:(NSError**)error;
++@end
++
+ namespace media {
+ 
+ // The constant below is taken from:
+@@ -35,6 +40,22 @@ double LegacyProperty(AVAudioSession* session, NSString* name) {
+   return [[session valueForKey:name] doubleValue];
+ }
+ 
++// Has the output run at 48 kHz, the rate of nearly every video's sound (Opus
++// has no other). At 44.1, the older devices' unless asked, media::SincResampler
++// converted it: the most of our own code's time while YouTube plays a video on
++// an iPad 2. A preference: HardwareSampleRate() tells what came of it.
++void PreferVideosSampleRate(AVAudioSession* session) {
++  constexpr double kRate = 48000;
++  if ([session respondsToSelector:@selector(setPreferredSampleRate:error:)]) {
++    [session setPreferredSampleRate:kRate error:nil];
++  } else if ([session respondsToSelector:@selector
++                      (setPreferredHardwareSampleRate:error:)]) {
++    [(id<VenetiumLegacyAudioSession>)session
++        setPreferredHardwareSampleRate:kRate
++                                 error:nil];
++  }
++}
++
+ }  // namespace
+ 
+ // static
+@@ -83,6 +104,8 @@ AudioSessionManagerIOS::AudioSessionManagerIOS() {
+           error.localizedDescription);
+   }
+ 
++  PreferVideosSampleRate(audio_session);
++
+   if (!HasInputChoice()) {
+     // iOS 5 and 6: no ports to choose, nor channels to prefer.
+     [audio_session setActive:YES error:nil];

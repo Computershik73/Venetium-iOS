@@ -1,0 +1,966 @@
+diff --git a/base/ios/old_processor.h b/base/ios/old_processor.h
+new file mode 100644
+index 0000000..c8750bd
+--- /dev/null
++++ b/base/ios/old_processor.h
+@@ -0,0 +1,87 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_OLD_PROCESSOR_H_
++#define BASE_IOS_OLD_PROCESSOR_H_
++
++#include <mach/machine.h>
++#include <stddef.h>
++#include <sys/sysctl.h>
++
++#include "base/time/time.h"
++
++namespace base::ios {
++
++// The processors of iOS devices of 32 bits.
++enum class OldProcessor {
++  kNone,  // A later one.
++  kA4,    // One Cortex-A8 (and the iPhone 3GS's): iPhone 4, iPad 1.
++  kA5,    // Two Cortex-A9: iPhone 4S, iPad 2, 3 and mini, iPod touch 5.
++  kA6,    // Two of Apple's own: iPhone 5 and 5c, iPad 4.
++};
++
++inline OldProcessor GetOldProcessor() {
++  static const OldProcessor processor = [] {
++    cpu_type_t type = 0;
++    cpu_subtype_t subtype = 0;
++    size_t size = sizeof(type);
++    if (sysctlbyname("hw.cputype", &type, &size, nullptr, 0) ||
++        type != CPU_TYPE_ARM) {
++      return OldProcessor::kNone;
++    }
++    size = sizeof(subtype);
++    if (sysctlbyname("hw.cpusubtype", &subtype, &size, nullptr, 0)) {
++      return OldProcessor::kNone;
++    }
++    if (subtype == CPU_SUBTYPE_ARM_V7S) {
++      return OldProcessor::kA6;
++    }
++    // (V7 and V7F are the A8 and the A9; by the number of cores it is certain.)
++    int cores = 0;
++    size = sizeof(cores);
++    return sysctlbyname("hw.ncpu", &cores, &size, nullptr, 0) == 0 && cores > 1
++               ? OldProcessor::kA5
++               : OldProcessor::kA4;
++  }();
++  return processor;
++}
++
++// An animation without an end is an ornament: a spinner, a placeholder that
++// shimmers. It runs while the page behind it loads, and 60 frames a second of
++// it are a third to a half of an A5's core (more, where it is the page's thread
++// that draws them), which the page then waits for. How long to leave such
++// animations alone after a frame of theirs, before the next is asked for:
++
++// the ones the compositor runs by itself (30 frames a second on an A5, 20 on
++// an A4),
++inline TimeDelta OrnamentPauseOnCompositor() {
++  switch (GetOldProcessor()) {
++    case OldProcessor::kA4:
++      return Milliseconds(39);
++    case OldProcessor::kA5:
++      return Milliseconds(22);
++    case OldProcessor::kA6:
++    case OldProcessor::kNone:
++      return TimeDelta();
++  }
++}
++
++// and those of the page's thread (some 10 on an A5, 5 on an A4, 25 on an A6);
++// also the images of a page that move, where there are several.
++inline TimeDelta OrnamentPauseOnPageThread() {
++  switch (GetOldProcessor()) {
++    case OldProcessor::kA4:
++      return Milliseconds(180);
++    case OldProcessor::kA5:
++      return Milliseconds(80);
++    case OldProcessor::kA6:
++      return Milliseconds(25);
++    case OldProcessor::kNone:
++      return TimeDelta();
++  }
++}
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_OLD_PROCESSOR_H_
+diff --git a/cc/animation/keyframe_effect.cc b/cc/animation/keyframe_effect.cc
+index a2f2ce2..405a08d 100644
+--- a/cc/animation/keyframe_effect.cc
++++ b/cc/animation/keyframe_effect.cc
+@@ -5,6 +5,7 @@
+ #include "cc/animation/keyframe_effect.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <memory>
+ #include <string>
+ #include <utility>
+@@ -796,7 +797,14 @@ std::string KeyframeEffect::KeyframeModelsToString() const {
+ base::TimeDelta KeyframeEffect::MinimumTickInterval() const {
+   base::TimeDelta min_interval = base::TimeDelta::Max();
+   for (const auto& model : keyframe_models()) {
++    if (model->is_finished()) {
++      continue;
++    }
+     base::TimeDelta interval = model->curve()->TickInterval();
++    // (What goes on forever is an ornament, for which half the frames do.)
++    if (interval.is_zero() && !std::isfinite(model->iterations())) {
++      interval = base::Hertz(30);
++    }
+     if (interval.is_zero())
+       return interval;
+     if (interval < min_interval)
+diff --git a/cc/tiles/picture_layer_tiling.h b/cc/tiles/picture_layer_tiling.h
+index 9239595..2695981 100644
+--- a/cc/tiles/picture_layer_tiling.h
++++ b/cc/tiles/picture_layer_tiling.h
+@@ -164,6 +164,10 @@ class CC_EXPORT PictureLayerTiling {
+   }
+ 
+   bool has_tiles() const { return !tiles_.empty(); }
++  const Occlusion& current_occlusion_in_layer_space() const {
++    return current_occlusion_in_layer_space_;
++  }
++
+   // all_tiles_done() can return false negatives.
+   bool all_tiles_done() const { return all_tiles_done_; }
+   void set_all_tiles_done(bool all_tiles_done) {
+diff --git a/cc/tiles/picture_layer_tiling_set.cc b/cc/tiles/picture_layer_tiling_set.cc
+index b4c87a1..8cd8b8f 100644
+--- a/cc/tiles/picture_layer_tiling_set.cc
++++ b/cc/tiles/picture_layer_tiling_set.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <limits>
+ #include <memory>
+ #include <set>
+@@ -124,6 +125,7 @@ void PictureLayerTilingSet::UpdateTilingsToCurrentRasterSourceForActivation(
+     const Region& layer_invalidation,
+     float minimum_contents_scale,
+     float maximum_contents_scale) {
++  has_last_input_ = false;
+   RemoveTilingsBelowScaleKey(minimum_contents_scale);
+   RemoveTilingsAboveScaleKey(maximum_contents_scale);
+ 
+@@ -163,6 +165,7 @@ void PictureLayerTilingSet::UpdateTilingsToCurrentRasterSourceForCommit(
+     const Region& layer_invalidation,
+     float minimum_contents_scale,
+     float maximum_contents_scale) {
++  has_last_input_ = false;
+   RemoveTilingsBelowScaleKey(minimum_contents_scale);
+   RemoveTilingsAboveScaleKey(maximum_contents_scale);
+ 
+@@ -199,6 +202,7 @@ void PictureLayerTilingSet::UpdateTilingsToCurrentRasterSourceForCommit(
+ }
+ 
+ void PictureLayerTilingSet::Invalidate(const Region& layer_invalidation) {
++  has_last_input_ = false;
+   all_tiles_done_ = true;
+   for (const auto& tiling : tilings_) {
+     tiling->Invalidate(layer_invalidation);
+@@ -239,12 +243,15 @@ void PictureLayerTilingSet::VerifyTilings(
+ 
+ 
+ void PictureLayerTilingSet::RemoveNonIdealTilings() {
+-  std::erase_if(tilings_, [](const std::unique_ptr<PictureLayerTiling>& t) {
+-    return t->resolution() == NON_IDEAL_RESOLUTION;
+-  });
++  if (std::erase_if(tilings_, [](const std::unique_ptr<PictureLayerTiling>& t) {
++        return t->resolution() == NON_IDEAL_RESOLUTION;
++      })) {
++    has_last_input_ = false;
++  }
+ }
+ 
+ void PictureLayerTilingSet::MarkAllTilingsNonIdeal() {
++  has_last_input_ = false;
+   for (const auto& tiling : tilings_)
+     tiling->set_resolution(NON_IDEAL_RESOLUTION);
+ }
+@@ -253,6 +260,7 @@ PictureLayerTiling* PictureLayerTilingSet::AddTiling(
+     const gfx::AxisTransform2d& raster_transform,
+     scoped_refptr<RasterSource> raster_source,
+     bool can_use_lcd_text) {
++  has_last_input_ = false;
+   if (!raster_source_)
+     raster_source_ = raster_source;
+ 
+@@ -316,20 +324,24 @@ PictureLayerTiling* PictureLayerTilingSet::FindTilingWithNearestScaleKey(
+ 
+ void PictureLayerTilingSet::RemoveTilingsBelowScaleKey(
+     float minimum_scale_key) {
+-  std::erase_if(
+-      tilings_,
+-      [minimum_scale_key](const std::unique_ptr<PictureLayerTiling>& tiling) {
+-        return tiling->contents_scale_key() < minimum_scale_key;
+-      });
++  if (std::erase_if(tilings_,
++                    [minimum_scale_key](
++                        const std::unique_ptr<PictureLayerTiling>& tiling) {
++                      return tiling->contents_scale_key() < minimum_scale_key;
++                    })) {
++    has_last_input_ = false;
++  }
+ }
+ 
+ void PictureLayerTilingSet::RemoveTilingsAboveScaleKey(
+     float maximum_scale_key) {
+-  std::erase_if(
+-      tilings_,
+-      [maximum_scale_key](const std::unique_ptr<PictureLayerTiling>& tiling) {
+-        return tiling->contents_scale_key() > maximum_scale_key;
+-      });
++  if (std::erase_if(tilings_,
++                    [maximum_scale_key](
++                        const std::unique_ptr<PictureLayerTiling>& tiling) {
++                      return tiling->contents_scale_key() > maximum_scale_key;
++                    })) {
++    has_last_input_ = false;
++  }
+ }
+ 
+ void PictureLayerTilingSet::ReleaseAllResources() {
+@@ -338,6 +350,7 @@ void PictureLayerTilingSet::ReleaseAllResources() {
+ }
+ 
+ void PictureLayerTilingSet::RemoveAllTilings() {
++  has_last_input_ = false;
+   tilings_.clear();
+   all_tiles_done_ = true;
+ }
+@@ -347,10 +360,12 @@ void PictureLayerTilingSet::Remove(PictureLayerTiling* tiling) {
+                                 &std::unique_ptr<PictureLayerTiling>::get);
+   if (iter == tilings_.end())
+     return;
++  has_last_input_ = false;
+   tilings_.erase(iter);
+ }
+ 
+ void PictureLayerTilingSet::RemoveAllTiles() {
++  has_last_input_ = false;
+   for (const auto& tiling : tilings_)
+     tiling->Reset();
+   all_tiles_done_ = true;
+@@ -517,6 +532,55 @@ void PictureLayerTilingSet::UpdatePriorityRects(
+   }
+ }
+ 
++bool PictureLayerTilingSet::IsAtRest(
++    const gfx::Rect& visible_rect_in_layer_space,
++    float ideal_contents_scale,
++    double current_frame_time_in_seconds,
++    const Occlusion& occlusion_in_layer_space,
++    bool can_require_tiles_for_activation) {
++  // (The scale of a layer that turns differs in its last digits.)
++  if (!has_last_input_ || tilings_.empty() ||
++      visible_rect_in_layer_space != last_visible_rect_in_layer_space_ ||
++      std::abs(ideal_contents_scale - last_ideal_contents_scale_) >
++          last_ideal_contents_scale_ * 0.001f ||
++      can_require_tiles_for_activation !=
++          last_can_require_tiles_for_activation_ ||
++      client_->global_tile_state().memory_limit_policy !=
++          last_memory_limit_policy_ ||
++      state_since_last_tile_priority_update_.invalidated ||
++      state_since_last_tile_priority_update_.added_tilings ||
++      state_since_last_tile_priority_update_.tiling_needs_update) {
++    return false;
++  }
++  const Occlusion& last_occlusion =
++      tilings_.front()->current_occlusion_in_layer_space();
++  if ((occlusion_in_layer_space.HasOcclusion() ||
++       last_occlusion.HasOcclusion()) &&
++      !occlusion_in_layer_space.IsEqual(last_occlusion)) {
++    return false;
++  }
++  // Too far from the screen for its tiles to be of interest.
++  if (visible_rect_history_.empty()) {
++    return true;
++  }
++  // The tiles ahead of a layer that has just come to a stop are still wanted
++  // more than those behind it.
++  if (visible_rect_history_.size() < 2 ||
++      visible_rect_history_.front().visible_rect_in_layer_space !=
++          visible_rect_in_layer_space ||
++      skewport_rect_in_layer_space_ != visible_rect_in_layer_space) {
++    return false;
++  }
++  // Its speed, when it moves on, is counted from here.
++  DCHECK(visible_rect_history_.back().visible_rect_in_layer_space ==
++         visible_rect_in_layer_space);
++  visible_rect_history_.front().frame_time_in_seconds =
++      visible_rect_history_.back().frame_time_in_seconds;
++  visible_rect_history_.back().frame_time_in_seconds =
++      current_frame_time_in_seconds;
++  return true;
++}
++
+ bool PictureLayerTilingSet::UpdateTilePriorities(
+     const gfx::Rect& visible_rect_in_layer_space,
+     float ideal_contents_scale,
+@@ -530,6 +594,13 @@ bool PictureLayerTilingSet::UpdateTilePriorities(
+                          current_frame_time_in_seconds)) {
+     return state_since_last_tile_priority_update_.invalidated;
+   }
++  // Most layers of a page are, in a frame of an animation. With every one of
++  // them in order, the tile manager need not look at the page either.
++  if (IsAtRest(visible_rect_in_layer_space, ideal_contents_scale,
++               current_frame_time_in_seconds, occlusion_in_layer_space,
++               can_require_tiles_for_activation)) {
++    return false;
++  }
+ 
+   UpdatePriorityRects(visible_rect_in_layer_space,
+                       current_frame_time_in_seconds, ideal_contents_scale);
+@@ -544,6 +615,11 @@ bool PictureLayerTilingSet::UpdateTilePriorities(
+         ideal_contents_scale, occlusion_in_layer_space);
+     all_tiles_done_ &= tiling->all_tiles_done();
+   }
++  has_last_input_ = true;
++  last_visible_rect_in_layer_space_ = visible_rect_in_layer_space;
++  last_ideal_contents_scale_ = ideal_contents_scale;
++  last_can_require_tiles_for_activation_ = can_require_tiles_for_activation;
++  last_memory_limit_policy_ = client_->global_tile_state().memory_limit_policy;
+   return true;
+ }
+ 
+diff --git a/cc/tiles/picture_layer_tiling_set.h b/cc/tiles/picture_layer_tiling_set.h
+index 82a81e5..96a3883 100644
+--- a/cc/tiles/picture_layer_tiling_set.h
++++ b/cc/tiles/picture_layer_tiling_set.h
+@@ -9,12 +9,14 @@
+ 
+ #include <memory>
+ #include <set>
++#include <utility>
+ #include <vector>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ptr_exclusion.h"
+ #include "cc/base/region.h"
+ #include "cc/tiles/picture_layer_tiling.h"
++#include "cc/tiles/tile_priority.h"
+ #include "cc/tiles/tiling_set_coverage_iterator.h"
+ #include "ui/gfx/geometry/size.h"
+ 
+@@ -136,6 +138,10 @@ class CC_EXPORT PictureLayerTilingSet {
+                             const Occlusion& occlusion_in_layer_space,
+                             bool can_require_tiles_for_activation);
+ 
++  // The next UpdateTilePriorities() is to go through the tiles in any case.
++  // Returns whether there was one.
++  bool ForgetLastInput() { return std::exchange(has_last_input_, false); }
++
+   void GetAllPrioritizedTilesForTracing(
+       std::vector<PrioritizedTile>* prioritized_tiles) const;
+ 
+@@ -207,6 +213,14 @@ class CC_EXPORT PictureLayerTilingSet {
+                            double current_frame_time_in_seconds,
+                            float ideal_contents_scale);
+ 
++  // Whether all that the tiles' priorities are made from is what it was when
++  // they were made, but for the time of the frame, which it takes note of.
++  bool IsAtRest(const gfx::Rect& visible_rect_in_layer_space,
++                float ideal_contents_scale,
++                double current_frame_time_in_seconds,
++                const Occlusion& occlusion_in_layer_space,
++                bool can_require_tiles_for_activation);
++
+   std::vector<std::unique_ptr<PictureLayerTiling>> tilings_;
+ 
+   bool all_tiles_done_ : 1 = true;
+@@ -229,6 +243,14 @@ class CC_EXPORT PictureLayerTilingSet {
+   gfx::Rect soon_border_rect_in_layer_space_;
+   gfx::Rect eventually_rect_in_layer_space_;
+ 
++  // For IsAtRest(): what the priorities of the present tilings were made from
++  // (the occlusion the tilings know), or false if they have changed since.
++  bool has_last_input_ = false;
++  bool last_can_require_tiles_for_activation_ = false;
++  TileMemoryLimitPolicy last_memory_limit_policy_ = ALLOW_NOTHING;
++  float last_ideal_contents_scale_ = 0.f;
++  gfx::Rect last_visible_rect_in_layer_space_;
++
+   friend class Iterator;
+ };
+ 
+diff --git a/cc/tiles/raster_tile_priority_queue_all.cc b/cc/tiles/raster_tile_priority_queue_all.cc
+index b403bd0..7bb983b 100644
+--- a/cc/tiles/raster_tile_priority_queue_all.cc
++++ b/cc/tiles/raster_tile_priority_queue_all.cc
+@@ -54,13 +54,14 @@ void CreateTilingSetRasterQueues(
+ 
+   const bool cc_slimming_enabled = features::IsCCSlimmingEnabled();
+   for (PictureLayerImpl* layer : layers) {
+-    if (!layer->HasValidTilePriorities())
+-      continue;
+-
++    // (First what costs least and holds for most layers.)
+     PictureLayerTilingSet* tiling_set = layer->picture_layer_tiling_set();
+     if (cc_slimming_enabled && tiling_set->all_tiles_done()) {
+       continue;
+     }
++    if (!layer->HasValidTilePriorities())
++      continue;
++
+     std::unique_ptr<TilingSetRasterQueueAll> tiling_set_queue =
+         TilingSetRasterQueueAll::Create(
+             tiling_set, layer->contributes_to_drawn_render_surface());
+diff --git a/cc/tiles/raster_tile_priority_queue_required.cc b/cc/tiles/raster_tile_priority_queue_required.cc
+index 4238d67..797bb82 100644
+--- a/cc/tiles/raster_tile_priority_queue_required.cc
++++ b/cc/tiles/raster_tile_priority_queue_required.cc
+@@ -19,13 +19,14 @@ void AppendTilingSetRequiredQueues(
+     std::vector<std::unique_ptr<TilingSetRasterQueueRequired>>* queues) {
+   const bool cc_slimming_enabled = features::IsCCSlimmingEnabled();
+   for (PictureLayerImpl* layer : layers) {
+-    if (!layer->HasValidTilePriorities())
+-      continue;
+-
++    // (First what costs least and holds for most layers.)
+     PictureLayerTilingSet* tiling_set = layer->picture_layer_tiling_set();
+     if (cc_slimming_enabled && tiling_set->all_tiles_done()) {
+       continue;
+     }
++    if (!layer->HasValidTilePriorities())
++      continue;
++
+     std::unique_ptr<TilingSetRasterQueueRequired> tiling_set_queue =
+         TilingSetRasterQueueRequired::Create(
+             tiling_set,
+@@ -59,13 +60,14 @@ void RasterTilePriorityQueueRequired::BuildRequiredForDraw(
+     PictureLayerImplRange active_layers) {
+   const bool cc_slimming_enabled = features::IsCCSlimmingEnabled();
+   for (PictureLayerImpl* layer : active_layers) {
+-    if (!layer->HasValidTilePriorities())
+-      continue;
+-
++    // (First what costs least and holds for most layers.)
+     PictureLayerTilingSet* tiling_set = layer->picture_layer_tiling_set();
+     if (cc_slimming_enabled && tiling_set->all_tiles_done()) {
+       continue;
+     }
++    if (!layer->HasValidTilePriorities())
++      continue;
++
+     std::unique_ptr<TilingSetRasterQueueRequired> tiling_set_queue =
+         TilingSetRasterQueueRequired::Create(tiling_set,
+                                              Type::REQUIRED_FOR_DRAW);
+diff --git a/cc/trees/image_animation_controller.cc b/cc/trees/image_animation_controller.cc
+index 7cc9f67..9d17cd6 100644
+--- a/cc/trees/image_animation_controller.cc
++++ b/cc/trees/image_animation_controller.cc
+@@ -12,6 +12,10 @@
+ #include "base/notreached.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
+ #include "cc/base/features.h"
+ #include "cc/paint/image_animation_count.h"
+ 
+@@ -37,6 +41,16 @@ base::TimeTicks SnappedTickTimeFromFrameTime(
+   return snapped_tick_time;
+ }
+ 
++// How long an old processor lets images wait for each other: see
++// InvalidationScheduler::Schedule().
++base::TimeDelta LongestWaitForOthers() {
++#if BUILDFLAG(IS_IOS)
++  return base::ios::OrnamentPauseOnPageThread();
++#else
++  return base::TimeDelta();
++#endif
++}
++
+ }  //  namespace
+ 
+ ImageAnimationController::ImageAnimationController(
+@@ -69,6 +83,7 @@ const PaintImageIdFlatSet& ImageAnimationController::AnimateForSyncTree(
+   scheduler_.WillAnimate();
+ 
+   std::optional<base::TimeTicks> next_invalidation_time;
++  int images = 0;
+   for (auto& entry : animation_state_map_) {
+     PaintImage::Id image_id = entry.first;
+     AnimationState& state = entry.second;
+@@ -103,6 +118,7 @@ const PaintImageIdFlatSet& ImageAnimationController::AnimateForSyncTree(
+       continue;
+ 
+     DCHECK_GT(state.next_desired_tick_time(), args.frame_time);
++    ++images;
+     if (!next_invalidation_time.has_value()) {
+       next_invalidation_time.emplace(state.next_desired_tick_time());
+     } else {
+@@ -112,7 +128,7 @@ const PaintImageIdFlatSet& ImageAnimationController::AnimateForSyncTree(
+   }
+ 
+   if (next_invalidation_time.has_value()) {
+-    scheduler_.Schedule(next_invalidation_time.value());
++    scheduler_.Schedule(next_invalidation_time.value(), images);
+   } else {
+     scheduler_.Cancel();
+   }
+@@ -125,6 +141,7 @@ void ImageAnimationController::UpdateStateFromDrivers(
+   TRACE_EVENT0("cc", "ImageAnimationController::UpdateState");
+ 
+   std::optional<base::TimeTicks> next_invalidation_time;
++  int images = 0;
+   for (auto& entry : animation_state_map_) {
+     PaintImage::Id image_id = entry.first;
+     AnimationState& state = entry.second;
+@@ -143,6 +160,7 @@ void ImageAnimationController::UpdateStateFromDrivers(
+       continue;
+     }
+ 
++    ++images;
+     if (!next_invalidation_time.has_value()) {
+       next_invalidation_time.emplace(state.next_desired_tick_time());
+     } else {
+@@ -152,7 +170,7 @@ void ImageAnimationController::UpdateStateFromDrivers(
+   }
+ 
+   if (next_invalidation_time.has_value()) {
+-    scheduler_.Schedule(next_invalidation_time.value());
++    scheduler_.Schedule(next_invalidation_time.value(), images);
+   } else {
+     scheduler_.Cancel();
+   }
+@@ -363,6 +381,21 @@ ImageAnimationController::AnimationState::AdvanceAnimationState(
+     base::TimeTicks start,
+     bool enable_image_animation_resync) const {
+   const base::TimeTicks end = args.frame_time + args.interval;
++  // Images that wait for each other are behind the time whenever they go on. A
++  // short loop would then be taken as a whole and more, and could show the same
++  // frame for ever: it goes on by one frame at a time.
++  const base::TimeDelta wait = LongestWaitForOthers();
++  bool is_short_loop = !wait.is_zero();
++  if (is_short_loop) {
++    base::TimeDelta loop;
++    for (const FrameMetadata& frame : frames_) {
++      loop += frame.duration;
++      if (loop > 4 * wait) {
++        is_short_loop = false;
++        break;
++      }
++    }
++  }
+   base::TimeTicks elapsed_time = start;
+   while (elapsed_time < end &&
+          ShouldAnimate(animation_advancement_state.repetitions_completed,
+@@ -391,7 +424,7 @@ ImageAnimationController::AnimationState::AdvanceAnimationState(
+     // which will pause it) during that initial loop, then switch back later.
+     if (enable_image_animation_resync && next_frame_index == 0u &&
+         animation_advancement_state.repetitions_completed == 1 &&
+-        next_desired_frame_time <= args.frame_time) {
++        next_desired_frame_time + 2 * wait <= args.frame_time) {
+       animation_advancement_state.pending_index = 0u;
+       animation_advancement_state.next_desired_frame_time =
+           args.frame_time + frames_[0].duration;
+@@ -416,6 +449,16 @@ ImageAnimationController::AnimationState::AdvanceAnimationState(
+     if (animation_advancement_state.pending_index == frames_.size() - 1 &&
+         is_complete())
+       animation_advancement_state.repetitions_completed++;
++
++    if (is_short_loop && next_desired_frame_time < end) {
++      animation_advancement_state.next_desired_frame_time =
++          args.frame_time + frames_[next_frame_index].duration;
++      animation_advancement_state.next_desired_tick_time = std::max(
++          SnappedTickTimeFromFrameTime(
++              args, animation_advancement_state.next_desired_frame_time),
++          end);
++      break;
++    }
+   }
+ 
+   // We should have advanced a single frame, anything more than that are frames
+@@ -566,7 +609,8 @@ ImageAnimationController::InvalidationScheduler::~InvalidationScheduler() {
+ }
+ 
+ void ImageAnimationController::InvalidationScheduler::Schedule(
+-    base::TimeTicks animation_time) {
++    base::TimeTicks animation_time,
++    int images) {
+   auto now = now_callback_for_testing_.is_null()
+                  ? base::TimeTicks::Now()
+                  : now_callback_for_testing_.Run();
+@@ -580,6 +624,21 @@ void ImageAnimationController::InvalidationScheduler::Schedule(
+     return;
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  // Every image has a clock of its own, and a forum's page has a dozen smileys
++  // in sight: tiles drawn again and layers composited 60 times a second, for
++  // one of them each time. An old processor has those that are due by then go
++  // on together, about 10 times a second (an A5). One image or two may be what
++  // the page is about: up to 30 times.
++  if (!last_animation_time_.is_null()) {
++    animation_time =
++        std::max(animation_time,
++                 last_animation_time_ +
++                     (images > 2 ? base::ios::OrnamentPauseOnPageThread()
++                                 : base::ios::OrnamentPauseOnCompositor()));
++  }
++#endif
++
+   // The requested notification time can be in the past. For instance, if an
+   // animation was paused because the image became invisible.
+   if (animation_time < now)
+@@ -631,6 +690,9 @@ void ImageAnimationController::InvalidationScheduler::WillAnimate() {
+ 
+   state_ = InvalidationState::kIdle;
+   next_animation_time_ = base::TimeTicks();
++  last_animation_time_ = now_callback_for_testing_.is_null()
++                             ? base::TimeTicks::Now()
++                             : now_callback_for_testing_.Run();
+ }
+ 
+ void ImageAnimationController::InvalidationScheduler::WillBeginImplFrame(
+diff --git a/cc/trees/image_animation_controller.h b/cc/trees/image_animation_controller.h
+index e8a0c57..8e660a9 100644
+--- a/cc/trees/image_animation_controller.h
++++ b/cc/trees/image_animation_controller.h
+@@ -255,7 +255,8 @@ class CC_EXPORT ImageAnimationController {
+                           Delegate* delegate);
+     ~InvalidationScheduler();
+ 
+-    void Schedule(base::TimeTicks animation_time);
++    // For the next frame of the first of |images| animated images.
++    void Schedule(base::TimeTicks animation_time, int images);
+     void Cancel();
+     void WillAnimate();
+     void WillBeginImplFrame(const viz::BeginFrameArgs& args);
+@@ -287,6 +288,9 @@ class CC_EXPORT ImageAnimationController {
+     // The time at which the next animation is expected to run.
+     base::TimeTicks next_animation_time_;
+ 
++    // When the last one that was requested here did.
++    base::TimeTicks last_animation_time_;
++
+     base::WeakPtrFactory<InvalidationScheduler> weak_factory_{this};
+   };
+ 
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index a1371f5..973a980 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -48,6 +48,9 @@
+ #include "base/types/optional_ref.h"
+ #include "build/build_config.h"
+ #include "build/chromeos_buildflags.h"
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+ #include "cc/base/histograms.h"
+@@ -169,6 +172,11 @@ const size_t kAssumeOverlapThreshold = 100;
+ 
+ constexpr auto kHasInputResetDelay = base::Milliseconds(250);
+ 
++// Animations that have changed nothing on the screen for this many frames in
++// a row go on this often, until something does change.
++constexpr int kFramesWithoutDamageBeforeThrottling = 30;
++constexpr auto kThrottledAnimationFrameInterval = base::Milliseconds(100);
++
+ // Threshold for accumulated scroll delta to trigger flash of scrollbars.
+ constexpr float kScrollDeltaThreshold = 25.f;
+ 
+@@ -306,10 +314,17 @@ class LayerTreeHostImpl::ImageDecodeCacheHolder {
+       RasterDarkModeFilter* dark_mode_filter) {
+     if (raster_caps.use_gpu_rasterization) {
+       auto color_type = viz::ToClosestSkColorType(raster_caps.tile_format);
+-      image_decode_cache_ = std::make_unique<GpuImageDecodeCache>(
++      auto gpu_image_decode_cache = std::make_unique<GpuImageDecodeCache>(
+           worker_context_provider.get(), color_type,
+           decoded_image_working_set_budget_bytes, raster_caps.max_texture_size,
+           dark_mode_filter);
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++      // Venetium for iOS: a photograph of 12 megapixels took 18 MB of an iPad
++      // 2's 512, whose screen has less than one. (Not so in canvases, which
++      // have a cache of their own: what they draw the page may want to keep.)
++      gpu_image_decode_cache->set_most_pixels(8 * 1024 * 1024);
++#endif
++      image_decode_cache_ = std::move(gpu_image_decode_cache);
+     } else {
+       image_decode_cache_ = std::make_unique<SoftwareImageDecodeCache>(
+           viz::ToClosestSkColorType(raster_caps.tile_format),
+@@ -1052,12 +1067,17 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+ 
+   if (has_damage) {
+     consecutive_frame_with_damage_count_++;
++    consecutive_frames_without_damage_ = 0;
+   } else {
+     TRACE_EVENT0("cc",
+                  "LayerTreeHostImpl::CalculateRenderPasses::EmptyDamageRect");
+     frame->has_no_damage = true;
+     DCHECK(!resourceless_software_draw_);
+     consecutive_frame_with_damage_count_ = 0;
++    if (consecutive_frames_without_damage_ <
++        kFramesWithoutDamageBeforeThrottling) {
++      ++consecutive_frames_without_damage_;
++    }
+     return DrawResult::kSuccess;
+   }
+ 
+@@ -5104,7 +5124,7 @@ bool LayerTreeHostImpl::AnimateLayers(base::TimeTicks monotonic_time,
+   if (animated) {
+     // TODO(crbug.com/40667010): If only scroll animations present, schedule a
+     // frame only if scroll changes.
+-    SetNeedsOneBeginImplFrame();
++    SetNeedsFrameForAnimations();
+     frame_trackers_.StartSequence(
+         FrameSequenceTrackerType::kCompositorAnimation);
+     if (mutator_host_->HasInvalidationAnimation()) {
+@@ -5146,13 +5166,56 @@ void LayerTreeHostImpl::UpdateAnimationState(bool start_ready_animations) {
+       start_ready_animations, mutator_events_.get());
+ 
+   if (has_active_animations) {
+-    SetNeedsOneBeginImplFrame();
++    SetNeedsFrameForAnimations();
+   }
+   if (!mutator_events_->IsEmpty()) {
+     SetNeedsCommit();
+   }
+ }
+ 
++void LayerTreeHostImpl::SetNeedsFrameForAnimations() {
++  base::TimeDelta delay;
++  if (!mutator_host_->HasImplOnlyScrollAnimatingElement() &&
++      !(input_delegate_ && input_delegate_->IsCurrentlyScrolling())) {
++    if (consecutive_frames_without_damage_ >=
++        kFramesWithoutDamageBeforeThrottling) {
++      delay = kThrottledAnimationFrameInterval;
++    }
++#if BUILDFLAG(IS_IOS)
++    else if (const base::TimeDelta pause =
++                 base::ios::OrnamentPauseOnCompositor();
++             !pause.is_zero()) {
++      const base::TimeDelta interval = mutator_host_->MinimumTickInterval();
++      if (!interval.is_zero() && !interval.is_max()) {
++        delay = pause;
++      }
++    }
++#endif
++  }
++  if (delay.is_zero()) {
++    SetNeedsOneBeginImplFrame();
++    return;
++  }
++  const base::TimeTicks time = base::TimeTicks::Now() + delay;
++  if (!delayed_animation_frame_time_.is_null() &&
++      delayed_animation_frame_time_ <= time) {
++    return;
++  }
++  delayed_animation_frame_time_ = time;
++  delegate_->PostDelayedAnimationTaskOnImplThread(
++      base::BindOnce(&LayerTreeHostImpl::OnDelayedAnimationFrame,
++                     weak_factory_.GetWeakPtr(), time),
++      delay);
++}
++
++void LayerTreeHostImpl::OnDelayedAnimationFrame(base::TimeTicks time) {
++  // (Unless one was asked for that came sooner.)
++  if (time == delayed_animation_frame_time_) {
++    delayed_animation_frame_time_ = base::TimeTicks();
++    SetNeedsOneBeginImplFrame();
++  }
++}
++
+ void LayerTreeHostImpl::ActivateAnimations() {
+   const bool activated =
+       mutator_host_->ActivateAnimations(mutator_events_.get());
+@@ -5161,6 +5224,9 @@ void LayerTreeHostImpl::ActivateAnimations() {
+     // screen_space_transform_is_animating. So when we see a new animation get
+     // activated, we need to update the draw properties on the active tree.
+     active_tree()->set_needs_update_draw_properties();
++    // (It may well be one that is seen: from its first frame on, not from the
++    // next one of those that are not.)
++    consecutive_frames_without_damage_ = 0;
+     // Request another frame to run the next tick of the animation.
+     SetNeedsOneBeginImplFrame();
+   }
+diff --git a/cc/trees/layer_tree_host_impl.h b/cc/trees/layer_tree_host_impl.h
+index 716c6cb..9560511 100644
+--- a/cc/trees/layer_tree_host_impl.h
++++ b/cc/trees/layer_tree_host_impl.h
+@@ -938,6 +938,13 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
+ 
+   void AnimateInternal();
+ 
++  // Asks for the frame in which the animations that run here go on: the next
++  // one, but while they change nothing that is seen (a spinner below the end
++  // of the screen, for example), one a few times a second; and where none of
++  // them has an end, every second one on a slow processor.
++  void SetNeedsFrameForAnimations();
++  void OnDelayedAnimationFrame(base::TimeTicks time);
++
+   void RenewTreePriority();
+ 
+   void UpdateRasterCapabilities();
+@@ -1221,6 +1228,11 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
+   // track of this with |consecutive_frame_with_damage_count_|.
+   int consecutive_frame_with_damage_count_;
+ 
++  // For SetNeedsFrameForAnimations(): how many frames in a row had no damage,
++  // and when a task will ask for the next one, if one is to.
++  int consecutive_frames_without_damage_ = 0;
++  base::TimeTicks delayed_animation_frame_time_;
++
+   std::unique_ptr<Viewport> viewport_;
+ 
+   gfx::Size visual_device_viewport_size_;
+diff --git a/cc/trees/layer_tree_impl.cc b/cc/trees/layer_tree_impl.cc
+index a550383..7adc8b2 100644
+--- a/cc/trees/layer_tree_impl.cc
++++ b/cc/trees/layer_tree_impl.cc
+@@ -1955,6 +1955,10 @@ bool LayerTreeImpl::UpdateTiles() {
+       settings().release_tile_resources_for_hidden_layers;
+   for (PictureLayerImpl* layer : picture_layers()) {
+     if (!layer->HasValidTilePriorities()) {
++      // Its tiles may be given up while it is not drawn, and leave room for
++      // those of others.
++      tile_priorities_updated |=
++          layer->picture_layer_tiling_set()->ForgetLastInput();
+       if (release_tile_resources_for_hidden_layers) {
+         layer->ReleaseResources();
+       }
+diff --git a/third_party/blink/renderer/core/animation/document_timeline.cc b/third_party/blink/renderer/core/animation/document_timeline.cc
+index 3d1a023..c2d134e 100644
+--- a/third_party/blink/renderer/core/animation/document_timeline.cc
++++ b/third_party/blink/renderer/core/animation/document_timeline.cc
+@@ -30,6 +30,11 @@
+ 
+ #include "third_party/blink/renderer/core/animation/document_timeline.h"
+ 
++#include <algorithm>
++#include <cmath>
++#include <limits>
++
++#include "build/build_config.h"
+ #include "cc/animation/animation_id_provider.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_document_timeline_options.h"
+@@ -40,10 +45,22 @@
+ #include "third_party/blink/renderer/core/loader/document_loader.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
++
+ namespace blink {
+ 
+ namespace {
+ 
++#if BUILDFLAG(IS_IOS)
++bool IsEndless(const Animation& animation) {
++  return animation.effect() && !animation.pending() &&
++         !animation.CompositorPending() &&
++         !std::isfinite(animation.effect()->SpecifiedTiming().iteration_count);
++}
++#endif
++
+ // Returns the current animation time for a given |document|. This is
+ // the animation clock time capped to be at least this document's
+ // CalculateZeroTime() such that the animation time is never negative when
+@@ -112,12 +129,23 @@ void DocumentTimeline::ScheduleNextService() {
+   DCHECK_EQ(outdated_animation_count_, 0U);
+ 
+   std::optional<AnimationTimeDelta> time_to_next_effect;
++#if BUILDFLAG(IS_IOS)
++  // When the first animation is due that is not an ornament going on frame by
++  // frame.
++  double next_other_delay = std::numeric_limits<double>::infinity();
++#endif
+   for (const auto& animation : animations_needing_update_) {
+     std::optional<AnimationTimeDelta> time_to_effect_change =
+         animation->TimeToEffectChange();
+     if (!time_to_effect_change)
+       continue;
+ 
++#if BUILDFLAG(IS_IOS)
++    if (const double delay = time_to_effect_change.value().InSecondsF();
++        delay < next_other_delay && (delay > 0 || !IsEndless(*animation))) {
++      next_other_delay = delay;
++    }
++#endif
+     time_to_next_effect = time_to_next_effect
+                               ? std::min(time_to_next_effect.value(),
+                                          time_to_effect_change.value())
+@@ -128,6 +156,16 @@ void DocumentTimeline::ScheduleNextService() {
+     return;
+   double next_effect_delay = time_to_next_effect.value().InSecondsF();
+   if (next_effect_delay < kMinimumDelay) {
++#if BUILDFLAG(IS_IOS)
++    // The next frame would be for ornaments alone. (Other frames of the page
++    // take them along.)
++    const base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
++    if (next_other_delay >= kMinimumDelay && !pause.is_zero()) {
++      timing_->WakeAfter(base::Seconds(
++          std::min(pause.InSecondsF(), next_other_delay - kMinimumDelay)));
++      return;
++    }
++#endif
+     ScheduleServiceOnNextFrame();
+   } else {
+     timing_->WakeAfter(base::Seconds(next_effect_delay - kMinimumDelay));
+diff --git a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+index bc7f867..3fa6591 100644
+--- a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
++++ b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+@@ -28,6 +28,7 @@
+ #include <algorithm>
+ 
+ #include "base/auto_reset.h"
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/core/animation/document_timeline.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element_traversal.h"
+@@ -44,6 +45,9 @@
+ #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
+ #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
+ 
+ namespace blink {
+ 
+@@ -386,6 +390,14 @@ void SMILTimeContainer::ScheduleAnimationFrame(base::TimeDelta delay_time,
+   const base::TimeDelta kLocalMinimumDelay =
+       base::Seconds(DocumentTimeline::kMinimumDelay);
+   if (delay_time < kLocalMinimumDelay) {
++#if BUILDFLAG(IS_IOS)
++    // (SVG's own animations are most often a spinner's.)
++    if (const base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
++        !pause.is_zero()) {
++      ScheduleWakeUp(pause / 2, kFutureAnimationFrame);
++      return;
++    }
++#endif
+     ServiceOnNextFrame();
+   } else {
+     ScheduleWakeUp(delay_time - kLocalMinimumDelay, kFutureAnimationFrame);
+@@ -461,7 +473,8 @@ Document& SMILTimeContainer::GetDocument() const {
+ 
+ void SMILTimeContainer::ServiceOnNextFrame() {
+   if (GetDocument().View()) {
+-    GetDocument().View()->ScheduleAnimation();
++    GetDocument().View()->ScheduleAnimation(
++        cc::BeginMainFrameReason::kServiceScriptedAnimations);
+     frame_scheduling_state_ = kAnimationFrame;
+   }
+ }

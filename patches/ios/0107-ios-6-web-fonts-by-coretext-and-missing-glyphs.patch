@@ -1,0 +1,143 @@
+diff --git a/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp b/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
+index 0670b76..45b99b2 100644
+--- a/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
+@@ -144,6 +144,22 @@ SkScalerContext_Mac::SkScalerContext_Mac(SkTypeface_Mac& typeface,
+     // The transform contains everything except the requested text size.
+     // Some properties, like 'trak', are based on the optical text size.
+     CGFloat textSize = SkScalarToCGFloat(scale.y());
++#ifdef SK_BUILD_FOR_IOS
++    // Before iOS 8 a copy with attributes is looked for by the font's name. For
++    // a web font whose name iOS does not find (or finds for another of the
++    // page's fonts) CoreText then opened every font of the system's to look, a
++    // second or two of an iPad 2's processor, and they stay mapped: 150 MB of a
++    // 32-bit process's address space, the most any page needs in one go. Its
++    // CGFont at the size is the same copy (these systems know nothing of
++    // optical sizes, nor of the attribute against tracking).
++    CFArrayRef axes = typeface.isFromStream() ? typeface.getVariationAxes() : nullptr;
++    if (typeface.isFromStream() && kCFCoreFoundationVersionNumber < 1140.1 &&
++        (!axes || CFArrayGetCount(axes) == 0)) {
++        SkUniqueCFRef<CGFontRef> cgFont(CTFontCopyGraphicsFont(ctFont, nullptr));
++        fCTFont.reset(CTFontCreateWithGraphicsFont(cgFont.get(), textSize, nullptr, nullptr));
++    }
++    if (!fCTFont)
++#endif
+     fCTFont = SkCTFontCreateExactCopy(ctFont, textSize,
+                                       ((SkTypeface_Mac*)this->getTypeface())->fOpszVariation);
+     fCGFont.reset(CTFontCopyGraphicsFont(fCTFont.get(), nullptr));
+@@ -302,6 +318,14 @@ SkScalerContext::GlyphMetrics SkScalerContext_Mac::generateMetrics(const SkGlyph
+ 
+     const CGGlyph cgGlyph = (CGGlyph)glyph.getGlyphID();
+ 
++    // A shaper asks for the advances of what it is about to drop too: HarfBuzz has 0xFFFF for
++    // the parts of a 'morx' ligature, as of a flag or a keycap in Apple Color Emoji. That is
++    // past the end of the font's tables, and an old CoreText looks there: iOS 6's took what it
++    // found in the 'sbix' table for a picture's offset, and the app ended.
++    if (cgGlyph >= CTFontGetGlyphCount(fCTFont.get())) {
++        return mx;
++    }
++
+     // The following block produces cgAdvance in CG units (pixels, y up).
+     CGSize cgAdvance;
+     CTFontGetAdvancesForGlyphs(fCTFont.get(), kCTFontOrientationHorizontal,
+diff --git a/third_party/skia/src/ports/SkTypeface_mac_ct.cpp b/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
+index afc3cfe..31f7963 100644
+--- a/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
+@@ -164,6 +164,8 @@ static bool find_by_CTFontRef(SkTypeface* cached, void* context) {
+     return CFEqual(self, other);
+ }
+ 
++static SkFontStyle fontstyle_from_traits(CFTypeRef traits, bool fromDataProvider);
++
+ /** Creates a typeface, searching the cache if providedData is nullptr. */
+ sk_sp<SkTypeface> SkTypeface_Mac::Make(SkUniqueCFRef<CTFontRef> font,
+                                        OpszVariation opszVariation,
+@@ -176,7 +178,15 @@ sk_sp<SkTypeface> SkTypeface_Mac::Make(SkUniqueCFRef<CTFontRef> font,
+ 
+     auto makeTypeface = [&]() {
+         SkUniqueCFRef<CTFontDescriptorRef> desc(CTFontCopyFontDescriptor(font.get()));
+-        SkFontStyle style = SkCTFontDescriptorGetSkFontStyle(desc.get(), isFromStream);
++        SkFontStyle style;
++#ifdef SK_BUILD_FOR_IOS
++        // (ctfont_from_skdata's, which its descriptor does not find.)
++        if (isFromStream && kCFCoreFoundationVersionNumber < 847.0) {
++            SkUniqueCFRef<CFDictionaryRef> traits(CTFontCopyTraits(font.get()));
++            style = fontstyle_from_traits(traits.get(), true);
++        } else
++#endif
++        style = SkCTFontDescriptorGetSkFontStyle(desc.get(), isFromStream);
+         CTFontSymbolicTraits traits = CTFontGetSymbolicTraits(font.get());
+         bool isFixedPitch = SkToBool(traits & kCTFontMonoSpaceTrait);
+ 
+@@ -348,10 +358,9 @@ static int ct_width_to_fontstyle(CGFloat cgWidth) {
+     return interpolator.map(cgWidth);
+ }
+ 
+-SkFontStyle SkCTFontDescriptorGetSkFontStyle(CTFontDescriptorRef desc, bool fromDataProvider) {
+-    SkUniqueCFRef<CFTypeRef> traits(CTFontDescriptorCopyAttribute(desc, kCTFontTraitsAttribute));
++static SkFontStyle fontstyle_from_traits(CFTypeRef traits, bool fromDataProvider) {
+     CFDictionaryRef fontTraitsDict;
+-    if (!SkCFDynamicCast(traits.get(), &fontTraitsDict, "Font traits")) {
++    if (!SkCFDynamicCast(traits, &fontTraitsDict, "Font traits")) {
+         return SkFontStyle();
+     }
+ 
+@@ -372,6 +381,11 @@ SkFontStyle SkCTFontDescriptorGetSkFontStyle(CTFontDescriptorRef desc, bool from
+                              : SkFontStyle::kUpright_Slant);
+ }
+ 
++SkFontStyle SkCTFontDescriptorGetSkFontStyle(CTFontDescriptorRef desc, bool fromDataProvider) {
++    SkUniqueCFRef<CFTypeRef> traits(CTFontDescriptorCopyAttribute(desc, kCTFontTraitsAttribute));
++    return fontstyle_from_traits(traits.get(), fromDataProvider);
++}
++
+ 
+ // Web fonts added to the CTFont registry do not return their character set.
+ // Iterate through the font in this case. The existing caller caches the result,
+@@ -1270,6 +1284,30 @@ static SkUniqueCFRef<CTFontRef> ctfont_from_skdata(sk_sp<SkData> data, int ttcIn
+ 
+     SkUniqueCFRef<CFDataRef> cfData(cfdata_from_skdata(std::move(data)));
+ 
++#ifdef SK_BUILD_FOR_IOS
++    // iOS 5 and 6 have no descriptors of data: one that names the font finds it
++    // among those registered, and among a page's fonts several may have a name
++    // (a family's parts for different scripts do). The font itself, then; one
++    // with variations is registered, as its instances are found by the name.
++    if (kCFCoreFoundationVersionNumber < 847.0) {
++        SkUniqueCFRef<CGDataProviderRef> provider(CGDataProviderCreateWithCFData(cfData.get()));
++        SkUniqueCFRef<CGFontRef> cgFont(
++                provider ? CGFontCreateWithDataProvider(provider.get()) : nullptr);
++        if (!cgFont) {
++            return nullptr;
++        }
++        SkUniqueCFRef<CTFontRef> font(
++                CTFontCreateWithGraphicsFont(cgFont.get(), 0, nullptr, nullptr));
++        if (!font) {
++            return nullptr;
++        }
++        SkUniqueCFRef<CFArrayRef> axes(CTFontCopyVariationAxes(font.get()));
++        if (!axes || CFArrayGetCount(axes.get()) == 0) {
++            return font;
++        }
++    }
++#endif
++
+     SkUniqueCFRef<CTFontDescriptorRef> desc(
+             CTFontManagerCreateFontDescriptorFromData(cfData.get()));
+     if (!desc) {
+diff --git a/third_party/skia/src/ports/SkTypeface_mac_ct.h b/third_party/skia/src/ports/SkTypeface_mac_ct.h
+index e86e93d..3309aa5 100644
+--- a/third_party/skia/src/ports/SkTypeface_mac_ct.h
++++ b/third_party/skia/src/ports/SkTypeface_mac_ct.h
+@@ -127,6 +127,10 @@ protected:
+ 
+     void* onGetCTFontRef() const override { return (void*)fFontRef.get(); }
+ 
++public:
++    // Whether it is made of data (a web font), not one of the system's.
++    bool isFromStream() const { return fIsFromStream; }
++
+ private:
+     mutable std::unique_ptr<SkStreamAsset> fStream;
+     mutable SkUniqueCFRef<CFArrayRef> fVariationAxes;

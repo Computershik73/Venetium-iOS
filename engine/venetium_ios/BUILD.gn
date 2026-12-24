@@ -8,6 +8,14 @@
 # tree as //venetium_ios. tools/gen.sh roots the build here (--root-target),
 # so only the engine and what it needs is in the graph.
 
+import("//v8/gni/snapshot_toolchain.gni")
+
+declare_args() {
+  # The functions in the order the linker is to lay them out in: what runs
+  # together, in the same pages (tools/order-file.sh). Empty: as they come.
+  venetium_order_file = ""
+}
+
 group("venetium_ios") {
   deps = [ ":probes" ]
 }
@@ -22,6 +30,13 @@ group("vi_host_tools") {
     "//components/subresource_filter/tools:ruleset_converter($host_toolchain)",
     "//components/subresource_filter/tools:subresource_indexing_tool($host_toolchain)",
   ]
+}
+
+# V8's shell for the build machine, with the ARM simulator V8's snapshot is
+# made with: changes to V8 tested without a device (tools/test-v8.sh).
+group("vi_v8_simulator") {
+  testonly = true
+  deps = [ "//v8:d8($v8_snapshot_toolchain)" ]
 }
 
 # Programs for a jailbroken device's shell, each the first test of one part:
@@ -42,6 +57,7 @@ source_set("compat") {
     "compat/compat.h",
     "compat/compiler.c",
     "compat/corefoundation.c",
+    "compat/emutls.c",
     "compat/frameworks.m",
     "compat/iosurface.c",
     "compat/libsystem.c",
@@ -91,6 +107,9 @@ executable("venetium") {
     "//content/shell:pak",
     "//third_party/icu:icudata",
   ]
+  if (venetium_order_file != "") {
+    ldflags = [ "-Wl,-order_file," + venetium_order_file ]
+  }
 }
 
 # A command-line program for a jailbroken device's shell: base's start-up,

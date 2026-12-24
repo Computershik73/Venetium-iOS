@@ -1,0 +1,157 @@
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/TextureGL.cpp b/third_party/angle/src/libANGLE/renderer/gl/TextureGL.cpp
+index d5953da..9e9560f 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/TextureGL.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/TextureGL.cpp
+@@ -46,7 +46,13 @@ namespace rx
+ namespace
+ {
+ // For use with the uploadTextureDataInChunks feature.  See http://crbug.com/1181068
++#if defined(ANGLE_PLATFORM_IOS_FAMILY)
++// (iOS's drivers hang at none. But they copy what they are given until the GPU has it, which for a
++// photograph at once would be all of its megabytes twice.)
++constexpr const size_t kUploadTextureDataInChunksUploadSize = 1024 * 1024;
++#else
+ constexpr const size_t kUploadTextureDataInChunksUploadSize = (120 * 1024) - 1;
++#endif
+ 
+ size_t GetLevelInfoIndex(gl::TextureTarget target, size_t level)
+ {
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/eagl/DisplayEAGL.mm b/third_party/angle/src/libANGLE/renderer/gl/eagl/DisplayEAGL.mm
+index c0a6cf7..defec28 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/eagl/DisplayEAGL.mm
++++ b/third_party/angle/src/libANGLE/renderer/gl/eagl/DisplayEAGL.mm
+@@ -229,14 +229,16 @@ egl::ConfigSet DisplayEAGL::generateConfigs()
+     config.nativeVisualType = 0;
+     config.nativeRenderable = EGL_TRUE;
+ 
+-    // Buffer sizes: what a CAEAGLLayer of kEAGLColorFormatRGBA8 holds, with
+-    // a depth and stencil renderbuffer of OES_packed_depth_stencil's.
++    // Buffer sizes: what a CAEAGLLayer of kEAGLColorFormatRGBA8 holds, without
++    // depth or stencil, which Chromium does not ask for: viz has Skia draw
++    // into the window as one that has none. They took 4 bytes a pixel of the
++    // screen: 3 MB on an iPad 2, 12 MB on an iPad 3.
+     config.redSize     = 8;
+     config.greenSize   = 8;
+     config.blueSize    = 8;
+     config.alphaSize   = 8;
+-    config.depthSize   = 24;
+-    config.stencilSize = 8;
++    config.depthSize   = 0;
++    config.stencilSize = 0;
+ 
+     config.colorBufferType = EGL_RGB_BUFFER;
+     config.luminanceSize   = 0;
+@@ -270,7 +272,7 @@ egl::ConfigSet DisplayEAGL::generateConfigs()
+     config.maxSwapInterval = 1;
+ 
+     config.renderTargetFormat = GL_RGBA8;
+-    config.depthStencilFormat = GL_DEPTH24_STENCIL8;
++    config.depthStencilFormat = GL_NONE;
+ 
+     config.conformant     = EGL_OPENGL_ES2_BIT | (supportsES3 ? EGL_OPENGL_ES3_BIT_KHR : 0);
+     config.renderableType = config.conformant;
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.h b/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.h
+index 022f3f6..3c58b72 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.h
++++ b/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.h
+@@ -58,7 +58,7 @@ class WindowSurfaceEAGL : public SurfaceGL
+   private:
+     // The layer's size in pixels now.
+     void getLayerSize(GLint *width, GLint *height) const;
+-    // Gives the renderbuffers the layer's size, if they have not.
++    // Gives the renderbuffer the layer's size, if it has not.
+     void resizeIfNeeded();
+     void allocateStorage();
+ 
+@@ -68,7 +68,6 @@ class WindowSurfaceEAGL : public SurfaceGL
+     StateManagerGL *mStateManager;
+ 
+     GLuint mColorRenderbuffer;
+-    GLuint mDSRenderbuffer;
+     GLuint mFramebufferID;
+     GLint mWidth;
+     GLint mHeight;
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.mm b/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.mm
+index 0e38343..9749de1 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.mm
++++ b/third_party/angle/src/libANGLE/renderer/gl/eagl/WindowSurfaceEAGL.mm
+@@ -43,7 +43,6 @@ WindowSurfaceEAGL::WindowSurfaceEAGL(const egl::SurfaceState &state,
+       mFunctions(renderer->getFunctions()),
+       mStateManager(renderer->getStateManager()),
+       mColorRenderbuffer(0),
+-      mDSRenderbuffer(0),
+       mFramebufferID(0),
+       mWidth(0),
+       mHeight(0),
+@@ -66,11 +65,6 @@ WindowSurfaceEAGL::~WindowSurfaceEAGL()
+             mStateManager->deleteRenderbuffer(mColorRenderbuffer);
+             mColorRenderbuffer = 0;
+         }
+-        if (mDSRenderbuffer != 0)
+-        {
+-            mStateManager->deleteRenderbuffer(mDSRenderbuffer);
+-            mDSRenderbuffer = 0;
+-        }
+     }
+     [static_cast<CAEAGLLayer *>(mLayer) release];
+ }
+@@ -80,7 +74,6 @@ egl::Error WindowSurfaceEAGL::initialize(const egl::Display *display)
+     EnsureEAGLContextIsCurrent ensureContextCurrent(mContext);
+ 
+     mFunctions->genRenderbuffers(1, &mColorRenderbuffer);
+-    mFunctions->genRenderbuffers(1, &mDSRenderbuffer);
+     allocateStorage();
+ 
+     return egl::NoError();
+@@ -117,16 +110,13 @@ void WindowSurfaceEAGL::allocateStorage()
+         // incomplete framebuffer, and does nothing, until it has.)
+         WARN() << "renderbufferStorage:fromDrawable: failed.";
+     }
++    // (The layer has its new contents once the thread's transaction is
++    // committed: a run loop does that, which the GPU's thread has none of.)
++    [CATransaction flush];
+     mWidth  = 0;
+     mHeight = 0;
+     mFunctions->getRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &mWidth);
+     mFunctions->getRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &mHeight);
+-
+-    if (mWidth > 0 && mHeight > 0)
+-    {
+-        mStateManager->bindRenderbuffer(GL_RENDERBUFFER, mDSRenderbuffer);
+-        mFunctions->renderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, mWidth, mHeight);
+-    }
+ }
+ 
+ egl::Error WindowSurfaceEAGL::makeCurrent(const gl::Context *context)
+@@ -137,18 +127,7 @@ egl::Error WindowSurfaceEAGL::makeCurrent(const gl::Context *context)
+ 
+ egl::Error WindowSurfaceEAGL::swap(const gl::Context *context, SurfaceSwapFeedback *feedback)
+ {
+-    const FunctionsGL *functions = GetFunctionsGL(context);
+     StateManagerGL *stateManager = GetStateManagerGL(context);
+-
+-    // A tile-based GPU (the PowerVR SGX of all of these devices) need not
+-    // then write the frame's depth and stencil out to memory.
+-    if (mFramebufferID != 0 && functions->discardFramebufferEXT)
+-    {
+-        stateManager->bindFramebuffer(GL_FRAMEBUFFER, mFramebufferID);
+-        const GLenum attachments[] = {GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT};
+-        functions->discardFramebufferEXT(GL_FRAMEBUFFER, 2, attachments);
+-    }
+-
+     stateManager->bindRenderbuffer(GL_RENDERBUFFER, mColorRenderbuffer);
+     if (![AsEAGL(mContext) presentRenderbuffer:GL_RENDERBUFFER])
+     {
+@@ -223,12 +202,6 @@ egl::Error WindowSurfaceEAGL::attachToFramebuffer(const gl::Context *context,
+         mStateManager->bindFramebuffer(GL_FRAMEBUFFER, framebufferID);
+         mFunctions->framebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                             mColorRenderbuffer);
+-        // (OpenGL ES 2.0 has no DEPTH_STENCIL_ATTACHMENT: the packed
+-        // renderbuffer is attached as both.)
+-        mFunctions->framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+-                                            mDSRenderbuffer);
+-        mFunctions->framebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+-                                            GL_RENDERBUFFER, mDSRenderbuffer);
+         mFramebufferID = framebufferID;
+     }
+     framebufferGL->setFramebufferID(mFramebufferID);

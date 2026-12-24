@@ -1,0 +1,78 @@
+diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
+index a536e2d..5cd6b7f 100644
+--- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
++++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
+@@ -195,6 +195,11 @@ using ::ui::mojom::blink::DragOperation;
+ constexpr base::TimeDelta kWindowingControlsChangeTimeout = base::Seconds(5);
+ #endif
+ 
++// Venetium for iOS: long animation frames are for the statistics of sites. The
++// monitor asks V8 for the source of each script that runs, also in the frames
++// that are not long.
++constexpr bool kMeasureLongAnimationFrames = !BUILDFLAG(IS_IOS);
++
+ void ForEachLocalFrameControlledByWidget(
+     LocalFrame* frame,
+     base::FunctionRef<void(WebLocalFrameImpl*)> callback) {
+@@ -458,7 +463,7 @@ WebFrameWidgetImpl::~WebFrameWidgetImpl() {
+ void WebFrameWidgetImpl::BindLocalRoot(WebLocalFrame& local_root) {
+   local_root_ = To<WebLocalFrameImpl>(local_root);
+   CHECK(local_root_ && local_root_->GetFrame());
+-  if (!IsHidden()) {
++  if (kMeasureLongAnimationFrames && !IsHidden()) {
+     animation_frame_timing_monitor_ =
+         MakeGarbageCollected<AnimationFrameTimingMonitor>(
+             *this, local_root_->GetFrame()->GetProbeSink());
+@@ -5148,7 +5153,7 @@ void WebFrameWidgetImpl::WasShown(bool was_evicted) {
+   }
+ 
+   CHECK(local_root_ && local_root_->GetFrame());
+-  if (!animation_frame_timing_monitor_) {
++  if (kMeasureLongAnimationFrames && !animation_frame_timing_monitor_) {
+     animation_frame_timing_monitor_ =
+         MakeGarbageCollected<AnimationFrameTimingMonitor>(
+             *this, local_root_->GetFrame()->GetProbeSink());
+diff --git a/third_party/blink/renderer/platform/link_hash.cc b/third_party/blink/renderer/platform/link_hash.cc
+index a40a50f..a806697 100644
+--- a/third_party/blink/renderer/platform/link_hash.cc
++++ b/third_party/blink/renderer/platform/link_hash.cc
+@@ -32,6 +32,7 @@
+ 
+ #include <string_view>
+ 
++#include "build/build_config.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/public/platform/web_security_origin.h"
+ #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+@@ -41,6 +42,11 @@
+ 
+ namespace blink {
+ 
++// Venetium for iOS: nobody keeps the links visited, and every hash is 0. Do not
++// work out the address of each link of a page for that (1 % of the page's
++// thread while an article with thousands of links loads).
++static constexpr bool kVisitedLinksAreKept = !BUILDFLAG(IS_IOS);
++
+ static bool ResolveRelative(const KURL& base,
+                             const String& relative,
+                             url::RawCanonOutput<2048>* buffer) {
+@@ -59,8 +65,9 @@ static bool ResolveRelative(const KURL& base,
+ }
+ 
+ LinkHash VisitedLinkHash(const KURL& base, const AtomicString& relative) {
+-  if (relative.IsNull())
++  if (!kVisitedLinksAreKept || relative.IsNull()) {
+     return 0;
++  }
+   url::RawCanonOutput<2048> buffer;
+   if (!ResolveRelative(base, relative.GetString(), &buffer))
+     return 0;
+@@ -74,7 +81,7 @@ LinkHash PartitionedVisitedLinkFingerprint(
+     const net::SchemefulSite& top_level_site,
+     const SecurityOrigin* frame_origin) {
+   // If there is no relative URL, we return the null-fingerprint.
+-  if (relative_link_url.IsNull()) {
++  if (!kVisitedLinksAreKept || relative_link_url.IsNull()) {
+     return 0;
+   }
+   url::RawCanonOutput<2048> buffer;

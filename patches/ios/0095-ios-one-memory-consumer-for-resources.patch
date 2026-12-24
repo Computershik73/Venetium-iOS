@@ -1,0 +1,114 @@
+diff --git a/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc b/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
+index 8f440b7..78fd760 100644
+--- a/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
++++ b/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
+@@ -4,20 +4,38 @@
+ 
+ #include "third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.h"
+ 
++#include "base/feature_list.h"
++#include "build/build_config.h"
++
+ namespace blink {
+ 
++// Venetium for iOS: every file that a page fetched registered itself, with a
++// task on the app's main thread and one more when it went, and every notice of
++// low memory was two tasks for each of them: thousands on a large page, when
++// there is no memory for them. Now the memory cache tells them all at once
++// (memory_cache.cc).
++BASE_DECLARE_FEATURE(kOneMemoryConsumerForResources);
++BASE_FEATURE(kOneMemoryConsumerForResources,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
+ MemoryConsumerRegistration::MemoryConsumerRegistration(
+     std::string_view consumer_id,
+     std::optional<base::MemoryConsumerTraits> traits,
+     base::MemoryConsumer* consumer,
+     CheckUnregister check_unregister,
+-    CheckRegistryExists check_registry_exists)
+-    : registration_(std::in_place,
+-                    consumer_id,
+-                    traits,
+-                    consumer,
+-                    check_unregister,
+-                    check_registry_exists) {}
++    CheckRegistryExists check_registry_exists) {
++  if (consumer_id == "Resource" &&
++      base::FeatureList::IsEnabled(kOneMemoryConsumerForResources)) {
++    return;
++  }
++  registration_.emplace(consumer_id, traits, consumer, check_unregister,
++                        check_registry_exists);
++}
+ 
+ MemoryConsumerRegistration::~MemoryConsumerRegistration() {
+   CHECK(!registration_);
+diff --git a/third_party/blink/renderer/platform/loader/fetch/memory_cache.cc b/third_party/blink/renderer/platform/loader/fetch/memory_cache.cc
+index e4aad77..abc5bf6 100644
+--- a/third_party/blink/renderer/platform/loader/fetch/memory_cache.cc
++++ b/third_party/blink/renderer/platform/loader/fetch/memory_cache.cc
+@@ -30,6 +30,7 @@
+ #include "base/logging.h"
+ #include "base/memory_coordinator/memory_consumer_registry.h"
+ #include "base/memory_coordinator/traits.h"
++#include "base/memory_coordinator/utils.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -48,6 +49,9 @@
+ 
+ namespace blink {
+ 
++// (memory_consumer_registration.cc)
++BASE_DECLARE_FEATURE(kOneMemoryConsumerForResources);
++
+ namespace {
+ 
+ // The set of traits that describes the behavior of MemoryCache.
+@@ -56,7 +60,10 @@ constexpr base::MemoryConsumerTraits kMemoryCacheTraits(
+     base::MemoryConsumerTraits::ReleaseMemoryCost::kRequiresTraversal,
+     base::MemoryConsumerTraits::InformationRetention::kLossless,
+     base::MemoryConsumerTraits::ExecutionType::kAsynchronous,
+-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
++    base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
++    // Venetium for iOS: what is fetched after a notice is to go at the next
++    // one, though it says the same: see OnReleaseMemory().
++    base::MemoryConsumerTraits::IsStateful::kNo);
+ 
+ // Use function-local statics to cache the feature parameters. This avoids
+ // global constructors and ensures the .Get() call happens only once.
+@@ -572,6 +579,29 @@ void MemoryCache::OnReleaseMemory() {
+   if (base::FeatureList::IsEnabled(features::kMemoryCacheStrongReference)) {
+     PruneStrongReferences();
+   }
++
++  // Venetium for iOS: what Resource::OnReleaseMemory() does for one.
++  if (memory_limit() <= base::kCriticalMemoryPressureThreshold &&
++      base::FeatureList::IsEnabled(kOneMemoryConsumerForResources) &&
++      base::FeatureList::IsEnabled(
++          features::kReleaseResourceDecodedDataOnMemoryPressure)) {
++    wtf_size_t count = 0;
++    for (const auto& resource_map_iter : resource_maps_) {
++      count += resource_map_iter.value->size();
++    }
++    HeapVector<Member<Resource>> resources;
++    resources.ReserveInitialCapacity(count);
++    for (const auto& resource_map_iter : resource_maps_) {
++      for (const auto& resource_iter : *resource_map_iter.value) {
++        if (Resource* resource = resource_iter.value->GetResource()) {
++          resources.push_back(resource);
++        }
++      }
++    }
++    for (Resource* resource : resources) {
++      resource->Prune();
++    }
++  }
+ }
+ 
+ void MemoryCache::OnUpdateMemoryLimit() {

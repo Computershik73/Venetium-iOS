@@ -2,10 +2,15 @@
 
 #include "venetium_ios/shell/vi_ad_block.h"
 
+#include <CoreFoundation/CoreFoundation.h>
+#include <sys/stat.h>
+
 #include <utility>
 #include <vector>
 
 #include "base/apple/bundle_locations.h"
+#include "base/apple/foundation_util.h"
+#include "base/apple/scoped_cftyperef.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -15,6 +20,8 @@
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/stringprintf.h"
+#include "base/strings/sys_string_conversions.h"
 #include "base/task/thread_pool.h"
 #include "components/subresource_filter/content/renderer/web_document_subresource_filter_impl.h"
 #include "components/subresource_filter/core/common/first_party_origin.h"
@@ -60,6 +67,41 @@ std::string SiteOf(const GURL& url) {
   return host;
 }
 
+// The check reads all of the lists: 8 MB, at each start, while everything else
+// waits for the flash and for the processor too. So a file is checked once. The
+// one that passed is known by its inode, its size and when it last changed,
+// which the kernel keeps and an installation renews.
+const CFStringRef kCheckedKey = CFSTR("VIAdBlockListsChecked");
+
+std::string FileIdentity(const base::File& file, int checksum) {
+  struct stat info;
+  if (!file.IsValid() || fstat(file.GetPlatformFile(), &info) != 0) {
+    return std::string();
+  }
+  return base::StringPrintf(
+      "%d %llu %lld %lld", checksum,
+      static_cast<unsigned long long>(info.st_ino),
+      static_cast<long long>(info.st_size),
+      static_cast<long long>(info.st_ctimespec.tv_sec));
+}
+
+bool WasChecked(const std::string& identity) {
+  base::apple::ScopedCFTypeRef<CFPropertyListRef> checked(
+      CFPreferencesCopyAppValue(kCheckedKey,
+                                kCFPreferencesCurrentApplication));
+  CFStringRef string = base::apple::CFCast<CFStringRef>(checked.get());
+  return !identity.empty() && string &&
+         base::SysCFStringRefToUTF8(string) == identity;
+}
+
+void RememberChecked(const std::string& identity) {
+  if (!identity.empty()) {
+    CFPreferencesSetAppValue(kCheckedKey,
+                             base::SysUTF8ToCFStringRef(identity).get(),
+                             kCFPreferencesCurrentApplication);
+  }
+}
+
 // Off the UI thread: the lists, mapped, if their file is there and its
 // checksum (filters/version.txt: the lists' version, then the checksum) is
 // right.
@@ -77,12 +119,20 @@ scoped_refptr<MemoryMappedRuleset> MapAndVerifyRuleset() {
     LOG(WARNING) << "vi: ad block: no checksum in version.txt";
     return nullptr;
   }
+  base::File file(dir.AppendASCII("filters.indexed"),
+                  base::File::FLAG_OPEN | base::File::FLAG_READ);
+  const std::string identity = FileIdentity(file, checksum);
   scoped_refptr<MemoryMappedRuleset> ruleset =
-      MemoryMappedRuleset::CreateAndInitialize(
-          base::File(dir.AppendASCII("filters.indexed"),
-                     base::File::FLAG_OPEN | base::File::FLAG_READ));
-  if (!ruleset || !subresource_filter::IndexedRulesetMatcher::Verify(
-                      ruleset->data(), checksum, kUmaTag)) {
+      MemoryMappedRuleset::CreateAndInitialize(std::move(file));
+  if (ruleset && !WasChecked(identity)) {
+    if (subresource_filter::IndexedRulesetMatcher::Verify(
+            ruleset->data(), checksum, kUmaTag)) {
+      RememberChecked(identity);
+    } else {
+      ruleset = nullptr;
+    }
+  }
+  if (!ruleset) {
     LOG(ERROR) << "vi: ad block: the lists fail their check";
     return nullptr;
   }

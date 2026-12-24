@@ -1,0 +1,709 @@
+diff --git a/third_party/blink/renderer/bindings/bindings.gni b/third_party/blink/renderer/bindings/bindings.gni
+index be2ed05..b8ac25b 100644
+--- a/third_party/blink/renderer/bindings/bindings.gni
++++ b/third_party/blink/renderer/bindings/bindings.gni
+@@ -158,6 +158,8 @@ blink_core_sources_bindings =
+                     "core/v8/v8_initializer.h",
+                     "core/v8/v8_intersection_observer_delegate.cc",
+                     "core/v8/v8_intersection_observer_delegate.h",
++                    "core/v8/v8_late_code_cache.cc",
++                    "core/v8/v8_late_code_cache.h",
+                     "core/v8/v8_local_compile_hints_consumer.cc",
+                     "core/v8/v8_local_compile_hints_consumer.h",
+                     "core/v8/v8_local_compile_hints_producer.cc",
+diff --git a/third_party/blink/renderer/bindings/core/v8/module_record.cc b/third_party/blink/renderer/bindings/core/v8/module_record.cc
+index 0d8a727..fef2bac 100644
+--- a/third_party/blink/renderer/bindings/core/v8/module_record.cc
++++ b/third_party/blink/renderer/bindings/core/v8/module_record.cc
+@@ -10,6 +10,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/boxed_v8_module.h"
+ #include "third_party/blink/renderer/bindings/core/v8/referrer_script_info.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
+ #include "third_party/blink/renderer/core/loader/modulescript/module_script_creation_params.h"
+@@ -34,8 +35,10 @@ ModuleRecordProduceCacheData::ModuleRecordProduceCacheData(
+       produce_cache_options_(produce_cache_options) {
+   v8::HandleScope scope(isolate);
+ 
+-  if (produce_cache_options ==
+-          V8CodeCache::ProduceCacheOptions::kProduceCodeCache &&
++  if ((produce_cache_options ==
++           V8CodeCache::ProduceCacheOptions::kProduceCodeCache ||
++       (cache_handler && V8LateCodeCache::From(ExecutionContext::From(
++                             isolate->GetCurrentContext())))) &&
+       module->GetStatus() == v8::Module::kUninstantiated) {
+     v8::Local<v8::UnboundModuleScript> unbound_script =
+         module->GetUnboundModuleScript();
+@@ -94,6 +97,16 @@ v8::Local<v8::Module> ModuleRecord::Compile(
+     return v8::Local<v8::Module>();
+   }
+ 
++  if (V8LateCodeCache* late_code_cache =
++          compile_options == v8::ScriptCompiler::kConsumeCodeCache &&
++                  V8CodeCache::HasCodeCache(params.CacheHandler())
++              ? V8LateCodeCache::From(execution_context)
++              : nullptr) {
++    // (If V8 had not taken it, it would be gone.)
++    late_code_cache->DidConsume(module->GetUnboundModuleScript(),
++                                params.CacheHandler());
++  }
++
+   if (out_produce_cache_data) {
+     *out_produce_cache_data =
+         MakeGarbageCollected<ModuleRecordProduceCacheData>(
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_code_cache.cc b/third_party/blink/renderer/bindings/core/v8/v8_code_cache.cc
+index 7fd5c75..1e4786b 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_code_cache.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_code_cache.cc
+@@ -18,6 +18,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/referrer_script_info.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/core/script/classic_script.h"
+@@ -412,6 +413,13 @@ V8CodeCache::GetCompileOptionsInternal(
+                            no_cache_reason);
+   }
+ 
++  if (V8LateCodeCache::IsKept(cache_handler) &&
++      !HasCodeCache(cache_handler, CachedMetadataHandler::kAllowUnchecked)) {
++    return std::make_tuple(no_code_cache_compile_options,
++                           ProduceCacheOptions::kNoProduceCache,
++                           no_cache_reason);
++  }
++
+   if (cache_options == mojom::blink::V8CacheOptions::kNone) {
+     no_cache_reason = v8::ScriptCompiler::kNoCacheBecauseCachingDisabled;
+     return std::make_tuple(no_code_cache_compile_options,
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc
+new file mode 100644
+index 0000000..aba0f38
+--- /dev/null
++++ b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc
+@@ -0,0 +1,339 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
++
++#include <algorithm>
++#include <memory>
++
++#include "base/feature_list.h"
++#include "base/logging.h"
++#include "base/timer/elapsed_timer.h"
++#include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
++#include "third_party/blink/public/platform/task_type.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/execution_context/execution_context.h"
++#include "third_party/blink/renderer/core/frame/local_dom_window.h"
++#include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/loader/fetch/cached_metadata.h"
++#include "third_party/blink/renderer/platform/loader/fetch/url_loader/cached_metadata_handler.h"
++#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
++#include "third_party/blink/renderer/platform/wtf/functional.h"
++#include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
++#include "v8/include/v8-compiled-functions.h"
++#include "v8/include/v8-script.h"
++
++namespace blink {
++
++namespace {
++
++BASE_FEATURE(kV8LateCodeCache,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
++// A page is at rest when it has loaded and no script of it has run for the
++// first time for this long; one that does not come to rest is taken as it is
++// this long after its first script.
++constexpr base::TimeDelta kRest = base::Seconds(5);
++constexpr base::TimeDelta kAtMost = base::Seconds(45);
++// Then each script is looked at again twice, whether there is much more to
++// keep: a page's menus, a video's player. Within the 3 minutes after which V8
++// forgets the code of functions that aren't called.
++constexpr base::TimeDelta kAgain = base::Seconds(50);
++constexpr int kTimes = 3;
++// Of a big script V8 writes the code for tens of milliseconds, in one piece. An
++// idle period shorter than this is the rest of a frame, of an animation or of
++// scrolling, and not for this: unless there has been no other for so long.
++constexpr base::TimeDelta kIdlePeriod = base::Milliseconds(20);
++constexpr base::TimeDelta kWaitForIdlePeriod = base::Seconds(20);
++
++// What the disk has of a script's code.
++struct OnDisk {
++  DISALLOW_NEW();
++
++  int functions = 0;
++  size_t size = 0;
++};
++
++using KeptCode =
++    GCedHeapHashMap<WeakMember<const CachedMetadataHandler>, OnDisk>;
++KeptCode& Kept() {
++  DCHECK(IsMainThread());
++  DEFINE_STATIC_LOCAL(Persistent<KeptCode>, kept,
++                      (MakeGarbageCollected<KeptCode>()));
++  return *kept;
++}
++
++// (V8 may have taken an older script's objects instead of the code, which can
++// be of fewer functions by now: hence the size.)
++void Consumed(const CachedMetadataHandler* handler, int functions) {
++  OnDisk& kept = Kept().insert(handler, OnDisk()).stored_value->value;
++  kept.functions = std::max(kept.functions, functions);
++  if (scoped_refptr<CachedMetadata> code =
++          handler->GetCachedMetadata(V8CodeCache::TagForCodeCache(handler),
++                                     CachedMetadataHandler::kAllowUnchecked)) {
++    kept.size = std::max(kept.size, code->Data().size());
++  }
++}
++
++using Handlers = GCedHeapHashSet<WeakMember<const CachedMetadataHandler>>;
++Handlers& KeptAtFirstVisit() {
++  DCHECK(IsMainThread());
++  DEFINE_STATIC_LOCAL(Persistent<Handlers>, handlers,
++                      (MakeGarbageCollected<Handlers>()));
++  return *handlers;
++}
++
++}  // namespace
++
++class V8LateCodeCache::Script final : public GarbageCollected<Script> {
++ public:
++  Script(v8::Isolate* isolate,
++         v8::Local<v8::UnboundScript> script,
++         CachedMetadataHandler* handler)
++      : classic_(isolate, script), handler_(handler) {}
++  Script(v8::Isolate* isolate,
++         v8::Local<v8::UnboundModuleScript> script,
++         CachedMetadataHandler* handler)
++      : module_(isolate, script), handler_(handler) {}
++
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(classic_);
++    visitor->Trace(module_);
++    visitor->Trace(handler_);
++  }
++
++  int FunctionCount(v8::Isolate* isolate) const {
++    return classic_.IsEmpty()
++               ? v8::CompiledFunctionCount(module_.Get(isolate))
++               : v8::CompiledFunctionCount(classic_.Get(isolate));
++  }
++
++  std::unique_ptr<v8::ScriptCompiler::CachedData> Code(
++      v8::Isolate* isolate) const {
++    return std::unique_ptr<v8::ScriptCompiler::CachedData>(
++        classic_.IsEmpty()
++            ? v8::ScriptCompiler::CreateCodeCache(module_.Get(isolate))
++            : v8::ScriptCompiler::CreateCodeCache(classic_.Get(isolate)));
++  }
++
++  CachedMetadataHandler* Handler() const { return handler_.Get(); }
++
++  void TakeTime() { --times_left_; }
++  void TakeAllTimes() { times_left_ = 0; }
++  bool HasTimesLeft() const { return times_left_ > 0; }
++
++ private:
++  // One of the two.
++  TraceWrapperV8Reference<v8::UnboundScript> classic_;
++  TraceWrapperV8Reference<v8::UnboundModuleScript> module_;
++  const Member<CachedMetadataHandler> handler_;
++  int times_left_ = kTimes;
++};
++
++// static
++const char V8LateCodeCache::kSupplementName[] = "V8LateCodeCache";
++
++// static
++V8LateCodeCache* V8LateCodeCache::From(ExecutionContext* context) {
++  auto* window = DynamicTo<LocalDOMWindow>(context);
++  if (!window || !base::FeatureList::IsEnabled(kV8LateCodeCache)) {
++    return nullptr;
++  }
++  auto* cache = Supplement<LocalDOMWindow>::From<V8LateCodeCache>(*window);
++  if (!cache) {
++    cache = MakeGarbageCollected<V8LateCodeCache>(*window);
++    ProvideTo(*window, cache);
++  }
++  return cache;
++}
++
++// static
++void V8LateCodeCache::KeepAtFirstVisit(const CachedMetadataHandler* handler) {
++  if (base::FeatureList::IsEnabled(kV8LateCodeCache)) {
++    KeptAtFirstVisit().insert(handler);
++  }
++}
++
++// static
++bool V8LateCodeCache::IsKept(const CachedMetadataHandler* handler) {
++  return IsMainThread() && base::FeatureList::IsEnabled(kV8LateCodeCache) &&
++         Kept().Contains(handler);
++}
++
++V8LateCodeCache::V8LateCodeCache(LocalDOMWindow& window)
++    : Supplement<LocalDOMWindow>(window),
++      timer_(window.GetTaskRunner(TaskType::kInternalDefault),
++             this,
++             &V8LateCodeCache::TimerFired) {}
++
++void V8LateCodeCache::DidConsume(v8::Local<v8::UnboundScript> script,
++                                 CachedMetadataHandler* handler) {
++  Consumed(handler, v8::CompiledFunctionCount(script));
++}
++
++void V8LateCodeCache::DidConsume(v8::Local<v8::UnboundModuleScript> script,
++                                 CachedMetadataHandler* handler) {
++  Consumed(handler, v8::CompiledFunctionCount(script));
++}
++
++void V8LateCodeCache::DidRun(v8::Local<v8::UnboundScript> script,
++                             CachedMetadataHandler* handler,
++                             V8CodeCache::ProduceCacheOptions options) {
++  if (handler) {
++    Add(MakeGarbageCollected<Script>(GetSupplementable()->GetIsolate(), script,
++                                     handler),
++        options);
++  }
++}
++
++void V8LateCodeCache::DidRun(v8::Local<v8::UnboundModuleScript> script,
++                             CachedMetadataHandler* handler,
++                             V8CodeCache::ProduceCacheOptions options) {
++  if (handler && !script.IsEmpty()) {
++    Add(MakeGarbageCollected<Script>(GetSupplementable()->GetIsolate(), script,
++                                     handler),
++        options);
++  }
++}
++
++void V8LateCodeCache::Add(Script* script,
++                          V8CodeCache::ProduceCacheOptions options) {
++  if (!Kept().Contains(script->Handler()) &&
++      (options == V8CodeCache::ProduceCacheOptions::kNoProduceCache ||
++       (options == V8CodeCache::ProduceCacheOptions::kSetTimeStamp &&
++        !KeptAtFirstVisit().Contains(script->Handler())))) {
++    // Too short to have its code kept, or not worth it before the second visit.
++    return;
++  }
++  last_script_ = base::TimeTicks::Now();
++  if (scripts_.empty()) {
++    waiting_since_ = last_script_;
++  }
++  scripts_.push_back(script);
++  if (!timer_.IsActive() && !keeping_) {
++    timer_.StartOneShot(kRest, FROM_HERE);
++  }
++}
++
++void V8LateCodeCache::TimerFired(TimerBase*) {
++  LocalDOMWindow* window = GetSupplementable();
++  if (!window->GetFrame()) {
++    scripts_.clear();
++    return;
++  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  const base::TimeTicks at_rest = last_script_ + kRest;
++  if (now < waiting_since_ + kAtMost &&
++      (now < at_rest || !window->document()->LoadEventFinished())) {
++    timer_.StartOneShot(std::max(at_rest - now, base::Seconds(1)), FROM_HERE);
++    return;
++  }
++  next_ = 0;
++  keeping_ = true;
++  keeping_since_ = now;
++  PostKeepNext();
++}
++
++void V8LateCodeCache::PostKeepNext() {
++  // One script at a time, when the thread has nothing else to do.
++  ThreadScheduler::Current()->PostIdleTask(
++      FROM_HERE,
++      blink::BindOnce(&V8LateCodeCache::KeepNext, WrapWeakPersistent(this)));
++}
++
++void V8LateCodeCache::KeepNext(base::TimeTicks deadline) {
++  LocalDOMWindow* window = GetSupplementable();
++  if (!window->GetFrame()) {
++    scripts_.clear();
++    keeping_ = false;
++    return;
++  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  if (deadline - now < kIdlePeriod &&
++      now < keeping_since_ + kWaitForIdlePeriod) {
++    PostKeepNext();
++    return;
++  }
++  v8::HandleScope scope(window->GetIsolate());
++  while (next_ < scripts_.size()) {
++    if (Keep(*scripts_[next_++])) {
++      break;
++    }
++  }
++  if (next_ < scripts_.size()) {
++    PostKeepNext();
++    return;
++  }
++  keeping_ = false;
++  EraseIf(scripts_,
++          [](const Member<Script>& script) { return !script->HasTimesLeft(); });
++  if (!scripts_.empty()) {
++    timer_.StartOneShot(kAgain, FROM_HERE);
++    waiting_since_ = base::TimeTicks::Now() + kAgain;
++  }
++}
++
++bool V8LateCodeCache::Keep(Script& script) {
++  script.TakeTime();
++  v8::Isolate* isolate = GetSupplementable()->GetIsolate();
++  const int functions = script.FunctionCount(isolate);
++  CachedMetadataHandler* handler = script.Handler();
++  OnDisk kept;
++  if (auto it = Kept().find(handler); it != Kept().end()) {
++    kept = it->value;
++    // V8 has made its objects of what the disk had. (Until now another frame's
++    // script could have been made of it as well.)
++    handler->ClearCachedMetadata(nullptr, CachedMetadataHandler::kClearLocally);
++  }
++  // A quarter more, or it isn't worth the time.
++  if (functions <=
++      (kept.functions ? kept.functions + kept.functions / 4 + 8 : 0)) {
++    return false;
++  }
++  TRACE_EVENT2("v8", "V8LateCodeCache::Keep", "functions", functions, "kept",
++               kept.functions);
++  base::ElapsedTimer timer;
++  std::unique_ptr<v8::ScriptCompiler::CachedData> code = script.Code(isolate);
++  if (!code) {
++    // asm.js. Not to be tried again.
++    script.TakeAllTimes();
++    return true;
++  }
++  const size_t size = ToSpan(*code).size();
++  if (size <= kept.size) {
++    // V8 has forgotten more since than there is now.
++    Kept().Set(handler, OnDisk{functions, kept.size});
++    return true;
++  }
++  CodeCacheHost* host =
++      ExecutionContext::GetCodeCacheHostFromContext(GetSupplementable());
++  handler->ClearCachedMetadata(host, CachedMetadataHandler::kClearLocally);
++  handler->SetCachedMetadata(host, V8CodeCache::TagForCodeCache(handler),
++                             ToSpan(*code));
++  // The disk has it now, and nothing reads it here.
++  handler->ClearCachedMetadata(host, CachedMetadataHandler::kClearLocally);
++  Kept().Set(handler, OnDisk{functions, size});
++  VLOG(1) << "V8's code of " << functions << " functions (there were "
++          << kept.functions << "), " << size / 1024 << " KB, kept in "
++          << timer.Elapsed().InMilliseconds() << " ms";
++  return true;
++}
++
++void V8LateCodeCache::Trace(Visitor* visitor) const {
++  visitor->Trace(scripts_);
++  visitor->Trace(timer_);
++  Supplement<LocalDOMWindow>::Trace(visitor);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h
+new file mode 100644
+index 0000000..c6ea42c
+--- /dev/null
++++ b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h
+@@ -0,0 +1,93 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_BINDINGS_CORE_V8_V8_LATE_CODE_CACHE_H_
++#define THIRD_PARTY_BLINK_RENDERER_BINDINGS_CORE_V8_V8_LATE_CODE_CACHE_H_
++
++#include "base/time/time.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_code_cache.h"
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/supplementable.h"
++#include "third_party/blink/renderer/platform/timer.h"
++#include "v8/include/v8-forward.h"
++
++namespace blink {
++
++class CachedMetadataHandler;
++class ExecutionContext;
++class LocalDOMWindow;
++
++// Keeps the code V8 has made of a window's scripts on the disk, for the page's
++// next visit, when the page has come to rest: with every function compiled by
++// then. Chromium keeps a script's code as soon as the script has run, and what
++// is compiled later is compiled again at each visit. With the bundles of today
++// that is nearly all of it, because such a script calls nothing yet but hands
++// its functions over: of 500 KB of source 27 KB of code were kept, and some
++// 7000 functions of rutube.ru's compiled in the page's thread at every visit, a
++// sixth of its work while the page loads.
++class CORE_EXPORT V8LateCodeCache final
++    : public GarbageCollected<V8LateCodeCache>,
++      public Supplement<LocalDOMWindow> {
++ public:
++  static const char kSupplementName[];
++
++  // The one of |context| if that is a window and code is kept this way; else
++  // nullptr.
++  static V8LateCodeCache* From(ExecutionContext* context);
++
++  // The script of |handler| can be expected to come from the disk the next
++  // time, so its code is worth keeping at the first visit already.
++  static void KeepAtFirstVisit(const CachedMetadataHandler* handler);
++
++  // Whether the disk has the code of |handler|'s script, though |handler|
++  // itself may have nothing any more: no time stamp and the like must replace
++  // it.
++  static bool IsKept(const CachedMetadataHandler* handler);
++
++  explicit V8LateCodeCache(LocalDOMWindow& window);
++
++  // |script| has been made from the code the disk had. (Before it runs.)
++  void DidConsume(v8::Local<v8::UnboundScript> script,
++                  CachedMetadataHandler* handler);
++  void DidConsume(v8::Local<v8::UnboundModuleScript> script,
++                  CachedMetadataHandler* handler);
++
++  // |script| has run, and V8CodeCache does what |options| says all the same:
++  // the page may be left before it rests.
++  void DidRun(v8::Local<v8::UnboundScript> script,
++              CachedMetadataHandler* handler,
++              V8CodeCache::ProduceCacheOptions options);
++  void DidRun(v8::Local<v8::UnboundModuleScript> script,
++              CachedMetadataHandler* handler,
++              V8CodeCache::ProduceCacheOptions options);
++
++  void Trace(Visitor* visitor) const override;
++
++ private:
++  class Script;
++
++  void Add(Script* script, V8CodeCache::ProduceCacheOptions options);
++  void TimerFired(TimerBase*);
++  void PostKeepNext();
++  void KeepNext(base::TimeTicks deadline);
++  // Whether it took time.
++  bool Keep(Script& script);
++
++  HeapVector<Member<Script>> scripts_;
++  HeapTaskRunnerTimer<V8LateCodeCache> timer_;
++  // Since when the page is waited for to come to rest.
++  base::TimeTicks waiting_since_;
++  base::TimeTicks last_script_;
++  // The one of |scripts_| to look at next, while this goes over them.
++  wtf_size_t next_ = 0;
++  bool keeping_ = false;
++  base::TimeTicks keeping_since_;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_BINDINGS_CORE_V8_V8_LATE_CODE_CACHE_H_
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.cc b/third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.cc
+index 3492273..99b91ab 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.cc
+@@ -14,6 +14,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_code_cache.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_compile_hints_common.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+@@ -61,6 +62,10 @@ void V8LocalCompileHintsProducer::GenerateData(bool final_data) {
+   for (wtf_size_t i = 0; i < cache_handlers_.size(); ++i) {
+     CachedMetadataHandler* cache_handler = cache_handlers_.at(i);
+ 
++    if (V8LateCodeCache::IsKept(cache_handler)) {
++      // Better than hints.
++      continue;
++    }
+     if (V8CodeCache::HasCodeCache(cache_handler,
+                                   CachedMetadataHandler::kAllowUnchecked)) {
+       // We're trying to set compile hints even though the code cache exists
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc b/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
+index ecb68ce..fb66e0b 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
+@@ -44,6 +44,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/v8_compile_hints_consumer.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_compile_hints_producer.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_consumer.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
+@@ -630,6 +631,14 @@ ScriptEvaluationResult V8ScriptRunner::CompileAndRunScript(
+           TRACE_DISABLED_BY_DEFAULT("devtools.target-rundown"),
+           "ScriptCompiled", inspector_target_rundown_event::Data,
+           execution_context, isolate, script_state, script->ScriptId());
++      V8LateCodeCache* late_code_cache =
++          V8LateCodeCache::From(execution_context);
++      if (late_code_cache &&
++          compile_options == v8::ScriptCompiler::kConsumeCodeCache &&
++          V8CodeCache::HasCodeCache(cache_handler)) {
++        // (If V8 had not taken it, it would be gone.)
++        late_code_cache->DidConsume(script->GetUnboundScript(), cache_handler);
++      }
+       maybe_result = V8ScriptRunner::RunCompiledScript(
+           isolate, script, origin.GetHostDefinedOptions(), execution_context);
+       probe::DidProduceCompilationCache(
+@@ -642,6 +651,10 @@ ScriptEvaluationResult V8ScriptRunner::CompileAndRunScript(
+       // isolated world the contexts may not match. Though code caching is
+       // disabled for extensions so it is OK to use execution_context here.
+ 
++      if (late_code_cache) {
++        late_code_cache->DidRun(script->GetUnboundScript(), cache_handler,
++                                produce_cache_options);
++      }
+       if (produce_cache_options ==
+               V8CodeCache::ProduceCacheOptions::kProduceCodeCache &&
+           cache_handler) {
+diff --git a/third_party/blink/renderer/core/loader/resource/script_resource.cc b/third_party/blink/renderer/core/loader/resource/script_resource.cc
+index 28062ea..82104ac 100644
+--- a/third_party/blink/renderer/core/loader/resource/script_resource.cc
++++ b/third_party/blink/renderer/core/loader/resource/script_resource.cc
+@@ -41,6 +41,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/v8_code_cache.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_compile_hints_consumer.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_compile_hints_producer.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/loader/modulescript/module_script_creation_params.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/web_memory_allocator_dump.h"
+@@ -455,6 +456,11 @@ void ScriptResource::ResponseReceived(const ResourceResponse& response) {
+     cached_metadata_handler_ =
+         MakeGarbageCollected<ScriptCachedMetadataHandler>(Encoding(),
+                                                           std::move(sender));
++    if (isolate_if_main_thread_ && !response.CacheControlContainsNoStore() &&
++        !response.CacheControlContainsNoCache() &&
++        FreshnessLifetime() >= base::Hours(12)) {
++      V8LateCodeCache::KeepAtFirstVisit(cached_metadata_handler_);
++    }
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/script/js_module_script.cc b/third_party/blink/renderer/core/script/js_module_script.cc
+index aaba133..f396536 100644
+--- a/third_party/blink/renderer/core/script/js_module_script.cc
++++ b/third_party/blink/renderer/core/script/js_module_script.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/core/script/js_module_script.h"
+ 
+ #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.h"
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+ #include "third_party/blink/renderer/core/loader/modulescript/module_script_creation_params.h"
+ #include "third_party/blink/renderer/core/script/modulator.h"
+@@ -200,6 +201,12 @@ void JSModuleScript::ProduceCache() {
+ 
+   ExecutionContext* execution_context =
+       ExecutionContext::From(isolate->GetCurrentContext());
++  if (V8LateCodeCache* late_code_cache =
++          V8LateCodeCache::From(execution_context)) {
++    late_code_cache->DidRun(produce_cache_data_->UnboundScript(isolate),
++                            produce_cache_data_->CacheHandler(),
++                            produce_cache_data_->GetProduceCacheOptions());
++  }
+   V8CodeCache::ProduceCache(
+       isolate, ExecutionContext::GetCodeCacheHostFromContext(execution_context),
+       produce_cache_data_, source_text_length_, SourceUrl(), StartPosition());
+diff --git a/v8/include/v8-compiled-functions.h b/v8/include/v8-compiled-functions.h
+new file mode 100644
+index 0000000..f9a2108
+--- /dev/null
++++ b/v8/include/v8-compiled-functions.h
+@@ -0,0 +1,26 @@
++// Copyright 2026 The Venetium-iOS Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef INCLUDE_V8_COMPILED_FUNCTIONS_H_
++#define INCLUDE_V8_COMPILED_FUNCTIONS_H_
++
++#include "v8-local-handle.h"  // NOLINT(build/include_directory)
++#include "v8config.h"         // NOLINT(build/include_directory)
++
++namespace v8 {
++
++class UnboundModuleScript;
++class UnboundScript;
++
++/**
++ * How many functions of a script are compiled now: what
++ * ScriptCompiler::CreateCodeCache() would have to keep. 0 when the script's own
++ * code is gone, without which nothing of it can be kept.
++ */
++V8_EXPORT int CompiledFunctionCount(Local<UnboundScript> script);
++V8_EXPORT int CompiledFunctionCount(Local<UnboundModuleScript> script);
++
++}  // namespace v8
++
++#endif  // INCLUDE_V8_COMPILED_FUNCTIONS_H_
+diff --git a/v8/src/api/api.cc b/v8/src/api/api.cc
+index 92690e5..b939f54 100644
+--- a/v8/src/api/api.cc
++++ b/v8/src/api/api.cc
+@@ -16,6 +16,7 @@
+ 
+ #include "include/v8-array-buffer.h"
+ #include "include/v8-callbacks.h"
++#include "include/v8-compiled-functions.h"
+ #include "include/v8-cppgc.h"
+ #include "include/v8-date.h"
+ #include "include/v8-embedder-state-scope.h"
+@@ -2920,6 +2921,29 @@ ScriptCompiler::CachedData* ScriptCompiler::CreateCodeCache(
+   return i::CodeSerializer::Serialize(i_isolate, shared);
+ }
+ 
++namespace {
++int CompiledFunctionCountOf(i::Tagged<i::SharedFunctionInfo> shared) {
++  i::DisallowGarbageCollection no_gc;
++  if (!shared->is_compiled() || !i::IsScript(shared->script())) return 0;
++  int count = 0;
++  i::SharedFunctionInfo::ScriptIterator functions(
++      i::Isolate::Current(), i::Cast<i::Script>(shared->script()));
++  for (i::Tagged<i::SharedFunctionInfo> function = functions.Next();
++       !function.is_null(); function = functions.Next()) {
++    if (function->is_compiled()) ++count;
++  }
++  return count;
++}
++}  // namespace
++
++int CompiledFunctionCount(Local<UnboundScript> script) {
++  return CompiledFunctionCountOf(*Utils::OpenDirectHandle(*script));
++}
++
++int CompiledFunctionCount(Local<UnboundModuleScript> script) {
++  return CompiledFunctionCountOf(*Utils::OpenDirectHandle(*script));
++}
++
+ ScriptCompiler::CachedData* ScriptCompiler::CreateCodeCacheForFunction(
+     Local<Function> function) {
+   auto js_function = i::Cast<i::JSFunction>(Utils::OpenDirectHandle(*function));

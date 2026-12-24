@@ -1,0 +1,349 @@
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index abe9030..9a9386d 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -1933,6 +1933,12 @@ bool RenderProcessHostImpl::Init() {
+           base::CommandLine::ForCurrentProcess())) {
+     if (auto* cache_factory = GetGpuDiskCacheFactorySingleton()) {
+       for (const gpu::GpuDiskCacheType type : gpu::kGpuDiskCacheTypes) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++        // There is no Dawn here that would fill its two.
++        if (type != gpu::GpuDiskCacheType::kGlShaders) {
++          continue;
++        }
++#endif
+         auto handle = cache_factory->GetCacheHandle(
+             type, storage_partition_impl_->GetPath().Append(
+                       gpu::GetGpuDiskCacheSubdir(type)));
+diff --git a/content/gpu/in_process_gpu_thread.h b/content/gpu/in_process_gpu_thread.h
+index c9ce4f8..f43a783 100644
+--- a/content/gpu/in_process_gpu_thread.h
++++ b/content/gpu/in_process_gpu_thread.h
+@@ -52,6 +52,12 @@ class InProcessGpuThread : public base::Thread {
+ // app is in the background, where iOS stops an app that gives OpenGL ES work
+ // (in_process_gpu_thread_ios.mm).
+ void PauseInBackground();
++
++// Venetium for iOS. Whether the app may ask for more time as it enters the
++// background: not if the GPU thread goes on there with OpenGL ES, because the
++// task it was in outlasted the wait for it to park. On the main thread, after
++// UIApplicationDidEnterBackgroundNotification.
++CONTENT_EXPORT bool MayRunInBackground();
+ #endif
+ 
+ CONTENT_EXPORT base::Thread* CreateInProcessGpuThread(
+diff --git a/content/gpu/in_process_gpu_thread_ios.mm b/content/gpu/in_process_gpu_thread_ios.mm
+index 7217945..e3eed1b 100644
+--- a/content/gpu/in_process_gpu_thread_ios.mm
++++ b/content/gpu/in_process_gpu_thread_ios.mm
+@@ -5,15 +5,23 @@
+ #include "content/gpu/in_process_gpu_thread.h"
+ 
+ #import <UIKit/UIKit.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <sys/file.h>
++#include <unistd.h>
+ 
++#include <algorithm>
++#include <array>
+ #include <chrono>
+ #include <condition_variable>
+ #include <mutex>
++#include <string_view>
+ 
+ #include "base/functional/bind.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "base/time/time.h"
+ #include "ui/gl/gl_bindings.h"
+ #include "ui/gl/gl_context.h"
+ #include "ui/gl/gl_implementation.h"
+@@ -26,6 +34,13 @@ namespace {
+ // GPU thread to end the task it is in and park.
+ constexpr auto kParkTimeout = std::chrono::seconds(2);
+ 
++// And how long the GPU thread goes on before. The page is told at the same time
++// that it is hidden, and its compositor lets go of its tiles and pictures: tens
++// of megabytes of textures at times. Their deletion would wait behind a thread
++// that is parked at once, and they would be held for as long as the app is away
++// (and iOS ends the apps first that hold the most).
++constexpr base::TimeDelta kLastWork = base::Milliseconds(300);
++
+ struct BackgroundGate {
+   std::mutex lock;
+   std::condition_variable changed;
+@@ -38,12 +53,36 @@ BackgroundGate& Gate() {
+   return *gate;
+ }
+ 
++// OpenGL ES's driver keeps the files of its shader cache locked
++// (Library/Caches/BUNDLE/com.apple.opengl), and iOS stops an app that is
++// suspended with a lock on a file outside of an app's container (0xdead10cc),
++// where all files of an app in /Applications are. The locks are against other
++// processes of the app, of which there are none: they are let go of.
++void UnlockDriverShaderCache() {
++  const int end = std::min(getdtablesize(), 4096);
++  for (int fd = STDERR_FILENO + 1; fd < end; ++fd) {
++    std::array<char, PATH_MAX> path = {};
++    if (fcntl(fd, F_GETPATH, path.data()) != 0 ||
++        std::string_view(path.data()).find("/com.apple.opengl/") ==
++            std::string_view::npos) {
++      continue;
++    }
++    // (Which of the two kinds of lock it has is the driver's to know.)
++    flock(fd, LOCK_UN);
++    struct flock all = {};
++    all.l_type = F_UNLCK;
++    all.l_whence = SEEK_SET;
++    fcntl(fd, F_SETLK, &all);
++  }
++}
++
+ // On the GPU thread: its work so far done by the GPU, it waits for the app to
+ // be in the foreground again.
+ void Park() {
+   if (gl::GLContext::GetCurrent()) {
+     glFinish();
+   }
++  UnlockDriverShaderCache();
+   BackgroundGate& gate = Gate();
+   std::unique_lock<std::mutex> hold(gate.lock);
+   gate.parked = true;
+@@ -75,7 +114,8 @@ void PauseInBackground() {
+                       return;
+                     }
+                     gate.background = true;
+-                    gpu_thread->PostTask(FROM_HERE, base::BindOnce(&Park));
++                    gpu_thread->PostDelayedTask(
++                        FROM_HERE, base::BindOnce(&Park), kLastWork);
+                     // The app has the GPU until this returns.
+                     if (!gate.changed.wait_for(hold, kParkTimeout, [&gate] {
+                           return gate.parked;
+@@ -94,4 +134,10 @@ void PauseInBackground() {
+                   }];
+ }
+ 
++bool MayRunInBackground() {
++  BackgroundGate& gate = Gate();
++  std::lock_guard<std::mutex> hold(gate.lock);
++  return !gate.background || gate.parked;
++}
++
+ }  // namespace content
+diff --git a/content/shell/browser/shell_browser_context.cc b/content/shell/browser/shell_browser_context.cc
+index 800fc17..b650a7e 100644
+--- a/content/shell/browser/shell_browser_context.cc
++++ b/content/shell/browser/shell_browser_context.cc
+@@ -4,6 +4,10 @@
+ 
+ #include "content/shell/browser/shell_browser_context.h"
+ 
++#if defined(VENETIUM_IOS_UI)
++#include "venetium_ios/shell/vi_identity.h"
++#endif
++
+ #include <memory>
+ #include <utility>
+ 
+@@ -141,6 +145,13 @@ ShellBrowserContext::GetPermissionControllerDelegate() {
+ 
+ ClientHintsControllerDelegate*
+ ShellBrowserContext::GetClientHintsControllerDelegate() {
++#if defined(VENETIUM_IOS_UI)
++  // Without one a page's own request has no Sec-CH-UA headers, though its
++  // scripts and everything it loads have the hints: no Chrome does that.
++  if (!client_hints_controller_delegate_) {
++    return venetium::ClientHints();
++  }
++#endif
+   return client_hints_controller_delegate_;
+ }
+ 
+diff --git a/content/shell/browser/shell_content_browser_client.cc b/content/shell/browser/shell_content_browser_client.cc
+index 8bc8954..4e65960 100644
+--- a/content/shell/browser/shell_content_browser_client.cc
++++ b/content/shell/browser/shell_content_browser_client.cc
+@@ -5,7 +5,9 @@
+ #include "content/shell/browser/shell_content_browser_client.h"
+ 
+ #if defined(VENETIUM_IOS_UI)
++#include "net/http/http_util.h"
+ #include "venetium_ios/shell/vi_error_page.h"
++#include "venetium_ios/shell/vi_identity.h"
+ #include "venetium_ios/shell/vi_site_settings.h"
+ #include "venetium_ios/shell/vi_strings.h"
+ #endif
+@@ -168,9 +170,13 @@ int GetCrashSignalFD(const base::CommandLine& command_line) {
+ }
+ #elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ int GetCrashSignalFD(const base::CommandLine& command_line) {
++#if defined(CONTENT_SHELL_NO_CRASH_REPORTER)
++  return -1;
++#else
+   int fd;
+   pid_t pid;
+   return crash_reporter::GetHandlerSocket(&fd, &pid) ? fd : -1;
++#endif
+ }
+ #endif
+ 
+@@ -441,7 +447,8 @@ void ShellContentBrowserClient::AppendExtraCommandLineSwitches(
+   command_line->CopySwitchesFrom(*base::CommandLine::ForCurrentProcess(),
+                                  kForwardSwitches);
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
++    !defined(CONTENT_SHELL_NO_CRASH_REPORTER)
+   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kEnableCrashReporter)) {
+     int fd;
+@@ -753,12 +760,28 @@ ShellContentBrowserClient::GetLocalTracesDirectory() {
+   return browser_context()->GetPath();
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium for iOS: Skia's shaders are kept for the next start, in GLSL and as
++// ANGLE translated them. Without a directory each start makes them all again.
++// (Asked for before there is a browser context.)
++base::FilePath ShellContentBrowserClient::GetGrShaderDiskCacheDirectory() {
++  base::FilePath path;
++  if (!base::PathService::Get(SHELL_DIR_USER_DATA, &path)) {
++    return base::FilePath();
++  }
++  return path.Append(FILE_PATH_LITERAL("GrShaderCache"));
++}
++#endif
++
+ std::string ShellContentBrowserClient::GetUserAgent() {
+   const auto custom_ua = embedder_support::GetUserAgentFromCommandLine();
+   if (custom_ua.has_value()) {
+     return custom_ua.value();
+   }
+ 
++#if defined(VENETIUM_IOS_UI)
++  return venetium::UserAgent();
++#else
+   std::string product =
+       base::StringPrintf("Chrome/%s.0.0.0", CONTENT_SHELL_MAJOR_VERSION);
+ #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+@@ -769,10 +792,15 @@ std::string ShellContentBrowserClient::GetUserAgent() {
+ #endif
+ 
+   return embedder_support::BuildUnifiedPlatformUserAgentFromProduct(product);
++#endif  // defined(VENETIUM_IOS_UI)
+ }
+ 
+ blink::UserAgentMetadata ShellContentBrowserClient::GetUserAgentMetadata() {
++#if defined(VENETIUM_IOS_UI)
++  return venetium::UserAgentMetadata(GetUserAgent());
++#else
+   return GetShellUserAgentMetadata();
++#endif
+ }
+ 
+ void ShellContentBrowserClient::OverrideURLLoaderFactoryParams(
+@@ -889,12 +917,19 @@ void ShellContentBrowserClient::ConfigureNetworkContextParamsForShell(
+     cert_verifier::mojom::CertVerifierCreationParams*
+         cert_verifier_creation_params) {
+   context_params->user_agent = GetUserAgent();
++#if defined(VENETIUM_IOS_UI)
++  // With weights, as browsers send it.
++  context_params->accept_language = net::HttpUtil::GenerateAcceptLanguageHeader(
++      net::HttpUtil::ExpandLanguageList(GetAcceptLangs(context)));
++#else
+   context_params->accept_language = GetAcceptLangs(context);
++#endif
+   context_params->enable_zstd = true;
+-#if BUILDFLAG(IS_IOS)
++#if BUILDFLAG(IS_IOS) || defined(CONTENT_SHELL_NO_CRASH_REPORTER)
+   // A browser's cookies and HTTP cache outlive it (Venetium's: content_shell
+   // keeps them in memory only, and a site asked anew each start for its
+-  // consent, and every page's scripts were fetched again).
++  // consent, and every page's scripts were fetched again). The Linux shell the
++  // same is tested with does so too.
+   if (!context->IsOffTheRecord()) {
+     context_params->file_paths = network::mojom::NetworkContextFilePaths::New();
+     context_params->file_paths->data_directory =
+@@ -905,8 +940,12 @@ void ShellContentBrowserClient::ConfigureNetworkContextParamsForShell(
+         context->GetPath().Append(FILE_PATH_LITERAL("Cache"));
+     // (A 16 GB iPad's or iPhone's: what Chrome for Android takes too.)
+     context_params->http_cache_max_size = 80 * 1024 * 1024;
++#if !BUILDFLAG(IS_IOS)
++    // (Unencrypted, as on iOS: elsewhere that takes a keeper of the key.)
++    context_params->enable_encrypted_cookies = false;
++#endif
+   }
+-#endif  // BUILDFLAG(IS_IOS)
++#endif
+   auto exempt_header =
+       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+           "cors_exempt_header_list");
+diff --git a/content/shell/browser/shell_content_browser_client.h b/content/shell/browser/shell_content_browser_client.h
+index eba91f8..55c8765 100644
+--- a/content/shell/browser/shell_content_browser_client.h
++++ b/content/shell/browser/shell_content_browser_client.h
+@@ -154,6 +154,9 @@ class ShellContentBrowserClient : public ContentBrowserClient {
+   base::FilePath GetSandboxedStorageServiceDataDirectory() override;
+   base::FilePath GetFirstPartySetsDirectory() override;
+   std::optional<base::FilePath> GetLocalTracesDirectory() override;
++#if BUILDFLAG(IS_IOS)
++  base::FilePath GetGrShaderDiskCacheDirectory() override;
++#endif
+   std::string GetUserAgent() override;
+   blink::UserAgentMetadata GetUserAgentMetadata() override;
+   void OverrideURLLoaderFactoryParams(
+diff --git a/content/shell/renderer/shell_content_renderer_client.cc b/content/shell/renderer/shell_content_renderer_client.cc
+index 98881d7..46e579f 100644
+--- a/content/shell/renderer/shell_content_renderer_client.cc
++++ b/content/shell/renderer/shell_content_renderer_client.cc
+@@ -5,6 +5,9 @@
+ #include "content/shell/renderer/shell_content_renderer_client.h"
+ 
+ #if defined(VENETIUM_IOS_UI)
++#include "chrome/renderer/loadtimes_extension_bindings.h"
++#include "third_party/blink/public/web/web_script_controller.h"
++#include "v8/include/v8-extension.h"
+ #include "venetium_ios/shell/vi_ad_block.h"
+ #include "venetium_ios/shell/vi_error_page.h"
+ #endif
+@@ -302,6 +305,12 @@ void ShellContentRendererClient::SetUpWebAssemblyTrapHandler() {
+ 
+ void ShellContentRendererClient::RenderThreadStarted() {
+   web_cache_impl_ = std::make_unique<web_cache::WebCacheImpl>();
++#if defined(VENETIUM_IOS_UI)
++  // chrome.loadTimes() and chrome.csi(), as every Chrome has them (Chrome's own
++  // renderer client registers them).
++  blink::WebScriptController::RegisterExtension(
++      extensions_v8::LoadTimesExtension::Get());
++#endif
+ }
+ 
+ void ShellContentRendererClient::ExposeInterfacesToBrowser(
+diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc b/third_party/blink/renderer/core/execution_context/navigator_base.cc
+index cccfafe..86e6881 100644
+--- a/third_party/blink/renderer/core/execution_context/navigator_base.cc
++++ b/third_party/blink/renderer/core/execution_context/navigator_base.cc
+@@ -52,6 +52,21 @@ String NavigatorBase::userAgent() const {
+ }
+ 
+ String NavigatorBase::platform() const {
++#if BUILDFLAG(IS_IOS)
++  // The platform agrees with the user agent this document or worker has
++  // (Venetium's is Chrome's for Android, the desktop site's Chrome's for a
++  // Mac), as the client hints do.
++  const String agent = userAgent();
++  if (agent.contains("Android")) {
++    return "Linux armv81";
++  }
++  if (agent.contains("Macintosh")) {
++    return "MacIntel";
++  }
++  if (agent.contains("iPad")) {
++    return "iPad";
++  }
++#endif
+ #if BUILDFLAG(IS_ANDROID)
+   // We need to check the ReduceUserAgentMinorVersion feature flag for
+   // Android WebView, which does not currently ship a reduced User-Agent.

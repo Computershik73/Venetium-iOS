@@ -1,0 +1,573 @@
+diff --git a/third_party/blink/renderer/core/loader/resource/font_resource.cc b/third_party/blink/renderer/core/loader/resource/font_resource.cc
+index 63c02ce..498b069 100644
+--- a/third_party/blink/renderer/core/loader/resource/font_resource.cc
++++ b/third_party/blink/renderer/core/loader/resource/font_resource.cc
+@@ -108,8 +108,9 @@ scoped_refptr<base::SequencedTaskRunner> GetFontDecodingTaskRunner() {
+           ThreadCreationParams(ThreadType::kFontThread).SetSupportsGC(true))));
+   return font_decoding_thread->GetTaskRunner();
+ #else
++  // (Venetium for iOS: it reads and writes files, KeptWebFonts'.)
+   return worker_pool::CreateSequencedTaskRunner(
+-      {base::TaskPriority::USER_BLOCKING});
++      {base::MayBlock(), base::TaskPriority::USER_BLOCKING});
+ #endif  // IS_WIN
+ }
+ 
+diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
+index ac8478a..d5bfd52 100644
+--- a/third_party/blink/renderer/platform/BUILD.gn
++++ b/third_party/blink/renderer/platform/BUILD.gn
+@@ -820,6 +820,8 @@ component("platform") {
+     "fonts/utf16_text_iterator.h",
+     "fonts/vdmx_parser.cc",
+     "fonts/vdmx_parser.h",
++    "fonts/kept_web_fonts.cc",
++    "fonts/kept_web_fonts.h",
+     "fonts/web_font_decoder.cc",
+     "fonts/web_font_decoder.h",
+     "fonts/web_font_render_style.cc",
+@@ -2258,6 +2260,7 @@ source_set("blink_platform_unittests_sources") {
+     "fonts/typesetting_features_test.cc",
+     "fonts/unicode_range_set_test.cc",
+     "fonts/utf16_ragel_iterator_test.cc",
++    "fonts/kept_web_fonts_test.cc",
+     "fonts/web_font_decoder_test.cc",
+     "fonts/web_font_typeface_factory_test.cc",
+     "geometry/calculation_expression_node_test.cc",
+diff --git a/third_party/blink/renderer/platform/fonts/kept_web_fonts.cc b/third_party/blink/renderer/platform/fonts/kept_web_fonts.cc
+new file mode 100644
+index 0000000..650c5a3
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/kept_web_fonts.cc
+@@ -0,0 +1,216 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/platform/fonts/kept_web_fonts.h"
++
++#include <algorithm>
++#include <utility>
++#include <vector>
++
++#include "base/command_line.h"
++#include "base/files/file.h"
++#include "base/files/file_enumerator.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/hash/hash.h"
++#include "base/location.h"
++#include "base/no_destructor.h"
++#include "base/numerics/safe_conversions.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/synchronization/lock.h"
++#include "base/task/thread_pool.h"
++#include "base/time/time.h"
++#include "crypto/hash.h"
++#include "skia/ext/skia_utils_base.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
++
++namespace blink {
++
++namespace {
++
++constexpr char kDirectorySwitch[] = "kept-web-fonts";
++
++// Of all files together. The longest unused go first, down to three quarters.
++constexpr int64_t kMostBytes = 8 * 1024 * 1024;
++// A smaller font is checked about as fast as a file is opened.
++constexpr size_t kLeastBytes = 8 * 1024;
++// A file's time says when it was last used, to a day.
++constexpr base::TimeDelta kUsedAgain = base::Days(1);
++
++// What a file ends with, after the font. (Fonts kept by a version of Venetium
++// whose checks were others are of no use: count |version| up then.)
++struct Trailer {
++  uint32_t version = 1;
++  uint32_t font_size = 0;
++  // Of the font's bytes: old versions of iOS don't wait for the flash memory
++  // to have them all, and a font of which some are missing would be checked by
++  // nobody again.
++  uint32_t font_hash = 0;
++};
++
++base::FilePath& Directory() {
++  static base::NoDestructor<base::FilePath> directory([] {
++    base::FilePath path =
++        base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
++            kDirectorySwitch);
++    return !path.empty() && base::CreateDirectory(path) ? path
++                                                        : base::FilePath();
++  }());
++  return *directory;
++}
++
++base::FilePath PathFor(base::span<const uint8_t> file) {
++  return Directory().AppendASCII(
++      base::HexEncodeLower(crypto::hash::Sha256(file)));
++}
++
++sk_sp<SkData> Map(base::File& file) {
++  sk_sp<SkData> bytes = SkData::MakeFromFD(file.GetPlatformFile());
++  Trailer trailer;
++  if (!bytes || bytes->size() <= sizeof(trailer)) {
++    return nullptr;
++  }
++  const size_t font_size = bytes->size() - sizeof(trailer);
++  base::byte_span_from_ref(trailer).copy_from(
++      skia::as_byte_span(*bytes).last<sizeof(trailer)>());
++  if (trailer.version != Trailer().version || trailer.font_size != font_size ||
++      trailer.font_hash !=
++          base::PersistentHash(skia::as_byte_span(*bytes).first(font_size))) {
++    return nullptr;
++  }
++  return bytes->shareSubset(0, font_size);
++}
++
++// Counts the files when the first of a run has been |added|, and when they have
++// become too many.
++void MakeRoom(int64_t added) {
++  static base::NoDestructor<base::Lock> lock;
++  static int64_t all_bytes = -1;
++  base::AutoLock locked(*lock);
++  if (all_bytes >= 0) {
++    all_bytes += added;
++    if (all_bytes <= kMostBytes) {
++      return;
++    }
++  }
++  struct Font {
++    base::Time used;
++    int64_t size;
++    base::FilePath path;
++  };
++  std::vector<Font> fonts;
++  all_bytes = 0;
++  // (Those a run of the app left unfinished are among them, and go in turn.)
++  base::FileEnumerator files(Directory(), /*recursive=*/false,
++                             base::FileEnumerator::FILES);
++  for (base::FilePath path = files.Next(); !path.empty(); path = files.Next()) {
++    const base::FileEnumerator::FileInfo info = files.GetInfo();
++    fonts.push_back({info.GetLastModifiedTime(), info.GetSize(), path});
++    all_bytes += info.GetSize();
++  }
++  if (all_bytes <= kMostBytes) {
++    return;
++  }
++  std::ranges::sort(fonts, {}, &Font::used);
++  for (const Font& font : fonts) {
++    if (all_bytes <= kMostBytes / 4 * 3) {
++      break;
++    }
++    // (One that is in use stays mapped.)
++    if (base::DeleteFile(font.path)) {
++      all_bytes -= font.size;
++    }
++  }
++}
++
++// A file has its right name only once all of it is on the disk, whenever the
++// power may go.
++void Finish(base::File file,
++            const base::FilePath& unfinished,
++            const base::FilePath& path) {
++  const int64_t size = file.GetLength();
++  if (!file.Flush() || !base::ReplaceFile(unfinished, path, nullptr)) {
++    base::DeleteFile(unfinished);
++    return;
++  }
++  MakeRoom(size);
++}
++
++sk_sp<SkData> Write(const base::FilePath& path, sk_sp<SkData> font) {
++  base::FilePath unfinished;
++  base::File file =
++      base::CreateAndOpenTemporaryFileInDir(path.DirName(), &unfinished);
++  if (!file.IsValid()) {
++    return nullptr;
++  }
++  Trailer trailer;
++  trailer.font_size = base::checked_cast<uint32_t>(font->size());
++  trailer.font_hash = base::PersistentHash(skia::as_byte_span(*font));
++  sk_sp<SkData> mapped;
++  if (file.WriteAtCurrentPosAndCheck(skia::as_byte_span(*font)) &&
++      file.WriteAtCurrentPosAndCheck(base::byte_span_from_ref(trailer))) {
++    mapped = Map(file);
++  }
++  if (!mapped) {
++    file.Close();
++    base::DeleteFile(unfinished);
++    return nullptr;
++  }
++  // The text waits for the font, but not for the disk.
++  base::ThreadPool::PostTask(
++      FROM_HERE,
++      {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
++       base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++      base::BindOnce(&Finish, std::move(file), unfinished, path));
++  return mapped;
++}
++
++}  // namespace
++
++// static
++sk_sp<SkData> KeptWebFonts::Find(base::span<const uint8_t> file) {
++  if (Directory().empty()) {
++    return nullptr;
++  }
++  base::File kept(PathFor(file), base::File::FLAG_OPEN | base::File::FLAG_READ);
++  if (!kept.IsValid()) {
++    return nullptr;
++  }
++  sk_sp<SkData> font = Map(kept);
++  base::File::Info info;
++  const base::Time now = base::Time::Now();
++  if (font && kept.GetInfo(&info) &&
++      (now - info.last_modified).magnitude() > kUsedAgain) {
++    kept.SetTimes(now, now);
++  }
++  return font;
++}
++
++// static
++sk_sp<SkData> KeptWebFonts::Keep(base::span<const uint8_t> file,
++                                 sk_sp<SkData> font) {
++  if (Directory().empty() || font->size() < kLeastBytes ||
++      font->size() > kLargest) {
++    return font;
++  }
++  if (IsMainThread()) {
++    base::ThreadPool::PostTask(
++        FROM_HERE,
++        {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
++         base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++        base::BindOnce(base::IgnoreResult(&Write), PathFor(file), font));
++    return font;
++  }
++  sk_sp<SkData> mapped = Write(PathFor(file), font);
++  return mapped ? mapped : font;
++}
++
++// static
++void KeptWebFonts::SetDirectoryForTesting(const base::FilePath& path) {
++  Directory() = path;
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/platform/fonts/kept_web_fonts.h b/third_party/blink/renderer/platform/fonts/kept_web_fonts.h
+new file mode 100644
+index 0000000..9fe9edf
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/kept_web_fonts.h
+@@ -0,0 +1,52 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_KEPT_WEB_FONTS_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_KEPT_WEB_FONTS_H_
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include "base/containers/span.h"
++#include "third_party/blink/renderer/platform/platform_export.h"
++#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
++#include "third_party/skia/include/core/SkData.h"
++#include "third_party/skia/include/core/SkRefCnt.h"
++
++namespace base {
++class FilePath;
++}
++
++namespace blink {
++
++// Venetium for iOS. Every page unpacked and checked its web fonts anew (WOFF2,
++// then OTS): 0.1 to 0.4 s of an iPad 2's processor on a news site, before the
++// first text could be drawn with them. And the unpacked fonts, 1 to 3 MB of
++// such a page, were memory that iOS can't take back. Here they are kept in
++// files, 8 MB of them at the most, and used mapped from these.
++//
++// The files are in the --kept-web-fonts switch's directory; without the switch
++// nothing is kept. Any thread may use this.
++class PLATFORM_EXPORT KeptWebFonts {
++  STATIC_ONLY(KeptWebFonts);
++
++ public:
++  // A larger font would drive the others out, and is not kept.
++  static constexpr size_t kLargest = 2 * 1024 * 1024;
++
++  // The font that Keep() was given for the same |file|, or null.
++  static sk_sp<SkData> Find(base::span<const uint8_t> file);
++
++  // Keeps |font|, unpacked and checked, that was |file| as it was received.
++  // Returns the same bytes mapped from the disk; or |font| where there are too
++  // few or too many, where the disk has no room, and on the page's own thread,
++  // that doesn't wait for the disk (they are kept a little later).
++  static sk_sp<SkData> Keep(base::span<const uint8_t> file, sk_sp<SkData> font);
++
++  static void SetDirectoryForTesting(const base::FilePath&);
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_KEPT_WEB_FONTS_H_
+diff --git a/third_party/blink/renderer/platform/fonts/kept_web_fonts_test.cc b/third_party/blink/renderer/platform/fonts/kept_web_fonts_test.cc
+new file mode 100644
+index 0000000..f980e92
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/kept_web_fonts_test.cc
+@@ -0,0 +1,167 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/platform/fonts/kept_web_fonts.h"
++
++#include <algorithm>
++#include <optional>
++#include <vector>
++
++#include "base/files/file_enumerator.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/functional/bind.h"
++#include "base/synchronization/waitable_event.h"
++#include "base/task/thread_pool.h"
++#include "base/test/bind.h"
++#include "base/test/task_environment.h"
++#include "base/time/time.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++namespace blink {
++
++namespace {
++
++class KeptWebFontsTest : public testing::Test {
++ public:
++  void SetUp() override {
++    ASSERT_TRUE(directory_.CreateUniqueTempDir());
++    KeptWebFonts::SetDirectoryForTesting(directory_.GetPath());
++  }
++  void TearDown() override {
++    task_environment_.RunUntilIdle();
++    KeptWebFonts::SetDirectoryForTesting(base::FilePath());
++  }
++
++  static std::vector<uint8_t> File(uint8_t name) {
++    return std::vector<uint8_t>(1000, name);
++  }
++  static sk_sp<SkData> Font(uint8_t name, size_t size) {
++    std::vector<uint8_t> bytes(size);
++    for (size_t i = 0; i < size; ++i) {
++      bytes[i] = static_cast<uint8_t>(name + i * 7 + i / 251);
++    }
++    return SkData::MakeWithCopy(bytes.data(), size);
++  }
++  static bool Same(const sk_sp<SkData>& a, const sk_sp<SkData>& b) {
++    return a && b && a->equals(b.get());
++  }
++
++  std::vector<base::FilePath> Files() const {
++    std::vector<base::FilePath> paths;
++    base::FileEnumerator files(directory_.GetPath(), false,
++                               base::FileEnumerator::FILES);
++    for (base::FilePath path = files.Next(); !path.empty();
++         path = files.Next()) {
++      paths.push_back(path);
++    }
++    return paths;
++  }
++
++ protected:
++  base::test::TaskEnvironment task_environment_;
++  base::ScopedTempDir directory_;
++};
++
++}  // namespace
++
++TEST_F(KeptWebFontsTest, FindsWhatWasKept) {
++  EXPECT_FALSE(KeptWebFonts::Find(File(1)));
++  sk_sp<SkData> font = Font(1, 100001);
++  // On the page's thread: later.
++  EXPECT_EQ(font, KeptWebFonts::Keep(File(1), font));
++  task_environment_.RunUntilIdle();
++  sk_sp<SkData> kept = KeptWebFonts::Find(File(1));
++  EXPECT_NE(font, kept);
++  EXPECT_TRUE(Same(font, kept));
++  EXPECT_FALSE(KeptWebFonts::Find(File(2)));
++  EXPECT_EQ(1u, Files().size());
++}
++
++TEST_F(KeptWebFontsTest, MapsAtOnceOnOtherThreads) {
++  sk_sp<SkData> font = Font(1, 50000), kept;
++  base::WaitableEvent done;
++  base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
++                             base::BindLambdaForTesting([&] {
++                               kept = KeptWebFonts::Keep(File(1), font);
++                               done.Signal();
++                             }));
++  done.Wait();
++  EXPECT_NE(font, kept);
++  EXPECT_TRUE(Same(font, kept));
++  task_environment_.RunUntilIdle();
++  EXPECT_EQ(1u, Files().size());
++  EXPECT_TRUE(Same(font, KeptWebFonts::Find(File(1))));
++  // It stays when its file goes.
++  ASSERT_TRUE(base::DeleteFile(Files()[0]));
++  EXPECT_TRUE(Same(font, kept));
++  EXPECT_FALSE(KeptWebFonts::Find(File(1)));
++}
++
++TEST_F(KeptWebFontsTest, TakesNoDamagedFile) {
++  sk_sp<SkData> font = Font(1, 50000);
++  KeptWebFonts::Keep(File(1), font);
++  task_environment_.RunUntilIdle();
++  std::optional<std::vector<uint8_t>> bytes =
++      base::ReadFileToBytes(Files().at(0));
++  ASSERT_TRUE(bytes);
++  const base::FilePath path = Files()[0];
++  for (size_t size : {size_t{0}, size_t{5}, bytes->size() - 1}) {
++    ASSERT_TRUE(base::WriteFile(path, base::span(*bytes).first(size)));
++    EXPECT_FALSE(KeptWebFonts::Find(File(1)));
++  }
++  // A page of it that never reached the disk.
++  std::vector<uint8_t> holed = *bytes;
++  std::fill_n(holed.begin() + 8192, 4096, 0);
++  ASSERT_TRUE(base::WriteFile(path, holed));
++  EXPECT_FALSE(KeptWebFonts::Find(File(1)));
++  ASSERT_TRUE(base::WriteFile(path, *bytes));
++  EXPECT_TRUE(Same(font, KeptWebFonts::Find(File(1))));
++  ASSERT_TRUE(base::WriteFile(path, holed));
++  // It is made anew.
++  KeptWebFonts::Keep(File(1), font);
++  task_environment_.RunUntilIdle();
++  EXPECT_TRUE(Same(font, KeptWebFonts::Find(File(1))));
++  EXPECT_EQ(1u, Files().size());
++}
++
++TEST_F(KeptWebFontsTest, LeavesSmallAndLargeOnes) {
++  for (size_t size : {size_t{8000}, KeptWebFonts::kLargest + 1}) {
++    sk_sp<SkData> font = Font(1, size);
++    EXPECT_EQ(font, KeptWebFonts::Keep(File(1), font));
++    task_environment_.RunUntilIdle();
++    EXPECT_TRUE(Files().empty());
++  }
++}
++
++TEST_F(KeptWebFontsTest, LongestUnusedGoFirst) {
++  constexpr size_t kSize = 900 * 1024;
++  for (uint8_t i = 0; i < 9; ++i) {
++    KeptWebFonts::Keep(File(i), Font(i, kSize));
++    task_environment_.RunUntilIdle();
++    // The first was used today, the others 1 to 8 days before.
++    ASSERT_TRUE(KeptWebFonts::Find(File(i)));
++    for (const base::FilePath& path : Files()) {
++      base::File::Info info;
++      ASSERT_TRUE(base::GetFileInfo(path, &info));
++      if ((base::Time::Now() - info.last_modified).magnitude() <
++          base::Hours(1)) {
++        const base::Time used =
++            base::Time::Now() - base::Days(i) - base::Hours(2);
++        ASSERT_TRUE(base::TouchFile(path, used, used));
++      }
++    }
++  }
++  EXPECT_EQ(9u, Files().size());
++  // Being used makes it the newest.
++  EXPECT_TRUE(KeptWebFonts::Find(File(8)));
++  KeptWebFonts::Keep(File(9), Font(9, kSize));
++  task_environment_.RunUntilIdle();
++  EXPECT_EQ(6u, Files().size());
++  for (uint8_t i : {0, 1, 2, 3, 8, 9}) {
++    EXPECT_TRUE(Same(Font(i, kSize), KeptWebFonts::Find(File(i)))) << int{i};
++  }
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/platform/fonts/web_font_decoder.cc b/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
+index cf6bcf3..7e008cc 100644
+--- a/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
++++ b/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
+@@ -38,6 +38,7 @@
+ #include "build/build_config.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
++#include "third_party/blink/renderer/platform/fonts/kept_web_fonts.h"
+ #include "third_party/blink/renderer/platform/fonts/web_font_typeface_factory.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+ #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+@@ -201,33 +202,46 @@ sk_sp<SkTypeface> WebFontDecoder::Decode(SegmentedBuffer* buffer) {
+     return nullptr;
+   }
+ 
+-  // Most web fonts are compressed, so the result can be much larger than
+-  // the original.
+-  std::unique_ptr<ots::ExpandingMemoryStream> output =
+-      std::make_unique<ots::ExpandingMemoryStream>(buffer->size(),
+-                                                   kMaxDecompressedSize);
+-  BlinkOTSContext ots_context;
+   SegmentedBuffer::DeprecatedFlatData flattened_buffer(buffer);
+-
+-  TRACE_EVENT_BEGIN0("blink", "DecodeFont");
+-  bool ok = ots_context.Process(
+-      output.get(), reinterpret_cast<const uint8_t*>(flattened_buffer.data()),
+-      buffer->size());
+-  TRACE_EVENT_END0("blink", "DecodeFont");
+-
+-  if (!ok) {
+-    SetErrorString(ots_context.GetErrorString());
+-    return nullptr;
++  const base::span<const uint8_t> file = base::as_byte_span(flattened_buffer);
++
++  // Venetium for iOS: from the disk, if it was unpacked there before.
++  sk_sp<SkData> sk_data = KeptWebFonts::Find(file);
++  if (!sk_data) {
++    // Most web fonts are compressed, so the result can be much larger than
++    // the original.
++    std::unique_ptr<ots::ExpandingMemoryStream> output =
++        std::make_unique<ots::ExpandingMemoryStream>(file.size(),
++                                                     kMaxDecompressedSize);
++    BlinkOTSContext ots_context;
++
++    TRACE_EVENT_BEGIN0("blink", "DecodeFont");
++    bool ok = ots_context.Process(output.get(), file.data(), file.size());
++    TRACE_EVENT_END0("blink", "DecodeFont");
++
++    if (!ok) {
++      SetErrorString(ots_context.GetErrorString());
++      return nullptr;
++    }
++
++    const void* decoded_data = output->get();
++    const size_t decoded_size = base::checked_cast<size_t>(output->Tell());
++    if (decoded_size <= KeptWebFonts::kLargest) {
++      // Venetium for iOS: not the stream's own buffer, which has doubled each
++      // time it was full, and would lie there with as much unused for as long
++      // as the font does.
++      sk_data = KeptWebFonts::Keep(
++          file, SkData::MakeWithCopy(decoded_data, decoded_size));
++    } else {
++      sk_data = SkData::MakeWithProc(
++          decoded_data, decoded_size,
++          [](const void*, void* output) {
++            delete static_cast<const ots::ExpandingMemoryStream*>(output);
++          },
++          output.release());
++    }
+   }
+-
+-  const void* decoded_data = output->get();
+-  const size_t decoded_length = base::checked_cast<size_t>(output->Tell());
+-  sk_sp<SkData> sk_data = SkData::MakeWithProc(
+-      decoded_data, decoded_length,
+-      [](const void*, void* output) {
+-        delete static_cast<const ots::ExpandingMemoryStream*>(output);
+-      },
+-      output.release());
++  const size_t decoded_length = sk_data->size();
+ 
+   sk_sp<SkTypeface> new_typeface;
+ 

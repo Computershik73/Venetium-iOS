@@ -1,0 +1,31 @@
+diff --git a/third_party/blink/renderer/platform/fonts/font_global_context.cc b/third_party/blink/renderer/platform/fonts/font_global_context.cc
+index d402452..9b46272 100644
+--- a/third_party/blink/renderer/platform/fonts/font_global_context.cc
++++ b/third_party/blink/renderer/platform/fonts/font_global_context.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/memory/ptr_util.h"
+ #include "base/memory_coordinator/utils.h"
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_unique_name_lookup.h"
+ #include "third_party/blink/renderer/platform/fonts/shaping/harfbuzz_face.h"
+@@ -63,9 +64,18 @@ void FontGlobalContext::Init() {
+ void FontGlobalContext::OnUpdateMemoryLimit() {}
+ 
+ void FontGlobalContext::OnReleaseMemory() {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // To invalidate the font cache is to have every page make its styles and its
++  // layout anew: a second and more of an old processor's time, for new objects
++  // that take memory before the old ones give theirs back. Memory is low there
++  // for as long as a heavy page is open (an iPhone 4 was told 29 times in 7
++  // minutes). And the cache holds fonts weakly, all but the 64 used last: what
++  // no page uses goes with the garbage collection that the same notice starts.
++#else
+   if (memory_limit() <= base::kModerateMemoryPressureThreshold) {
+     font_cache_.Invalidate();
+   }
++#endif
+ }
+ 
+ }  // namespace blink

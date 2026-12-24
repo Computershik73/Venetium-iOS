@@ -1,0 +1,779 @@
+diff --git a/third_party/blink/renderer/core/css/resolver/matched_properties_cache.cc b/third_party/blink/renderer/core/css/resolver/matched_properties_cache.cc
+index 8f97fe5..6a47a87 100644
+--- a/third_party/blink/renderer/core/css/resolver/matched_properties_cache.cc
++++ b/third_party/blink/renderer/core/css/resolver/matched_properties_cache.cc
+@@ -43,6 +43,15 @@
+ #include "third_party/blink/renderer/platform/heap/visitor.h"
+ #include "third_party/blink/renderer/platform/wtf/text/string_hasher.h"
+ 
++// Venetium for iOS: the cache's entries, thousands at a page's load, are given
++// up with the style sheets' next change: they lie with what layout returns.
++// (They are made only in this file. In the class, as others do it, this would
++// compile half of Blink anew.)
++template <>
++struct cppgc::SpaceTrait<blink::CachedMatchedProperties> {
++  using Space = blink::LayoutResultSpace;
++};
++
+ namespace blink {
+ 
+ static unsigned ComputeMatchedPropertiesHash(const MatchResult& result,
+diff --git a/third_party/blink/renderer/core/html/parser/html_stack_item.h b/third_party/blink/renderer/core/html/parser/html_stack_item.h
+index a3b5b1c..797d970 100644
+--- a/third_party/blink/renderer/core/html/parser/html_stack_item.h
++++ b/third_party/blink/renderer/core/html/parser/html_stack_item.h
+@@ -46,6 +46,11 @@ class ContainerNode;
+ // also saves a little bit of memory, as a side effect.)
+ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
+  public:
++  // Venetium for iOS: there is one for each element, from its start tag to its
++  // end tag. Among the elements' own small objects, which stay, they left a
++  // hole each: they lie with what layout returns, which goes as soon.
++  using HeapSpace = LayoutResultSpace;
++
+   // You cannot call this constructor directly (but it must be public so that
+   // MakeGarbageCollected() can); use CreateForDocumentFragment() below instead.
+   // (It isn't needed for this constructor since there's no extra space for
+diff --git a/third_party/blink/renderer/core/layout/break_token.h b/third_party/blink/renderer/core/layout/break_token.h
+index f70fade..ecce56e 100644
+--- a/third_party/blink/renderer/core/layout/break_token.h
++++ b/third_party/blink/renderer/core/layout/break_token.h
+@@ -32,6 +32,8 @@ namespace blink {
+ // The break token should encapsulate enough information to "resume" the layout.
+ class CORE_EXPORT BreakToken : public GarbageCollected<BreakToken> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   enum BreakTokenType {
+     kBlockBreakToken = LayoutInputNode::kBlock,
+     kInlineBreakToken = LayoutInputNode::kInline
+diff --git a/third_party/blink/renderer/core/layout/break_token_algorithm_data.h b/third_party/blink/renderer/core/layout/break_token_algorithm_data.h
+index 0916a38..e302435 100644
+--- a/third_party/blink/renderer/core/layout/break_token_algorithm_data.h
++++ b/third_party/blink/renderer/core/layout/break_token_algorithm_data.h
+@@ -14,6 +14,8 @@ namespace blink {
+ struct BreakTokenAlgorithmData
+     : public GarbageCollected<BreakTokenAlgorithmData> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   enum DataType {
+     kFieldsetData,
+     kFlexData,
+diff --git a/third_party/blink/renderer/core/layout/constraint_space.h b/third_party/blink/renderer/core/layout/constraint_space.h
+index 1ea91ca..caf821c 100644
+--- a/third_party/blink/renderer/core/layout/constraint_space.h
++++ b/third_party/blink/renderer/core/layout/constraint_space.h
+@@ -870,6 +870,8 @@ class CORE_EXPORT ConstraintSpace final {
+   // It is garbage-collected to utilize pointer-compression.
+   struct RareData : public GarbageCollected<RareData> {
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     // |RareData| unions different types of data which are mutually exclusive.
+     // They fall into the following categories:
+     enum class DataUnionType {
+diff --git a/third_party/blink/renderer/core/layout/early_break.h b/third_party/blink/renderer/core/layout/early_break.h
+index c45b7d2..f12152e 100644
+--- a/third_party/blink/renderer/core/layout/early_break.h
++++ b/third_party/blink/renderer/core/layout/early_break.h
+@@ -17,6 +17,8 @@ namespace blink {
+ // we may want to go back and break here instead.
+ class EarlyBreak : public GarbageCollected<EarlyBreak> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   enum BreakType {
+     kLine,  // Break before a specified line number.
+     kBlock  // Break before or inside a specified child block.
+diff --git a/third_party/blink/renderer/core/layout/exclusions/exclusion_area.h b/third_party/blink/renderer/core/layout/exclusions/exclusion_area.h
+index 719d09e..5132f3b 100644
+--- a/third_party/blink/renderer/core/layout/exclusions/exclusion_area.h
++++ b/third_party/blink/renderer/core/layout/exclusions/exclusion_area.h
+@@ -18,6 +18,8 @@ class LayoutBox;
+ 
+ struct CORE_EXPORT ExclusionShapeData final
+     : public GarbageCollected<ExclusionShapeData> {
++  using HeapSpace = LayoutResultSpace;
++
+   ExclusionShapeData(const LayoutBox* layout_box,
+                      const BoxStrut& margins,
+                      const BoxStrut& shape_insets)
+@@ -37,6 +39,8 @@ struct CORE_EXPORT ExclusionShapeData final
+ // Struct that represents an exclusion for float and initial letter box.
+ struct CORE_EXPORT ExclusionArea final
+     : public GarbageCollected<ExclusionArea> {
++  using HeapSpace = LayoutResultSpace;
++
+   enum Kind {
+     kFloat,
+     kInitialLetterBox,
+diff --git a/third_party/blink/renderer/core/layout/exclusions/exclusion_space.h b/third_party/blink/renderer/core/layout/exclusions/exclusion_space.h
+index 42821c0..69c1ad0 100644
+--- a/third_party/blink/renderer/core/layout/exclusions/exclusion_space.h
++++ b/third_party/blink/renderer/core/layout/exclusions/exclusion_space.h
+@@ -30,6 +30,8 @@ typedef HeapVector<LayoutOpportunity, 1> LayoutOpportunityVector;
+ class CORE_EXPORT ExclusionSpaceInternal final
+     : public GarbageCollected<ExclusionSpaceInternal> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   ExclusionSpaceInternal();
+   ExclusionSpaceInternal(const ExclusionSpaceInternal&);
+   ExclusionSpaceInternal(ExclusionSpaceInternal&&) noexcept;
+@@ -385,6 +387,8 @@ class CORE_EXPORT ExclusionSpaceInternal final
+     DISALLOW_NEW();
+ 
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     ClosedArea(LayoutOpportunity opportunity,
+                const Vector<ShelfEdge>& line_left_edges,
+                const Vector<ShelfEdge>& line_right_edges)
+@@ -470,6 +474,8 @@ class CORE_EXPORT ExclusionSpaceInternal final
+   struct CORE_EXPORT DerivedGeometry final
+       : public GarbageCollected<DerivedGeometry> {
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     // |block_offset_limit| represents the highest block-offset for which the
+     // geometry is valid. |FindLayoutOpportunity| and |AllLayoutOpportunities|
+     // should not be called for a block-offset higher than this.
+diff --git a/third_party/blink/renderer/core/layout/exclusions/shape_exclusions.h b/third_party/blink/renderer/core/layout/exclusions/shape_exclusions.h
+index b70f20a..a53b687 100644
+--- a/third_party/blink/renderer/core/layout/exclusions/shape_exclusions.h
++++ b/third_party/blink/renderer/core/layout/exclusions/shape_exclusions.h
+@@ -21,6 +21,8 @@ namespace blink {
+ // with this class.
+ class CORE_EXPORT ShapeExclusions : public GarbageCollected<ShapeExclusions> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   ShapeExclusions() = default;
+   ShapeExclusions(const ShapeExclusions& other)
+       : line_left_shapes(other.line_left_shapes),
+diff --git a/third_party/blink/renderer/core/layout/inline/fragment_items.cc b/third_party/blink/renderer/core/layout/inline/fragment_items.cc
+index bba9f8b..7ca7f6a 100644
+--- a/third_party/blink/renderer/core/layout/inline/fragment_items.cc
++++ b/third_party/blink/renderer/core/layout/inline/fragment_items.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
+ 
+ #include <algorithm>
++#include <array>
+ 
+ #include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
+ #include "third_party/blink/renderer/core/layout/inline/fragment_items_builder.h"
+@@ -118,6 +119,33 @@ void FragmentItems::FinalizeAfterLayout(
+   HeapHashMap<Member<const LayoutObject>, LastItem> last_items;
+   ClearCollectionScope<HeapHashMap<Member<const LayoutObject>, LastItem>>
+       clear_scope(&last_items);
++
++  // Venetium for iOS: most blocks of text are made of a few objects. These are
++  // looked up here; the table, 400 bytes of garbage and more for each layout
++  // of a block, is only for the objects beyond.
++  constexpr size_t kFewObjects = 16;
++  std::array<const LayoutObject*, kFewObjects> few_objects;
++  std::array<LastItem, kFewObjects> few_last_items;
++  size_t few_count = 0;
++  // Returns the last item of an object, or null when this is its first one,
++  // which is its last item then.
++  const auto find_or_insert = [&](const LayoutObject* layout_object,
++                                  const LastItem& item) -> LastItem* {
++    for (size_t i = few_count; i > 0; --i) {
++      if (few_objects[i - 1] == layout_object) {
++        return &few_last_items[i - 1];
++      }
++    }
++    if (few_count < kFewObjects) {
++      few_objects[few_count] = layout_object;
++      few_last_items[few_count] = item;
++      ++few_count;
++      return nullptr;
++    }
++    const auto result = last_items.insert(layout_object, item);
++    return result.is_new_entry ? nullptr : &result.stored_value->value;
++  };
++
+   wtf_size_t total_item_index = 0;
+   wtf_size_t line_fragment_id = FragmentItem::kInitialLineFragmentId;
+ 
+@@ -211,19 +239,17 @@ void FragmentItems::FinalizeAfterLayout(
+       }
+ 
+       // If this is the first fragment, associate with |layout_object|.
+-      const auto last_item_result =
+-          last_items.insert(layout_object, LastItem{{item, fragment, items},
+-                                                    /*fragment_id*/ 0,
+-                                                    total_item_index});
+-      const bool is_first = last_item_result.is_new_entry;
+-      if (is_first) {
++      LastItem* last =
++          find_or_insert(layout_object, LastItem{{item, fragment, items},
++                                                 /*fragment_id*/ 0,
++                                                 total_item_index});
++      if (!last) {
+         item.SetFragmentId(0);
+         layout_object->SetFirstInlineFragmentItemIndex(total_item_index);
+         continue;
+       }
+ 
+       // Update the last item for |layout_object|.
+-      LastItem* last = &last_item_result.stored_value->value;
+       const FragmentItem* last_item = last->item.Get();
+       DCHECK_EQ(last_item->DeltaToNextForSameLayoutObject(), 0u);
+       const wtf_size_t last_index = last->total_item_index;
+@@ -258,6 +284,9 @@ void FragmentItems::FinalizeAfterLayout(
+   container.SetMayBeNonContiguousIfc(may_be_non_contiguous_ifc);
+ 
+ #if DCHECK_IS_ON()
++  for (size_t i = 0; i < few_count; ++i) {
++    CheckIsLast(*few_last_items[i].item);
++  }
+   for (const auto& iter : last_items)
+     CheckIsLast(*iter.value.item);
+ #endif
+diff --git a/third_party/blink/renderer/core/layout/inline/fragment_items_builder.cc b/third_party/blink/renderer/core/layout/inline/fragment_items_builder.cc
+index 2e144dd..cdfc115 100644
+--- a/third_party/blink/renderer/core/layout/inline/fragment_items_builder.cc
++++ b/third_party/blink/renderer/core/layout/inline/fragment_items_builder.cc
+@@ -8,6 +8,8 @@
+ #include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
+ #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
+ #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
++#include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
++#include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+ #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
+ #include "third_party/blink/renderer/core/layout/svg/svg_text_layout_algorithm.h"
+ 
+@@ -21,7 +23,9 @@ FragmentItemsBuilder::FragmentItemsBuilder(
+     const InlineNode& node,
+     WritingDirectionMode writing_direction,
+     bool is_block_fragmented)
+-    : node_(node), writing_direction_(writing_direction) {
++    : node_(node),
++      writing_direction_(writing_direction),
++      is_block_fragmented_(is_block_fragmented) {
+   const InlineItemsData& items_data = node.ItemsData(false);
+   text_content_ = items_data.text_content;
+   const InlineItemsData& first_line = node.ItemsData(true);
+@@ -46,18 +50,46 @@ FragmentItemsBuilder::FragmentItemsBuilder(
+   }
+ }
+ 
++// Venetium for iOS: the line breaker looks up where each character of a text
++// is. Upstream keeps that for as long as the text, for the next layout, which
++// computes it quickly: 2.4 of the 40 MB of a long article's heap.
++void FragmentItemsBuilder::ForgetPositionData() {
++  // A block in columns has a builder for each of them, and goes on with the
++  // same texts in the next one.
++  if (!node_ || is_block_fragmented_) {
++    return;
++  }
++  const InlineNodeData* data =
++      To<LayoutBlockFlow>(node_.GetLayoutBox())->GetInlineNodeData();
++  if (!data) {
++    return;
++  }
++  auto forget = [](const InlineItemsData& items_data) {
++    for (const Member<InlineItem>& item : items_data.items) {
++      if (const ShapeResult* shape_result = item->TextShapeResult()) {
++        shape_result->ForgetPositionData();
++      }
++    }
++  };
++  forget(data->ItemsData(false));
++  if (data->HasFirstLineItems()) {
++    forget(data->ItemsData(true));
++  }
++}
++
+ FragmentItemsBuilder::~FragmentItemsBuilder() {
+   ReleaseCurrentLogicalLineContainer();
++  ForgetPositionData();
+ 
+   // Delete leftovers that were associated, but were not added. Clear() is
+   // explicitly called here for memory performance.
+   DCHECK(line_container_pool_);
+-  line_container_pool_->Clear();
+   for (const auto& i : line_container_map_) {
+     if (i.value != line_container_pool_) {
+       i.value->Clear();
+     }
+   }
++  LogicalLineContainer::Give(line_container_pool_);
+ }
+ 
+ void FragmentItemsBuilder::ReleaseCurrentLogicalLineContainer() {
+diff --git a/third_party/blink/renderer/core/layout/inline/fragment_items_builder.h b/third_party/blink/renderer/core/layout/inline/fragment_items_builder.h
+index 80233a2..5d34d9c 100644
+--- a/third_party/blink/renderer/core/layout/inline/fragment_items_builder.h
++++ b/third_party/blink/renderer/core/layout/inline/fragment_items_builder.h
+@@ -31,6 +31,8 @@ class CORE_EXPORT FragmentItemsBuilder {
+   FragmentItemsBuilder(const InlineNode& node,
+                        WritingDirectionMode writing_direction,
+                        bool is_block_fragmented);
++  FragmentItemsBuilder(const FragmentItemsBuilder&) = delete;
++  FragmentItemsBuilder& operator=(const FragmentItemsBuilder&) = delete;
+   ~FragmentItemsBuilder();
+ 
+   WritingDirectionMode GetWritingDirection() const {
+@@ -146,6 +148,9 @@ class CORE_EXPORT FragmentItemsBuilder {
+  private:
+   void MoveCurrentLogicalLineItemsToMap();
+ 
++  // Venetium for iOS: see the destructor.
++  void ForgetPositionData();
++
+   void AddItems(base::span<LogicalLineItem> child_span);
+ 
+   void ConvertToPhysical(const PhysicalSize& outer_size);
+@@ -161,12 +166,13 @@ class CORE_EXPORT FragmentItemsBuilder {
+   HeapHashMap<Member<const PhysicalFragment>, Member<LogicalLineContainer>>
+       line_container_map_;
+   LogicalLineContainer* const line_container_pool_ =
+-      MakeGarbageCollected<LogicalLineContainer>();
++      LogicalLineContainer::Take();
+ 
+   InlineNode node_;
+ 
+   WritingDirectionMode writing_direction_;
+ 
++  const bool is_block_fragmented_ = false;
+   bool is_converted_to_physical_ = false;
+   bool is_line_items_pool_acquired_ = false;
+ 
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_break_token.h b/third_party/blink/renderer/core/layout/inline/inline_break_token.h
+index 16f8e36..742c6ad 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_break_token.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_break_token.h
+@@ -29,6 +29,8 @@ struct AnnotationBreakTokenData {
+ // This should be a GarbageCollected because InlineBreakToken::RareData can't
+ // have non-trivial destructor.
+ struct RubyBreakTokenData : GarbageCollected<RubyBreakTokenData> {
++  using HeapSpace = LayoutResultSpace;
++
+   const wtf_size_t open_column_item_index;
+   const wtf_size_t ruby_base_end_item_index;
+   const Vector<AnnotationBreakTokenData, 1> annotation_data;
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_item.h b/third_party/blink/renderer/core/layout/inline/inline_item.h
+index 6cecea0..65e096f 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_item.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_item.h
+@@ -29,6 +29,8 @@ using InlineItems = HeapVector<Member<InlineItem>>;
+ // element where possible.
+ class CORE_EXPORT InlineItem final : public GarbageCollected<InlineItem> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   enum InlineItemType : uint8_t {
+     kText,
+     kControl,
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_item_segment.h b/third_party/blink/renderer/core/layout/inline/inline_item_segment.h
+index 4444e4e..3b8efcc 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_item_segment.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_item_segment.h
+@@ -93,6 +93,8 @@ class CORE_EXPORT InlineItemSegment {
+ class CORE_EXPORT InlineItemSegments
+     : public GarbageCollected<InlineItemSegments> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   InlineItemSegments* Clone() const;
+ 
+   unsigned size() const { return segments_.size(); }
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_items_data.h b/third_party/blink/renderer/core/layout/inline/inline_items_data.h
+index 3b6a4e8..3a8fa87 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_items_data.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_items_data.h
+@@ -20,6 +20,8 @@ class OffsetMapping;
+ // additional InlineItemsData for ::first-line pseudo-element.
+ struct CORE_EXPORT InlineItemsData : public GarbageCollected<InlineItemsData> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   InlineItemTextIndex End() const {
+     return {items.size(), text_content.length()};
+   }
+diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_container.cc b/third_party/blink/renderer/core/layout/inline/logical_line_container.cc
+index b807c38..13b68b0 100644
+--- a/third_party/blink/renderer/core/layout/inline/logical_line_container.cc
++++ b/third_party/blink/renderer/core/layout/inline/logical_line_container.cc
+@@ -5,9 +5,48 @@
+ #include "third_party/blink/renderer/core/layout/inline/logical_line_container.h"
+ 
+ #include "third_party/blink/renderer/core/layout/inline/logical_line_item.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
++#include "third_party/blink/renderer/platform/wtf/threading.h"
+ 
+ namespace blink {
+ 
++namespace {
++
++using LogicalLineContainers = GCedHeapVector<Member<LogicalLineContainer>>;
++
++// As many blocks of text one within another have one each; more are garbage.
++constexpr wtf_size_t kMaxSpareContainers = 8;
++
++LogicalLineContainers& SpareContainers() {
++  DCHECK(IsMainThread());
++  DEFINE_STATIC_LOCAL(const Persistent<LogicalLineContainers>, spares,
++                      (MakeGarbageCollected<LogicalLineContainers>()));
++  return *spares;
++}
++
++}  // namespace
++
++// static
++LogicalLineContainer* LogicalLineContainer::Take() {
++  LogicalLineContainers& spares = SpareContainers();
++  if (spares.empty()) {
++    return MakeGarbageCollected<LogicalLineContainer>();
++  }
++  LogicalLineContainer* container = spares.back();
++  spares.pop_back();
++  return container;
++}
++
++// static
++void LogicalLineContainer::Give(LogicalLineContainer* container) {
++  container->Clear();
++  LogicalLineContainers& spares = SpareContainers();
++  if (spares.size() < kMaxSpareContainers) {
++    spares.push_back(container);
++  }
++}
++
+ LogicalLineContainer::LogicalLineContainer()
+     : base_line_(MakeGarbageCollected<LogicalLineItems>()) {}
+ 
+diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_container.h b/third_party/blink/renderer/core/layout/inline/logical_line_container.h
+index 99e0f13..dbda413 100644
+--- a/third_party/blink/renderer/core/layout/inline/logical_line_container.h
++++ b/third_party/blink/renderer/core/layout/inline/logical_line_container.h
+@@ -21,6 +21,14 @@ class LogicalLineContainer : public GarbageCollected<LogicalLineContainer> {
+   LogicalLineContainer();
+   void Trace(Visitor* visitor) const;
+ 
++  // Venetium for iOS: every layout of every block of text used one, of 2 KB
++  // with its line, and dropped it: a third of the garbage of a long page's
++  // layout, whose pages the few small objects between them kept. Now blocks
++  // use the same ones in turn. Take() hands out an empty container that was
++  // given back, or a new one. Nobody may keep a pointer to one after Give().
++  static LogicalLineContainer* Take();
++  static void Give(LogicalLineContainer*);
++
+   LogicalLineItems& BaseLine() const { return *base_line_; }
+   struct AnnotationLine {
+     DISALLOW_NEW();
+diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_item.h b/third_party/blink/renderer/core/layout/inline/logical_line_item.h
+index 65dd8f6..6c90ad7 100644
+--- a/third_party/blink/renderer/core/layout/inline/logical_line_item.h
++++ b/third_party/blink/renderer/core/layout/inline/logical_line_item.h
+@@ -299,7 +299,10 @@ class CORE_EXPORT LogicalLineItems : public GarbageCollected<LogicalLineItems> {
+   const LogicalLineItem& operator[](wtf_size_t i) const { return children_[i]; }
+ 
+   wtf_size_t size() const { return children_.size(); }
+-  void clear() { children_.clear(); }
++  void clear() {
++    children_.clear();
++    was_propagated_ = false;
++  }
+   bool IsEmpty() const { return children_.empty(); }
+   void ReserveInitialCapacity(unsigned capacity) {
+     children_.ReserveInitialCapacity(capacity);
+diff --git a/third_party/blink/renderer/core/layout/inline/offset_mapping.h b/third_party/blink/renderer/core/layout/inline/offset_mapping.h
+index 8616e20..3312035 100644
+--- a/third_party/blink/renderer/core/layout/inline/offset_mapping.h
++++ b/third_party/blink/renderer/core/layout/inline/offset_mapping.h
+@@ -46,6 +46,10 @@ class CORE_EXPORT OffsetMappingUnit {
+   DISALLOW_NEW();
+ 
+  public:
++  // Venetium for iOS: vectors of these are replaced as often as what layout
++  // returns.
++  using HeapSpace = LayoutResultSpace;
++
+   OffsetMappingUnit(OffsetMappingUnitType,
+                     const LayoutObject&,
+                     unsigned dom_start,
+@@ -111,6 +115,8 @@ class CORE_EXPORT OffsetMappingUnit {
+ // See design doc https://goo.gl/CJbxky for details.
+ class CORE_EXPORT OffsetMapping final : public GarbageCollected<OffsetMapping> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   using UnitVector = HeapVector<OffsetMappingUnit>;
+   using RangeMap =
+       HeapHashMap<Member<const Node>, std::pair<unsigned, unsigned>>;
+diff --git a/third_party/blink/renderer/core/layout/layout_result.h b/third_party/blink/renderer/core/layout/layout_result.h
+index ca0e82b..39a41d0 100644
+--- a/third_party/blink/renderer/core/layout/layout_result.h
++++ b/third_party/blink/renderer/core/layout/layout_result.h
+@@ -45,6 +45,8 @@ class LineBoxFragmentBuilder;
+ // LogicalFragment et al.
+ class CORE_EXPORT LayoutResult final : public GarbageCollected<LayoutResult> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   enum EStatus {
+     kSuccess = 0,
+     kBfcBlockOffsetResolved = 1,
+@@ -619,6 +621,8 @@ class CORE_EXPORT LayoutResult final : public GarbageCollected<LayoutResult> {
+ 
+   struct RareData final : public GarbageCollected<RareData> {
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     using BitField = ConcurrentlyReadBitField<uint16_t>;
+     using LineBoxBfcBlockOffsetIsSetFlag = BitField::DefineFirstValue<bool, 1>;
+     using OutOfFlowPositionedOffsetIsSetFlag =
+diff --git a/third_party/blink/renderer/core/layout/oof_positioned_node.h b/third_party/blink/renderer/core/layout/oof_positioned_node.h
+index d04eae3..145212e 100644
+--- a/third_party/blink/renderer/core/layout/oof_positioned_node.h
++++ b/third_party/blink/renderer/core/layout/oof_positioned_node.h
+@@ -177,6 +177,8 @@ class CORE_EXPORT OofPositionedNode {
+   DISALLOW_NEW();
+ 
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   OofPositionedNode(const BlockNode& node,
+                     const BlockBreakToken* break_token,
+                     const StaticPositionType& static_position,
+diff --git a/third_party/blink/renderer/core/layout/physical_fragment.h b/third_party/blink/renderer/core/layout/physical_fragment.h
+index 8d08c24..9e19f4f 100644
+--- a/third_party/blink/renderer/core/layout/physical_fragment.h
++++ b/third_party/blink/renderer/core/layout/physical_fragment.h
+@@ -63,6 +63,8 @@ using PhysicalOofPositionedNode =
+ // coordinate system.
+ class CORE_EXPORT PhysicalFragment : public GarbageCollected<PhysicalFragment> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   enum FragmentType {
+     kFragmentBox = 0,
+     kFragmentLineBox = 1,
+@@ -120,6 +122,8 @@ class CORE_EXPORT PhysicalFragment : public GarbageCollected<PhysicalFragment> {
+ 
+   struct PropagatedData : public GarbageCollected<PropagatedData> {
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     PropagatedData(const GCedHeapVector<SplitAxisItem<LayoutBoxModelObject>>*
+                        sticky_descendants,
+                    const GCedHeapVector<Member<Element>>* snap_areas,
+@@ -700,6 +704,8 @@ class CORE_EXPORT PhysicalFragment : public GarbageCollected<PhysicalFragment> {
+ 
+   class OofData : public GarbageCollected<OofData> {
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     virtual ~OofData() = default;
+     virtual void Trace(Visitor* visitor) const;
+     HeapVector<PhysicalOofPositionedNode>& OofPositionedDescendants() {
+diff --git a/third_party/blink/renderer/core/layout/physical_fragment_rare_data.h b/third_party/blink/renderer/core/layout/physical_fragment_rare_data.h
+index 867d0d7..ed45760 100644
+--- a/third_party/blink/renderer/core/layout/physical_fragment_rare_data.h
++++ b/third_party/blink/renderer/core/layout/physical_fragment_rare_data.h
+@@ -36,6 +36,8 @@ struct MathMLPaintInfo;
+ class PhysicalFragmentRareData
+     : public GarbageCollected<PhysicalFragmentRareData> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   explicit PhysicalFragmentRareData(wtf_size_t num_fields);
+   PhysicalFragmentRareData(const PhysicalRect* scrollable_overflow,
+                            const PhysicalBoxStrut* borders,
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/shape_result.cc b/third_party/blink/renderer/platform/fonts/shaping/shape_result.cc
+index 5267766..2b0acae 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/shape_result.cc
++++ b/third_party/blink/renderer/platform/fonts/shaping/shape_result.cc
+@@ -2189,6 +2189,15 @@ void ShapeResult::EnsurePositionData() const {
+   RecalcCharacterPositions();
+ }
+ 
++void ShapeResult::ForgetPositionData() const {
++  for (const ShapeResultCharacterData& data : character_position_) {
++    if (data.has_auto_spacing_after) {
++      return;
++    }
++  }
++  character_position_.clear();
++}
++
+ void ShapeResult::RecalcCharacterPositions() const {
+   DCHECK(!character_position_.empty());
+ 
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/shape_result.h b/third_party/blink/renderer/platform/fonts/shaping/shape_result.h
+index 3fc3ab2..7070287 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/shape_result.h
++++ b/third_party/blink/renderer/platform/fonts/shaping/shape_result.h
+@@ -130,6 +130,8 @@ typedef void (*GraphemeClusterCallback)(void* context,
+ 
+ class PLATFORM_EXPORT ShapeResult : public GarbageCollected<ShapeResult> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   ShapeResult(unsigned start_index, unsigned num_characters, TextDirection);
+   ShapeResult(const ShapeResult&);
+ 
+@@ -236,6 +238,11 @@ class PLATFORM_EXPORT ShapeResult : public GarbageCollected<ShapeResult> {
+ 
+   // Computes and caches a position data object as needed.
+   void EnsurePositionData() const;
++  // Venetium for iOS: gives the memory of that cache back, 8 bytes for each
++  // character. It is computed again by the next EnsurePositionData(). (Texts
++  // with `text-autospace` applied keep it: where they have spaces after a
++  // character is nowhere else.)
++  void ForgetPositionData() const;
+ 
+   const ShapeResultCharacterData& CharacterData(unsigned offset) const;
+   ShapeResultCharacterData& CharacterData(unsigned offset);
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/shape_result_run.h b/third_party/blink/renderer/platform/fonts/shaping/shape_result_run.h
+index 53aa33d..035aa25 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/shape_result_run.h
++++ b/third_party/blink/renderer/platform/fonts/shaping/shape_result_run.h
+@@ -55,6 +55,8 @@ class SimpleFontData;
+ struct PLATFORM_EXPORT ShapeResultRun final
+     : public GarbageCollected<ShapeResultRun> {
+  public:
++  using HeapSpace = InlineItemSpace;
++
+   ShapeResultRun(const SimpleFontData* font,
+                  hb_direction_t dir,
+                  CanvasRotationInVertical canvas_rotation,
+diff --git a/third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h b/third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h
+index f7bba1f..ec69300 100644
+--- a/third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h
++++ b/third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h
+@@ -72,6 +72,8 @@ class ShapeResult;
+ class PLATFORM_EXPORT ShapeResultView final
+     : public GarbageCollected<ShapeResultView> {
+  public:
++  using HeapSpace = LayoutResultSpace;
++
+   // Create a new ShapeResultView from a pre-defined list of segments.
+   // The segments list is assumed to be in logical order.
+   struct Segment {
+@@ -163,6 +165,8 @@ class PLATFORM_EXPORT ShapeResultView final
+     DISALLOW_NEW();
+ 
+    public:
++    using HeapSpace = LayoutResultSpace;
++
+     RunInfoPart(const ShapeResultRun* run,
+                 GlyphDataRange range,
+                 unsigned start_index,
+diff --git a/third_party/blink/renderer/platform/heap/collection_support/heap_vector_backing.h b/third_party/blink/renderer/platform/heap/collection_support/heap_vector_backing.h
+index 32a34f7..da01cd0 100644
+--- a/third_party/blink/renderer/platform/heap/collection_support/heap_vector_backing.h
++++ b/third_party/blink/renderer/platform/heap/collection_support/heap_vector_backing.h
+@@ -199,6 +199,16 @@ struct SpaceTrait<blink::HeapVectorBacking<T>> {
+   using Space = blink::CompactableHeapVectorBackingSpace;
+ };
+ 
++// Venetium for iOS: the others go where their elements' class says (see
++// garbage_collected.h).
++template <typename T>
++  requires(!blink::internal::CompactionTraits<
++               blink::HeapVectorBacking<T>>::SupportsCompaction() &&
++           requires { typename T::HeapSpace; })
++struct SpaceTrait<blink::HeapVectorBacking<T>> {
++  using Space = typename T::HeapSpace;
++};
++
+ // Custom allocation accounts for inlined storage of the actual elements of the
+ // backing array.
+ template <typename T>
+diff --git a/third_party/blink/renderer/platform/heap/custom_spaces.cc b/third_party/blink/renderer/platform/heap/custom_spaces.cc
+index 6d7dd5f..224fde2 100644
+--- a/third_party/blink/renderer/platform/heap/custom_spaces.cc
++++ b/third_party/blink/renderer/platform/heap/custom_spaces.cc
+@@ -23,6 +23,12 @@ constexpr cppgc::CustomSpaceIndex CSSValueSpace::kSpaceIndex;
+ // static
+ constexpr cppgc::CustomSpaceIndex LayoutObjectSpace::kSpaceIndex;
+ 
++// static
++constexpr cppgc::CustomSpaceIndex LayoutResultSpace::kSpaceIndex;
++
++// static
++constexpr cppgc::CustomSpaceIndex InlineItemSpace::kSpaceIndex;
++
+ // static
+ std::vector<std::unique_ptr<cppgc::CustomSpaceBase>>
+ CustomSpaces::CreateCustomSpaces() {
+@@ -32,6 +38,8 @@ CustomSpaces::CreateCustomSpaces() {
+   spaces.emplace_back(std::make_unique<NodeSpace>());
+   spaces.emplace_back(std::make_unique<CSSValueSpace>());
+   spaces.emplace_back(std::make_unique<LayoutObjectSpace>());
++  spaces.emplace_back(std::make_unique<LayoutResultSpace>());
++  spaces.emplace_back(std::make_unique<InlineItemSpace>());
+   return spaces;
+ }
+ 
+diff --git a/third_party/blink/renderer/platform/heap/custom_spaces.h b/third_party/blink/renderer/platform/heap/custom_spaces.h
+index ed3e2e3..979505a 100644
+--- a/third_party/blink/renderer/platform/heap/custom_spaces.h
++++ b/third_party/blink/renderer/platform/heap/custom_spaces.h
+@@ -49,6 +49,29 @@ class PLATFORM_EXPORT LayoutObjectSpace
+   static constexpr cppgc::CustomSpaceIndex kSpaceIndex = 4;
+ };
+ 
++// Venetium for iOS: a layout replaces its results and the text it shaped by
++// the ten thousand. In the regular spaces they lay among small objects that
++// live as long as their document, and left it pages with a few live objects
++// each: 45 of the 110 MB of a long article's heap. On pages of their own they
++// go together, and the pages are free again.
++//
++// A class goes to one of these spaces by `using HeapSpace = …;`, see
++// garbage_collected.h.
++
++// What layout returns: replaced by the next layout of the same box.
++class PLATFORM_EXPORT LayoutResultSpace
++    : public cppgc::CustomSpace<LayoutResultSpace> {
++ public:
++  static constexpr cppgc::CustomSpaceIndex kSpaceIndex = 5;
++};
++
++// Inline items and shaped text: replaced when a paragraph's text or style is.
++class PLATFORM_EXPORT InlineItemSpace
++    : public cppgc::CustomSpace<InlineItemSpace> {
++ public:
++  static constexpr cppgc::CustomSpaceIndex kSpaceIndex = 6;
++};
++
+ struct PLATFORM_EXPORT CustomSpaces final {
+   static std::vector<std::unique_ptr<cppgc::CustomSpaceBase>>
+   CreateCustomSpaces();
+diff --git a/third_party/blink/renderer/platform/heap/garbage_collected.h b/third_party/blink/renderer/platform/heap/garbage_collected.h
+index 7685682..c322c08 100644
+--- a/third_party/blink/renderer/platform/heap/garbage_collected.h
++++ b/third_party/blink/renderer/platform/heap/garbage_collected.h
+@@ -8,8 +8,10 @@
+ #include <type_traits>
+ 
+ #include "base/functional/unretained_traits.h"
++#include "third_party/blink/renderer/platform/heap/custom_spaces.h"
+ #include "third_party/blink/renderer/platform/heap/thread_state_storage.h"
+ #include "v8/include/cppgc/allocation.h"
++#include "v8/include/cppgc/custom-space.h"
+ #include "v8/include/cppgc/garbage-collected.h"
+ #include "v8/include/cppgc/liveness-broker.h"
+ #include "v8/include/cppgc/type-traits.h"
+@@ -17,6 +19,14 @@
+ namespace cppgc {
+ class LivenessBroker;
+ class Visitor;
++
++// Venetium for iOS: a class (and all that derive from it) names the space of
++// its objects itself, with a public `using HeapSpace = blink::…Space;`.
++template <typename T>
++  requires requires { typename T::HeapSpace; }
++struct SpaceTrait<T> {
++  using Space = typename T::HeapSpace;
++};
+ }  // namespace cppgc
+ 
+ namespace blink {

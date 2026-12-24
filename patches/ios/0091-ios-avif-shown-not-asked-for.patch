@@ -1,0 +1,43 @@
+diff --git a/third_party/blink/common/loader/network_utils.cc b/third_party/blink/common/loader/network_utils.cc
+index 67496c6..fdc7703 100644
+--- a/third_party/blink/common/loader/network_utils.cc
++++ b/third_party/blink/common/loader/network_utils.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/public/common/loader/network_utils.h"
+ 
+ #include "base/feature_list.h"
++#include "build/build_config.h"
+ #include "media/media_buildflags.h"
+ #include "net/http/http_request_headers.h"
+ #include "services/network/public/cpp/constants.h"
+@@ -36,7 +37,12 @@ bool AlwaysAccessNetwork(
+ }
+ 
+ const char* ImageAcceptHeader() {
+-#if BUILDFLAG(ENABLE_JXL_DECODER) && BUILDFLAG(ENABLE_DAV1D_DECODER)
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (AVIF is shown, but not asked for. It is an eighth smaller than WebP, and
++  // takes these processors two to four times as long to decode: for a video's
++  // thumbnail 20 to 40 ms more on an A5, which has two cores.)
++  return "image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
++#elif BUILDFLAG(ENABLE_JXL_DECODER) && BUILDFLAG(ENABLE_DAV1D_DECODER)
+   if (base::FeatureList::IsEnabled(features::kJXLImageFormat)) {
+     return "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/"
+            "*;q=0.8";
+diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_party/blink/renderer/core/html/html_image_element.cc
+index f6f6496..c05d17e 100644
+--- a/third_party/blink/renderer/core/html/html_image_element.cc
++++ b/third_party/blink/renderer/core/html/html_image_element.cc
+@@ -459,6 +459,12 @@ bool HTMLImageElement::SupportedImageType(
+   if (disabled_image_types && disabled_image_types->Contains(trimmed_type)) {
+     return false;
+   }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (The next <source> is a quicker one: see network_utils::ImageAcceptHeader.)
++  if (EqualIgnoringAsciiCase(trimmed_type, "image/avif")) {
++    return false;
++  }
++#endif
+   return MIMETypeRegistry::IsSupportedImagePrefixedMIMEType(trimmed_type);
+ }
+ 

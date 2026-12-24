@@ -1,0 +1,163 @@
+diff --git a/third_party/boringssl/BUILD.gn b/third_party/boringssl/BUILD.gn
+index 30aa77b..52649b6 100644
+--- a/third_party/boringssl/BUILD.gn
++++ b/third_party/boringssl/BUILD.gn
+@@ -142,6 +142,22 @@ if (is_msan) {
+   source_set("boringssl_asm") {
+     visibility = [ ":*" ]
+     sources = rebase_path(bcm_sources_asm + crypto_sources_asm, ".", "src")
++    if (is_ios && current_cpu == "arm") {
++      # What the Perl scripts make for Mach-O (their flavour "ios32"), which
++      # BoringSSL itself no longer keeps (tools/gen-boringssl-asm.sh).
++      sources += [
++        "src/gen/bcm/aesv8-armv7-apple.S",
++        "src/gen/bcm/armv4-mont-apple.S",
++        "src/gen/bcm/bsaes-armv7-apple.S",
++        "src/gen/crypto/chacha-armv4-apple.S",
++        "src/gen/bcm/ghash-armv4-apple.S",
++        "src/gen/bcm/ghashv8-armv7-apple.S",
++        "src/gen/bcm/sha1-armv4-large-apple.S",
++        "src/gen/bcm/sha256-armv4-apple.S",
++        "src/gen/bcm/sha512-armv4-apple.S",
++        "src/gen/bcm/vpaes-armv7-apple.S",
++      ]
++    }
+     include_dirs = [ "src/include" ]
+   }
+   source_set("test_support_asm") {
+diff --git a/third_party/boringssl/src/crypto/curve25519/asm/x25519-asm-arm.S b/third_party/boringssl/src/crypto/curve25519/asm/x25519-asm-arm.S
+index 5ce26cb..d020bf3 100644
+--- a/third_party/boringssl/src/crypto/curve25519/asm/x25519-asm-arm.S
++++ b/third_party/boringssl/src/crypto/curve25519/asm/x25519-asm-arm.S
+@@ -19,15 +19,29 @@
+ 
+ #include <openssl/asm_base.h>
+ 
+-#if !defined(OPENSSL_NO_ASM) && defined(OPENSSL_ARM) && defined(__ELF__)
++#if !defined(OPENSSL_NO_ASM) && defined(OPENSSL_ARM) && \
++    (defined(__ELF__) || defined(__APPLE__))
+ 
++#if defined(__APPLE__)
++// Mach-O (32-bit iOS): ARM code, an underscore before C's names and other
++// names of the directives.
++.syntax unified
++.code 32
++#define x25519_NEON _x25519_NEON
++.text
++#else
+ .fpu neon
+ .text
++#endif
+ .align 4
+ 
+ .global x25519_NEON
++#if defined(__APPLE__)
++.private_extern x25519_NEON
++#else
+ .hidden x25519_NEON
+ .type x25519_NEON, %function
++#endif
+ x25519_NEON:
+ vpush {q4,q5,q6,q7}
+ mov r12,sp
+diff --git a/third_party/boringssl/src/crypto/curve25519/internal.h b/third_party/boringssl/src/crypto/curve25519/internal.h
+index c3bc6fe..3d74cc5 100644
+--- a/third_party/boringssl/src/crypto/curve25519/internal.h
++++ b/third_party/boringssl/src/crypto/curve25519/internal.h
+@@ -21,7 +21,7 @@
+ 
+ BSSL_NAMESPACE_BEGIN
+ 
+-#if defined(OPENSSL_ARM) && !defined(OPENSSL_NO_ASM) && !defined(OPENSSL_APPLE)
++#if defined(OPENSSL_ARM) && !defined(OPENSSL_NO_ASM)
+ #define BORINGSSL_X25519_NEON
+ 
+ // x25519_NEON is defined in asm/x25519-arm.S.
+diff --git a/third_party/boringssl/src/crypto/poly1305/internal.h b/third_party/boringssl/src/crypto/poly1305/internal.h
+index 3909490..0ff27b8 100644
+--- a/third_party/boringssl/src/crypto/poly1305/internal.h
++++ b/third_party/boringssl/src/crypto/poly1305/internal.h
+@@ -21,7 +21,7 @@
+ 
+ BSSL_NAMESPACE_BEGIN
+ 
+-#if defined(OPENSSL_ARM) && !defined(OPENSSL_NO_ASM) && !defined(OPENSSL_APPLE)
++#if defined(OPENSSL_ARM) && !defined(OPENSSL_NO_ASM)
+ #define OPENSSL_POLY1305_NEON
+ 
+ void CRYPTO_poly1305_init_neon(poly1305_state *state, const uint8_t key[32]);
+diff --git a/third_party/boringssl/src/crypto/poly1305/poly1305_arm_asm.S b/third_party/boringssl/src/crypto/poly1305/poly1305_arm_asm.S
+index 619984e..a776dcf 100644
+--- a/third_party/boringssl/src/crypto/poly1305/poly1305_arm_asm.S
++++ b/third_party/boringssl/src/crypto/poly1305/poly1305_arm_asm.S
+@@ -1,6 +1,7 @@
+ #include <openssl/asm_base.h>
+ 
+-#if !defined(OPENSSL_NO_ASM) && defined(OPENSSL_ARM) && defined(__ELF__)
++#if !defined(OPENSSL_NO_ASM) && defined(OPENSSL_ARM) && \
++    (defined(__ELF__) || defined(__APPLE__))
+ 
+ # This implementation was taken from the public domain, neon2 version in
+ # SUPERCOP by D. J. Bernstein and Peter Schwabe.
+@@ -50,8 +51,18 @@
+ # qhasm: reg128 caller_q7
+ 
+ # qhasm: startcode
++#if defined(__APPLE__)
++// Mach-O (32-bit iOS): ARM code, an underscore before C's names and other
++// names of the directives.
++.syntax unified
++.code 32
++#define openssl_poly1305_neon2_blocks _openssl_poly1305_neon2_blocks
++#define openssl_poly1305_neon2_addmulmod _openssl_poly1305_neon2_addmulmod
++.text
++#else
+ .fpu neon
+ .text
++#endif
+ 
+ # qhasm: reg128 r0
+ 
+@@ -156,8 +167,12 @@
+ # qhasm: qpushenter crypto_onetimeauth_poly1305_neon2_blocks
+ .align 4
+ .global openssl_poly1305_neon2_blocks
++#if defined(__APPLE__)
++.private_extern openssl_poly1305_neon2_blocks
++#else
+ .hidden openssl_poly1305_neon2_blocks
+ .type openssl_poly1305_neon2_blocks STT_FUNC
++#endif
+ openssl_poly1305_neon2_blocks:
+ vpush {q4,q5,q6,q7}
+ mov r12,sp
+@@ -1615,8 +1630,12 @@ bx lr
+ # qhasm: enter crypto_onetimeauth_poly1305_neon2_addmulmod
+ .align 2
+ .global openssl_poly1305_neon2_addmulmod
++#if defined(__APPLE__)
++.private_extern openssl_poly1305_neon2_addmulmod
++#else
+ .hidden openssl_poly1305_neon2_addmulmod
+ .type openssl_poly1305_neon2_addmulmod STT_FUNC
++#endif
+ openssl_poly1305_neon2_addmulmod:
+ sub sp,sp,#0
+ 
+diff --git a/third_party/boringssl/src/include/openssl/target.h b/third_party/boringssl/src/include/openssl/target.h
+index 2c03389..d2651fd 100644
+--- a/third_party/boringssl/src/include/openssl/target.h
++++ b/third_party/boringssl/src/include/openssl/target.h
+@@ -210,12 +210,6 @@
+ #endif
+ #endif
+ 
+-// Disable 32-bit Arm assembly on Apple platforms. The last iOS version that
+-// supported 32-bit Arm was iOS 10.
+-#if defined(OPENSSL_APPLE) && defined(OPENSSL_ARM)
+-#define OPENSSL_ASM_INCOMPATIBLE
+-#endif
+-
+ #if defined(OPENSSL_ASM_INCOMPATIBLE)
+ #undef OPENSSL_ASM_INCOMPATIBLE
+ #if !defined(OPENSSL_NO_ASM)

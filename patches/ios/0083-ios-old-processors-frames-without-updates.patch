@@ -1,0 +1,521 @@
+diff --git a/cc/trees/layer_tree_host.cc b/cc/trees/layer_tree_host.cc
+index 4a740ff..94ef96e 100644
+--- a/cc/trees/layer_tree_host.cc
++++ b/cc/trees/layer_tree_host.cc
+@@ -344,6 +344,7 @@ std::unique_ptr<EventsMetricsManager::ScopedMonitor>
+ LayerTreeHost::GetScopedEventMetricsMonitor(
+     EventsMetricsManager::ScopedMonitor::DoneCallback done_callback) {
+   DCHECK(IsMainThread());
++  ProxyMain::DoNotHoldFrames();
+   return events_metrics_manager_.GetScopedMonitor(std::move(done_callback));
+ }
+ 
+diff --git a/cc/trees/proxy_main.cc b/cc/trees/proxy_main.cc
+index a88279f..4eeedda 100644
+--- a/cc/trees/proxy_main.cc
++++ b/cc/trees/proxy_main.cc
+@@ -10,7 +10,9 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/metrics/field_trial_params.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notimplemented.h"
+ #include "base/profiler/sample_metadata.h"
+@@ -21,6 +23,7 @@
+ #include "base/trace_event/trace_id_helper.h"
+ #include "base/trace_event/traced_value.h"
+ #include "base/types/optional_ref.h"
++#include "build/build_config.h"
+ #include "cc/base/completion_event.h"
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+@@ -28,6 +31,7 @@
+ #include "cc/paint/paint_worklet_layer_painter.h"
+ #include "cc/resources/ui_resource_manager.h"
+ #include "cc/scheduler/commit_earlyout_reason.h"
++#include "cc/trees/compositor_commit_data.h"
+ #include "cc/trees/latency_info_swap_promise.h"
+ #include "cc/trees/layer_tree_frame_sink.h"
+ #include "cc/trees/layer_tree_host.h"
+@@ -44,8 +48,91 @@
+ #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+ #include "third_party/perfetto/include/perfetto/tracing/track.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
++
+ namespace cc {
+ 
++namespace {
++
++// Many a page asks for frames all the time, and nothing on the screen changes
++// in most of them: a carousel's timer that measures its pictures fifty times a
++// second, an animation far below what is in sight, a script that looks at every
++// frame where the page is. Each such frame still has its style, layout, paint
++// and intersections looked at, and takes an old processor 10 to 70 ms: all the
++// time of the page's thread. So after a few of them close upon one another the
++// next have to wait: four times as long as the last one took, within limits.
++// One that does change something ends it, and so does the user's input: nothing
++// waits for a second after.
++BASE_FEATURE(kHoldFramesWithoutUpdates,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
++// The shortest wait (the longest is twice that); 0: what goes for the
++// processor's endless animations.
++BASE_FEATURE_PARAM(base::TimeDelta,
++                   kHoldFramesWithoutUpdatesFor,
++                   &kHoldFramesWithoutUpdates,
++                   "pause",
++                   base::TimeDelta());
++
++// After how many frames without updates, close upon one another, the next is
++// held.
++constexpr int kFramesBeforeHold = 3;
++// Where scripts ask for them by requestAnimationFrame(), by which some also do
++// their work in parts, and where animations do: after how much time filled with
++// such frames lately. One with updates makes up for some of it, so what takes
++// three steps a second or more is left alone.
++constexpr base::TimeDelta kInVainBeforeHoldOfScripts = base::Seconds(2);
++constexpr base::TimeDelta kInVainMadeUpForByUpdate = base::Milliseconds(330);
++// A clock, a cursor that blinks, a slow game's steps: what changes at regular
++// times is not to come late. From a little before it is due until a little
++// after, frames come as they are asked for.
++constexpr base::TimeDelta kBeforeUpdateIsDue = base::Milliseconds(40);
++constexpr base::TimeDelta kAfterUpdateWasDue = base::Milliseconds(60);
++// A script that counts its frames, instead of looking at the clock, would slow
++// down. That shows: there were as many frames without updates as before the
++// last update (some, at least), and they took longer. Then nothing that scripts
++// ask for is held for a while.
++constexpr int kFramesOfOneThatCounts = 8;
++constexpr base::TimeDelta kNoHoldOfOneThatCounts = base::Minutes(5);
++constexpr base::TimeDelta kNoHoldAfterInput = base::Seconds(1);
++
++base::TimeDelta ShortestHold() {
++  static const base::TimeDelta hold = [] {
++    if (!base::FeatureList::IsEnabled(kHoldFramesWithoutUpdates)) {
++      return base::TimeDelta();
++    }
++    base::TimeDelta pause = kHoldFramesWithoutUpdatesFor.Get();
++#if BUILDFLAG(IS_IOS)
++    if (pause.is_zero()) {
++      pause = base::ios::OrnamentPauseOnPageThread();
++    }
++#endif
++    return pause;
++  }();
++  return hold;
++}
++
++// Until when frames are not to be held, of whichever page: one is in sight.
++base::TimeTicks& NoHoldUntil() {
++  static base::TimeTicks time;
++  return time;
++}
++
++// The one that holds a request now, if any does.
++ProxyMain*& HoldingProxy() {
++  static ProxyMain* proxy = nullptr;
++  return proxy;
++}
++
++}  // namespace
++
+ ProxyMain::ProxyMain(LayerTreeHost* layer_tree_host,
+                      TaskRunnerProvider* task_runner_provider)
+     : layer_tree_host_(layer_tree_host),
+@@ -87,6 +174,18 @@ void ProxyMain::DestroyProxyImplOnImplThread(
+   completion_event->Signal();
+ }
+ 
++// static
++void ProxyMain::DoNotHoldFrames() {
++  if (ShortestHold().is_zero()) {
++    return;
++  }
++  NoHoldUntil() = base::TimeTicks::Now() + kNoHoldAfterInput;
++  // What the input changes may have its frame asked for already.
++  if (ProxyMain* proxy = HoldingProxy()) {
++    proxy->SendHeldAnimateRequest();
++  }
++}
++
+ void ProxyMain::BeginMainFrameNotExpectedSoon() {
+   TRACE_EVENT0("cc", "ProxyMain::BeginMainFrameNotExpectedSoon");
+   DCHECK(IsMainThread());
+@@ -294,6 +393,17 @@ void ProxyMain::BeginMainFrame(
+       std::max(final_pipeline_stage_, deferred_final_pipeline_stage_);
+   deferred_final_pipeline_stage_ = NO_PIPELINE_STAGE;
+ 
++  // This frame is also the one that held requests asked for.
++  StopHoldAnimateTimer();
++  held_animate_reasons_.reset();
++  is_in_main_frame_ = true;
++  if (const CompositorCommitData* data =
++          begin_main_frame_state->commit_data.get();
++      data && (!data->scrolls.empty() || data->is_scroll_active ||
++               data->is_pinch_gesture_active)) {
++    DoNotHoldFrames();
++  }
++
+   current_pipeline_stage_ = ANIMATE_PIPELINE_STAGE;
+ 
+   // Check now if we should stop deferring commits due to a timeout. We
+@@ -360,6 +470,8 @@ void ProxyMain::BeginMainFrame(
+   if (skip_commit) {
+     current_pipeline_stage_ = NO_PIPELINE_STAGE;
+     layer_tree_host_->DidBeginMainFrame();
++    // (Whether anything changed is not known.)
++    DidFinishMainFrame(begin_main_frame_start_time, /*has_updates=*/true);
+     TRACE_EVENT("cc,benchmark", "MainFrameAborted",
+                 [&](perfetto::EventContext ctx) {
+                   auto* pipeline = EmitMainFramePipelineStep(
+@@ -452,6 +564,7 @@ void ProxyMain::BeginMainFrame(
+   } else {
+     completion_event->Signal();
+     layer_tree_host_->DidBeginMainFrame();
++    DidFinishMainFrame(begin_main_frame_start_time, /*has_updates=*/false);
+     TRACE_EVENT_INSTANT("cc,raf_investigation", "EarlyOut_NoUpdates");
+     TRACE_EVENT("cc,benchmark", "MainFrameAborted",
+                 [&](perfetto::EventContext ctx) {
+@@ -543,6 +656,7 @@ void ProxyMain::BeginMainFrame(
+   // there are some scenarios where the post lifecycle steps are run above, via
+   // WillBeginImplCommit.
+   layer_tree_host_->DidBeginMainFrame();
++  DidFinishMainFrame(begin_main_frame_start_time, /*has_updates=*/true);
+   if (blocking)
+     layer_tree_host_->CommitComplete(source_frame_number, commit_timestamps);
+   layer_tree_host_->RecordEndOfFrameMetrics(
+@@ -629,6 +743,8 @@ void ProxyMain::SetLayerTreeFrameSink(
+ 
+ void ProxyMain::SetVisible(bool visible) {
+   TRACE_EVENT1("cc", "ProxyMain::SetVisible", "visible", visible);
++  frames_without_updates_ = 0;
++  time_in_vain_lately_ = base::TimeDelta();
+   ImplThreadTaskRunner()->PostTask(
+       FROM_HERE, base::BindOnce(&ProxyImpl::SetVisibleOnImpl,
+                                 base::Unretained(proxy_impl_.get()), visible));
+@@ -641,8 +757,138 @@ void ProxyMain::SetShouldWarmUp() {
+                                 base::Unretained(proxy_impl_.get())));
+ }
+ 
++bool ProxyMain::HoldAnimateRequest(BeginMainFrameReason reason) {
++  if (reason == BeginMainFrameReason::kCSSAnimation) {
++    // An animation or a transition begins, and its first frame may well show
++    // what was there before.
++    frames_without_updates_ = 0;
++    return false;
++  }
++  if (frames_without_updates_ < kFramesBeforeHold ||
++      // Asked for already.
++      max_requested_pipeline_stage_ != NO_PIPELINE_STAGE) {
++    return false;
++  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  switch (reason) {
++    case BeginMainFrameReason::kScroll:
++    case BeginMainFrameReason::kInput:
++      return false;
++    case BeginMainFrameReason::kRAF:
++    case BeginMainFrameReason::kServiceScriptedAnimations:
++      if (time_in_vain_lately_ < kInVainBeforeHoldOfScripts ||
++          now < no_hold_of_scripts_until_) {
++        return false;
++      }
++      break;
++    default:
++      break;
++  }
++  if (now < NoHoldUntil()) {
++    return false;
++  }
++  if (!is_in_main_frame_) {
++    if (now >= hold_animate_until_) {
++      return false;
++    }
++    if (!hold_animate_timer_.IsRunning()) {
++      StartHoldAnimateTimer(hold_animate_until_ - now);
++    }
++  }
++  held_animate_reasons_.set(static_cast<int>(reason));
++  return true;
++}
++
++void ProxyMain::StartHoldAnimateTimer(base::TimeDelta delay) {
++  hold_animate_timer_.SetTaskRunner(
++      task_runner_provider_->MainThreadTaskRunner());
++  hold_animate_timer_.Start(FROM_HERE, delay, this,
++                            &ProxyMain::SendHeldAnimateRequest);
++  HoldingProxy() = this;
++  has_held_since_update_ = true;
++}
++
++void ProxyMain::StopHoldAnimateTimer() {
++  hold_animate_timer_.Stop();
++  if (HoldingProxy() == this) {
++    HoldingProxy() = nullptr;
++  }
++}
++
++void ProxyMain::SendHeldAnimateRequest() {
++  StopHoldAnimateTimer();
++  if (held_animate_reasons_.none()) {
++    return;
++  }
++  begin_main_frame_reason_ |= held_animate_reasons_;
++  held_animate_reasons_.reset();
++  next_frame_was_held_ = true;
++  SetNeedsAnimate(BeginMainFrameReason::kOther, /*urgent=*/false);
++}
++
++void ProxyMain::DidFinishMainFrame(base::TimeTicks start_time,
++                                   bool has_updates) {
++  is_in_main_frame_ = false;
++  const bool was_held = std::exchange(next_frame_was_held_, false);
++  const base::TimeDelta shortest = ShortestHold();
++  if (shortest.is_zero()) {
++    return;
++  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  const base::TimeTicks last_end = std::exchange(last_main_frame_end_, now);
++  if (has_updates) {
++    const base::TimeDelta interval = start_time - last_update_;
++    if (has_held_since_update_ &&
++        frames_since_update_ >= kFramesOfOneThatCounts &&
++        frames_since_update_ == frames_between_updates_ &&
++        interval > update_interval_ * 1.25 + kBeforeUpdateIsDue) {
++      no_hold_of_scripts_until_ = now + kNoHoldOfOneThatCounts;
++    }
++    last_update_ = start_time;
++    update_interval_ = interval;
++    frames_between_updates_ = std::exchange(frames_since_update_, 0);
++    has_held_since_update_ = false;
++    frames_without_updates_ = 0;
++    time_in_vain_lately_ = std::max(
++        time_in_vain_lately_ - kInVainMadeUpForByUpdate, base::TimeDelta());
++    SendHeldAnimateRequest();
++    return;
++  }
++
++  ++frames_since_update_;
++  base::TimeDelta hold =
++      std::clamp((now - start_time) * 4, shortest, shortest * 2);
++  if (const base::TimeDelta pause = start_time - last_end;
++      was_held || pause < hold) {
++    ++frames_without_updates_;
++    time_in_vain_lately_ =
++        std::min(time_in_vain_lately_ + (now - last_end),
++                 kInVainBeforeHoldOfScripts + 2 * kInVainMadeUpForByUpdate);
++  } else {
++    // They come no more often than they would if they were held.
++    frames_without_updates_ = 0;
++    time_in_vain_lately_ =
++        std::max(time_in_vain_lately_ - pause, base::TimeDelta());
++  }
++  const base::TimeTicks due = last_update_ + update_interval_;
++  if (now < due - kBeforeUpdateIsDue) {
++    hold = std::min(hold, due - kBeforeUpdateIsDue - now);
++  } else if (now < due + kAfterUpdateWasDue) {
++    hold = base::TimeDelta();
++  }
++  hold_animate_until_ = now + hold;
++  if (hold.is_zero() || now < NoHoldUntil()) {
++    SendHeldAnimateRequest();
++  } else if (held_animate_reasons_.any()) {
++    StartHoldAnimateTimer(hold);
++  }
++}
++
+ void ProxyMain::SetNeedsAnimate(BeginMainFrameReason reason, bool urgent) {
+   DCHECK(IsMainThread());
++  if (!urgent && HoldAnimateRequest(reason)) {
++    return;
++  }
+   needs_begin_main_frame_ = true;
+   set_begin_main_frame_reason(reason);
+   if (SendCommitRequestToImplThreadIfNeeded(reason, ANIMATE_PIPELINE_STAGE,
+@@ -876,6 +1122,8 @@ void ProxyMain::Stop() {
+   }
+ 
+   weak_factory_.InvalidateWeakPtrs();
++  StopHoldAnimateTimer();
++  held_animate_reasons_.reset();
+   layer_tree_host_ = nullptr;
+   started_ = false;
+ }
+diff --git a/cc/trees/proxy_main.h b/cc/trees/proxy_main.h
+index d5931f8..a610684 100644
+--- a/cc/trees/proxy_main.h
++++ b/cc/trees/proxy_main.h
+@@ -11,6 +11,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "base/types/optional_ref.h"
+ #include "cc/cc_export.h"
+ #include "cc/input/browser_controls_offset_tag_modifications.h"
+@@ -52,6 +53,10 @@ class CC_EXPORT ProxyMain : public Proxy {
+     COMMIT_PIPELINE_STAGE,
+   };
+ 
++  // The user's input, and frames that a canvas sends the screen by itself, past
++  // the page's: for a second no main frame is held back (see the .cc file).
++  static void DoNotHoldFrames();
++
+   void BeginMainFrameNotExpectedSoon();
+   void BeginMainFrameNotExpectedUntil(base::TimeTicks time);
+   void DidCommitAndDrawFrame(int source_frame_number);
+@@ -148,6 +153,16 @@ class CC_EXPORT ProxyMain : public Proxy {
+   bool SendCommitRequestToImplThreadIfNeeded(BeginMainFrameReason reason,
+                                              CommitPipelineStage required_stage,
+                                              bool urgent);
++  // Main frames that changed nothing on the screen, one after the other, are
++  // given some time in between (see the .cc file). Returns whether the request
++  // is to wait; it is sent when its time has come, unless a frame made for
++  // something else takes it along.
++  bool HoldAnimateRequest(BeginMainFrameReason reason);
++  void SendHeldAnimateRequest();
++  void StartHoldAnimateTimer(base::TimeDelta delay);
++  void StopHoldAnimateTimer();
++  void DidFinishMainFrame(base::TimeTicks start_time, bool has_updates);
++
+   // Indicates whether the main thread needs a BeginMainFrame callback in order
+   // to make progress.
+   bool BeginFrameNeeded() const;
+@@ -197,6 +212,29 @@ class CC_EXPORT ProxyMain : public Proxy {
+   // request became urgent.
+   bool has_sent_urgent_commit_request_ = false;
+ 
++  // Main frames that changed nothing: how many there were, one close upon the
++  // other, since one that did; how much time they filled lately, more or less;
++  // until when the next is to wait; and whether the next did wait.
++  int frames_without_updates_ = 0;
++  base::TimeDelta time_in_vain_lately_;
++  base::TimeTicks last_main_frame_end_;
++  base::TimeTicks hold_animate_until_;
++  bool next_frame_was_held_ = false;
++  // When one last changed something, how long after the one before it, and how
++  // many there were in between that did not; and since then: how many, and
++  // whether any request had to wait.
++  base::TimeTicks last_update_;
++  base::TimeDelta update_interval_;
++  int frames_between_updates_ = 0;
++  int frames_since_update_ = 0;
++  bool has_held_since_update_ = false;
++  base::TimeTicks no_hold_of_scripts_until_;
++  // The reasons of the requests that wait, if any, for a frame that is being
++  // made to end, or for `hold_animate_timer_`.
++  std::bitset<BeginMainFrameReasonSize> held_animate_reasons_;
++  bool is_in_main_frame_ = false;
++  base::OneShotTimer hold_animate_timer_;
++
+   // Set when the Proxy is started using Proxy::Start() and reset when it is
+   // stopped using Proxy::Stop().
+   bool started_;
+diff --git a/third_party/blink/renderer/core/animation/animation_timeline.cc b/third_party/blink/renderer/core/animation/animation_timeline.cc
+index f1fd8fa..bfb4fe7 100644
+--- a/third_party/blink/renderer/core/animation/animation_timeline.cc
++++ b/third_party/blink/renderer/core/animation/animation_timeline.cc
+@@ -190,8 +190,10 @@ void AnimationTimeline::SetOutdatedAnimation(Animation* animation) {
+ }
+ 
+ void AnimationTimeline::ScheduleServiceOnNextFrame() {
+-  if (document_->View())
+-    document_->View()->ScheduleAnimation();
++  if (document_->View()) {
++    document_->View()->ScheduleAnimation(
++        cc::BeginMainFrameReason::kServiceScriptedAnimations);
++  }
+ }
+ 
+ Animation* AnimationTimeline::Play(AnimationEffect* child,
+diff --git a/third_party/blink/renderer/core/dom/scripted_animation_controller.cc b/third_party/blink/renderer/core/dom/scripted_animation_controller.cc
+index 37d9445..602c234 100644
+--- a/third_party/blink/renderer/core/dom/scripted_animation_controller.cc
++++ b/third_party/blink/renderer/core/dom/scripted_animation_controller.cc
+@@ -94,7 +94,7 @@ void ScriptedAnimationController::DispatchMediaQueryListEventsAndCallbacks() {
+ void ScriptedAnimationController::ScheduleVideoFrameCallbacksExecution(
+     ExecuteVfcCallback execute_vfc_callback) {
+   vfc_execution_queue_.push_back(std::move(execute_vfc_callback));
+-  ScheduleAnimationIfNeeded();
++  ScheduleAnimationIfNeeded(cc::BeginMainFrameReason::kRAF);
+ }
+ 
+ ScriptedAnimationController::CallbackId
+diff --git a/third_party/blink/renderer/platform/graphics/canvas_resource_dispatcher.cc b/third_party/blink/renderer/platform/graphics/canvas_resource_dispatcher.cc
+index 4e9c571..3b20fac 100644
+--- a/third_party/blink/renderer/platform/graphics/canvas_resource_dispatcher.cc
++++ b/third_party/blink/renderer/platform/graphics/canvas_resource_dispatcher.cc
+@@ -8,6 +8,7 @@
+ 
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/trace_event/trace_event.h"
++#include "cc/trees/proxy_main.h"
+ #include "components/viz/common/quads/compositor_frame.h"
+ #include "components/viz/common/quads/texture_draw_quad.h"
+ #include "components/viz/common/resources/release_callback.h"
+@@ -27,6 +28,7 @@
+ #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+ #include "third_party/blink/renderer/platform/wtf/cross_thread_copier_base.h"
+ #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
+ #include "ui/gfx/geometry/point_f.h"
+ #include "ui/gfx/geometry/size_f.h"
+ #include "ui/gfx/mojom/presentation_feedback.mojom-blink.h"
+@@ -92,6 +94,9 @@ static void UpdatePlaceholderImage(
+       OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(
+           placeholder_canvas_id);
+   if (placeholder_canvas) {
++    // (A worker's, drawn for the page's own frames, may be: to those nothing
++    // changes.)
++    cc::ProxyMain::DoNotHoldFrames();
+     placeholder_canvas->SetOffscreenCanvasResource(std::move(canvas_resource));
+     task_runner->PostTask(
+         FROM_HERE,
+@@ -176,6 +181,11 @@ void CanvasResourceDispatcher::DispatchFrame(
+     return;
+   }
+ 
++  if (IsMainThread()) {
++    // (To the page's own frames nothing changes.)
++    cc::ProxyMain::DoNotHoldFrames();
++  }
++
+   viz::CompositorFrame frame;
+   PrepareFrame(std::move(exported_resource), damage_rect, is_opaque, &frame);
+ 
+diff --git a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+index bc3251c..7611d1d 100644
+--- a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
++++ b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+@@ -17,6 +17,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "cc/base/features.h"
+ #include "cc/metrics/event_metrics.h"
++#include "cc/trees/proxy_main.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
+ #include "third_party/blink/public/common/input/web_gesture_event.h"
+@@ -42,7 +43,12 @@ class QueuedClosure : public MainThreadEventQueueTask {
+ 
+   bool IsWebInputEvent() const override { return false; }
+ 
+-  void Dispatch(MainThreadEventQueue*) override { std::move(closure_).Run(); }
++  void Dispatch(MainThreadEventQueue*) override {
++    // The keyboard's text, editing commands, handles of the selection: they are
++    // input as well.
++    cc::ProxyMain::DoNotHoldFrames();
++    std::move(closure_).Run();
++  }
+ 
+  private:
+   base::OnceClosure closure_;

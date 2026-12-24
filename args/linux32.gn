@@ -1,0 +1,71 @@
+# Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
+# The same engine as a 32-bit Linux program with Chromium's checks (DCHECKs) on:
+# content_shell and the unit tests, on the build machine, without a device
+# (docs/PORTING-IOS.md, "Without a device"). As out/linux32/args.gn.
+#
+# Pointers have an iOS device's size, so Blink's objects have too. What is
+# compiled for iOS only is not in it.
+
+target_os = "linux"
+target_cpu = "x86"
+is_debug = false
+dcheck_always_on = true
+is_component_build = false
+is_official_build = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+treat_warnings_as_errors = false
+clang_use_chrome_plugins = false
+use_siso = false
+chrome_pgo_phase = 0
+use_thin_lto = false
+use_ozone = true
+ozone_auto_platforms = false
+ozone_platform = "headless"
+ozone_platform_headless = true
+use_gtk = false
+use_cups = false
+use_dbus = false
+use_pulseaudio = false
+use_alsa = false
+use_udev = false
+use_kerberos = false
+use_glib = false
+use_vaapi = false
+use_libpci = false
+v8_enable_sandbox = false
+cppgc_enable_caged_heap = false
+use_v8_context_snapshot = false
+enable_pdf = true
+enable_printing = true
+use_dawn = false
+skia_use_dawn = false
+webnn_use_tflite = false
+webnn_use_litert = false
+media_use_ffmpeg = true
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+content_shell_web_tests = false
+use_crash_key_stubs = true
+enable_gwp_asan_malloc = false
+enable_gwp_asan_partitionalloc = false
+base_test_trace_processor = false
+enable_backup_ref_ptr_support = false
+optional_trace_events_enabled = false
+enable_vulkan = false
+angle_enable_vulkan = false
+angle_enable_swiftshader = false
+angle_enable_vulkan_validation_layers = false
+enable_swiftshader = false
+enable_swiftshader_vulkan = false
+build_tflite_with_xnnpack = false
+use_qt5 = false
+use_qt6 = false
+cppgc_enable_verify_heap = true
+dawn_enable_vulkan = false
+dawn_enable_vulkan_loader = false
+dawn_enable_vulkan_validation_layers = false
+dawn_use_swiftshader = false
+content_shell_crash_reporter = false
+media_use_openh264 = false

@@ -1,0 +1,158 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/time/time_apple.mm b/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/time/time_apple.mm
+index 989adb8..4d7025c 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/time/time_apple.mm
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/time/time_apple.mm
+@@ -11,6 +11,8 @@
+ #include <sys/time.h>
+ #include <sys/types.h>
+ 
++#include <atomic>
++
+ #include <cstddef>
+ #include <cstdint>
+ #include <ctime>
+@@ -42,10 +44,43 @@ mach_timebase_info_data_t* MachTimebaseInfo() {
+   return &timebase_info;
+ }
+ 
++#if defined(__arm__)
++// Every 32-bit iOS device's clock ticks 24 million times a second. Its time
++// is asked for many thousand times a second, and in general the conversion
++// below is three divisions of 64-bit numbers, each a call into a library here,
++// of some hundred cycles; so is one by 24, where the compiler goes for size
++// (which it does with a function the PGO profile does not know). This is the
++// high half of the product with 2^68 / 24, rounded up: exact for all of them.
++constexpr uint64_t DivideBy24(uint64_t ticks) {
++  constexpr uint64_t kLow = 0xaaaaaaab;
++  constexpr uint64_t kHigh = 0xaaaaaaaa;
++  const uint64_t low = ticks & 0xffffffff;
++  const uint64_t high = ticks >> 32;
++  const uint64_t a = high * kLow + ((low * kLow) >> 32);
++  const uint64_t b = low * kHigh + (a & 0xffffffff);
++  return (high * kHigh + (a >> 32) + (b >> 32)) >> 4;
++}
++static_assert(DivideBy24(0) == 0 && DivideBy24(23) == 0 &&
++              DivideBy24(24) == 1 && DivideBy24(~uint64_t{0}) == ~uint64_t{0} / 24);
++
++// (False until the first conversion.)
++constinit std::atomic<bool> g_ticks_at_24_mhz = false;
++#endif
++
+ int64_t MachTimeToMicroseconds(uint64_t mach_time) {
++#if defined(__arm__)
++  if (g_ticks_at_24_mhz.load(std::memory_order_relaxed)) [[likely]] {
++    return static_cast<int64_t>(DivideBy24(mach_time));
++  }
++#endif
+   // timebase_info gives us the conversion factor between absolute time tick
+   // units and nanoseconds.
+   mach_timebase_info_data_t* timebase_info = MachTimebaseInfo();
++#if defined(__arm__)
++  if (timebase_info->numer == 125 && timebase_info->denom == 3) {
++    g_ticks_at_24_mhz.store(true, std::memory_order_relaxed);
++  }
++#endif
+ 
+   // Take the fast path when the conversion is 1:1. The result will for sure fit
+   // into an int_64 because we're going from nanoseconds to microseconds.
+diff --git a/base/time/time_apple.mm b/base/time/time_apple.mm
+index 1abed25..ee41e16 100644
+--- a/base/time/time_apple.mm
++++ b/base/time/time_apple.mm
+@@ -14,6 +14,8 @@
+ #include <sys/types.h>
+ #include <time.h>
+ 
++#include <atomic>
++
+ #include "base/apple/mach_logging.h"
+ #include "base/apple/scoped_cftyperef.h"
+ #include "base/apple/scoped_mach_port.h"
+@@ -37,10 +39,43 @@ mach_timebase_info_data_t* MachTimebaseInfo() {
+   return &timebase_info;
+ }
+ 
++#if defined(ARCH_CPU_ARMEL)
++// Every 32-bit iOS device's clock ticks 24 million times a second. Its time
++// is asked for many thousand times a second, and in general the conversion
++// below is three divisions of 64-bit numbers, each a call into a library here,
++// of some hundred cycles; so is one by 24, where the compiler goes for size
++// (which it does with a function the PGO profile does not know). This is the
++// high half of the product with 2^68 / 24, rounded up: exact for all of them.
++constexpr uint64_t DivideBy24(uint64_t ticks) {
++  constexpr uint64_t kLow = 0xaaaaaaab;
++  constexpr uint64_t kHigh = 0xaaaaaaaa;
++  const uint64_t low = ticks & 0xffffffff;
++  const uint64_t high = ticks >> 32;
++  const uint64_t a = high * kLow + ((low * kLow) >> 32);
++  const uint64_t b = low * kHigh + (a & 0xffffffff);
++  return (high * kHigh + (a >> 32) + (b >> 32)) >> 4;
++}
++static_assert(DivideBy24(0) == 0 && DivideBy24(23) == 0 &&
++              DivideBy24(24) == 1 && DivideBy24(~uint64_t{0}) == ~uint64_t{0} / 24);
++
++// (False until the first conversion.)
++constinit std::atomic<bool> g_ticks_at_24_mhz = false;
++#endif
++
+ int64_t MachTimeToMicroseconds(uint64_t mach_time) {
++#if defined(ARCH_CPU_ARMEL)
++  if (g_ticks_at_24_mhz.load(std::memory_order_relaxed)) [[likely]] {
++    return static_cast<int64_t>(DivideBy24(mach_time));
++  }
++#endif
+   // timebase_info gives us the conversion factor between absolute time tick
+   // units and nanoseconds.
+   mach_timebase_info_data_t* timebase_info = MachTimebaseInfo();
++#if defined(ARCH_CPU_ARMEL)
++  if (timebase_info->numer == 125 && timebase_info->denom == 3) {
++    g_ticks_at_24_mhz.store(true, std::memory_order_relaxed);
++  }
++#endif
+ 
+   // Take the fast path when the conversion is 1:1. The result will for sure fit
+   // into an int_64 because we're going from nanoseconds to microseconds.
+@@ -168,8 +203,14 @@ TimeTicks TimeTicksNowIgnoringOverride() {
+ }
+ 
+ TimeTicks TimeTicksLowResolutionNowIgnoringOverride() {
++#if defined(ARCH_CPU_ARMEL)
++  // (Nanoseconds, below, taken for ticks; and before iOS 10 this clock is
++  // made of mach_absolute_time, no quicker.)
++  return TimeTicksNowIgnoringOverride();
++#else
+   return TimeTicks() + Microseconds(MachTimeToMicroseconds(
+                            clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW_APPROX)));
++#endif
+ }
+ }  // namespace subtle
+ 
+diff --git a/v8/src/base/platform/time.cc b/v8/src/base/platform/time.cc
+index 8c824e3..8a469a9 100644
+--- a/v8/src/base/platform/time.cc
++++ b/v8/src/base/platform/time.cc
+@@ -742,8 +742,22 @@ TimeTicks TimeTicks::Now() {
+     DCHECK_EQ(KERN_SUCCESS, result);
+     USE(result);
+   }
+-  ticks = mach_absolute_time() * info.numer /
+-          (Time::kNanosecondsPerMicrosecond * info.denom);
++#if V8_HOST_ARCH_ARM
++  // (24 MHz is every 32-bit iOS device's clock, and a division of 64-bit
++  // numbers a call into a library here, of some hundred cycles: this is the
++  // high half of the product with 2^68 / 24, rounded up.)
++  if (V8_LIKELY(info.numer == 125 && info.denom == 3)) {
++    const uint64_t now = mach_absolute_time();
++    const uint64_t low = now & 0xffffffff;
++    const uint64_t high = now >> 32;
++    const uint64_t middle = high * 0xaaaaaaab + ((low * 0xaaaaaaab) >> 32);
++    ticks = (high * 0xaaaaaaaa + (middle >> 32) +
++             ((low * 0xaaaaaaaa + (middle & 0xffffffff)) >> 32)) >>
++            4;
++  } else  // NOLINT(readability/braces)
++#endif
++    ticks = mach_absolute_time() * info.numer /
++            (Time::kNanosecondsPerMicrosecond * info.denom);
+ #elif V8_OS_SOLARIS
+   ticks = (gethrtime() / Time::kNanosecondsPerMicrosecond);
+ #elif V8_OS_FUCHSIA

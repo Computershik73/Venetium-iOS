@@ -21,11 +21,36 @@ echo "=== libclang_rt.ios.a"
 echo "=== apply the patch series"
 bash "$TOOLS/apply-patches.sh"
 
+if [ "$VI_ARCH" = armv7 ]; then
+  echo "=== BoringSSL's assembly for 32-bit ARM"
+  bash "$TOOLS/gen-boringssl-asm.sh"
+fi
+
 echo "=== gn gen"
 bash "$TOOLS/gen.sh"
 
 echo "=== build"
 bash "$TOOLS/ninja.sh" venetium_ios
+
+# What makes the engine fast on such a device comes from a finished build of
+# it: the profile it is compiled with again, then the order of its functions.
+# (To do without, for trying a change: out of the way with $VI_PROFILE and
+# $VI_ORDER.)
+if [ "$VI_ARCH" = armv7 ]; then
+  if [ ! -s "$VI_PROFILE" ]; then
+    echo "=== the profile, and build again"
+    bash "$TOOLS/ninja.sh" Venetium
+    bash "$TOOLS/pgo-profile.sh"
+    bash "$TOOLS/gen.sh"
+  fi
+  bash "$TOOLS/ninja.sh" Venetium
+  if [ ! -s "$VI_ORDER" ]; then
+    echo "=== the order of the functions, and link again"
+    bash "$TOOLS/order-file.sh"
+    bash "$TOOLS/gen.sh"
+    bash "$TOOLS/ninja.sh" Venetium
+  fi
+fi
 
 echo "=== the ad blocker's lists"
 [ -f "$VI_SRC/$VI_OUT/venetium_filters/filters.indexed" ] ||

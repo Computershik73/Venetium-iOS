@@ -1,0 +1,203 @@
+diff --git a/third_party/blink/renderer/core/script/classic_pending_script.cc b/third_party/blink/renderer/core/script/classic_pending_script.cc
+index 53b45f9..245fcc9 100644
+--- a/third_party/blink/renderer/core/script/classic_pending_script.cc
++++ b/third_party/blink/renderer/core/script/classic_pending_script.cc
+@@ -10,6 +10,7 @@
+ #include "base/memory/scoped_refptr.h"
+ #include "base/notreached.h"
+ #include "base/system/sys_info.h"
++#include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/loader/lcp_critical_path_predictor_util.h"
+ #include "third_party/blink/public/mojom/loader/code_cache.mojom-blink.h"
+@@ -283,6 +284,13 @@ bool ClassicPendingScript::IsEligibleForLowPriorityAsyncScriptExecution()
+     const {
+   DCHECK_EQ(GetSchedulingType(), ScriptSchedulingType::kAsync);
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: just the devices with little memory need it, whose
++  // processors are slow. The scripts of counters and advertisements take an
++  // iPad 2 seconds, in which the page itself has to wait.
++  static const bool feature_enabled =
++      base::FeatureList::IsEnabled(features::kLowPriorityAsyncScriptExecution);
++#else
+   static const bool feature_enabled =
+       base::FeatureList::IsEnabled(
+           features::kLowPriorityAsyncScriptExecution) &&
+@@ -290,6 +298,7 @@ bool ClassicPendingScript::IsEligibleForLowPriorityAsyncScriptExecution()
+       (base::SysInfo::AmountOfTotalPhysicalMemory().InGiBF() >=
+        features::kMinimumPhysicalMemoryForLowPriorityAsyncScriptExecution
+            .Get());
++#endif
+   if (!feature_enabled) {
+     return false;
+   }
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+index 8d82408..237c24a 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+@@ -16,6 +16,7 @@
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/threading/platform_thread.h"
+ #include "base/time/time.h"
++#include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/scheduler/web_scheduler_tracked_feature.h"
+ #include "third_party/blink/public/common/tracing_support.h"
+@@ -1150,6 +1151,15 @@ TaskPriority FrameSchedulerImpl::ComputePriority(
+       break;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: the pages of all tabs share this thread, on one or two
++  // slow cores. What a page behind the one shown still has to do (not one that
++  // plays sound) waits for what that one has.
++  if (parent_page_scheduler_ && parent_page_scheduler_->IsBackgrounded()) {
++    return TaskPriority::kBestEffortPriority;
++  }
++#endif
++
+   // TODO(shaseley): This should use lower priorities if the frame is
+   // deprioritized. Change this once we refactor and add frame policy/priorities
+   // and add a range of new priorities less than low.
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+index 6ff8280..360a888 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+@@ -96,14 +96,29 @@ namespace {
+ constexpr base::TimeDelta kBusyLoopAggressiveTime = base::Milliseconds(500);
+ }
+ 
++// While a page loads each of its scripts and each piece of its text asks for a
++// frame, and the style, layout and paint of one take a slow processor a tenth
++// of a second to a whole one. Such a frame is of use only until the next: with
++// this the page's other tasks get twice the time it took before that. (Only
++// while it loads: later on frames may be all a page does, a game's.)
++constexpr base::TimeDelta kRestAfterLongFramesFor = base::Seconds(40);
++BASE_FEATURE(kRestAfterLongFrames,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
+ // When scrolling and the main thread is not expected to be blocking, decrease
+ // its thread priority, so as not to contend with the actually display critical
+ // threads.
+ //
+ // Android only, as it's been evaluated in the field only on this platform.
++// (And 32-bit iOS, whose processors have two cores, or one.)
+ // TODO(crbug.com/503682317): Evaluate on desktop as well.
+ BASE_FEATURE(kLowerPriorityForCompositorGestures,
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS))
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+@@ -2207,6 +2222,7 @@ void MainThreadSchedulerImpl::DidCommitProvisionalLoad(
+   // If this either isn't a history inert commit or it's a reload then we must
+   // reset the task cost estimators.
+   if (is_outermost_main_frame && (!is_web_history_inert_commit || is_reload)) {
++    main_thread_only().last_navigation_time = helper_.NowTicks();
+     RAILMode old_rail_mode;
+     RAILMode new_rail_mode;
+     {
+@@ -2821,6 +2837,7 @@ void MainThreadSchedulerImpl::MaybeUpdatePolicyOnTaskCompleted(
+ 
+   RenderingPrioritizationState old_state =
+       main_thread_only().main_frame_prioritization_state;
++  const bool was_main_frame = main_thread_only().is_current_task_main_frame;
+   UpdateRenderingPrioritizationStateOnTaskCompleted(queue, task_timing);
+ 
+   main_thread_only().is_current_task_discrete_input = false;
+@@ -2829,7 +2846,8 @@ void MainThreadSchedulerImpl::MaybeUpdatePolicyOnTaskCompleted(
+ 
+   if (needs_policy_update) {
+     UpdatePolicy();
+-  } else if (old_state != main_thread_only().main_frame_prioritization_state) {
++  } else if (old_state != main_thread_only().main_frame_prioritization_state ||
++             was_main_frame) {
+     UpdateCompositorTaskQueuePriority();
+   }
+ }
+@@ -2851,6 +2869,7 @@ void MainThreadSchedulerImpl::UpdateRenderingPrioritizationStateOnTaskCompleted(
+       queue->queue_type() == MainThreadTaskQueue::QueueType::kCompositor &&
+       main_thread_only().is_current_task_main_frame) {
+     main_thread_only().last_frame_time = task_timing.end_time();
++    main_thread_only().last_frame_duration = task_timing.wall_duration();
+     main_thread_only().rendering_blocking_duration_since_last_frame =
+         base::TimeDelta();
+     main_thread_only().main_frame_prioritization_state =
+@@ -2870,7 +2889,7 @@ void MainThreadSchedulerImpl::UpdateRenderingPrioritizationStateOnTaskCompleted(
+           RenderingPrioritizationState::kRenderingStarvedByRenderBlocking;
+     } else {
+       if (task_timing.end_time() - main_thread_only().last_frame_time >=
+-          kDefaultRenderingStarvationThreshold) {
++          RenderingStarvationThreshold()) {
+         main_thread_only().main_frame_prioritization_state =
+             RenderingPrioritizationState::kRenderingStarved;
+       }
+@@ -2878,6 +2897,25 @@ void MainThreadSchedulerImpl::UpdateRenderingPrioritizationStateOnTaskCompleted(
+   }
+ }
+ 
++base::TimeDelta MainThreadSchedulerImpl::RenderingStarvationThreshold() const {
++  static const bool rest = base::FeatureList::IsEnabled(kRestAfterLongFrames);
++  if (rest && main_thread_only().last_frame_time -
++                      main_thread_only().last_navigation_time <
++                  kRestAfterLongFramesFor) {
++    switch (current_use_case()) {
++      case UseCase::kNone:
++      case UseCase::kEarlyLoading:
++      case UseCase::kLoading:
++        return std::clamp(main_thread_only().last_frame_duration * 2,
++                          kDefaultRenderingStarvationThreshold,
++                          base::Seconds(1));
++      default:
++        break;
++    }
++  }
++  return kDefaultRenderingStarvationThreshold;
++}
++
+ std::optional<TaskPriority>
+ MainThreadSchedulerImpl::ComputeCompositorPriorityFromUseCase() const {
+   switch (current_use_case()) {
+@@ -2920,6 +2958,11 @@ std::optional<TaskPriority>
+ MainThreadSchedulerImpl::ComputeCompositorPriorityForMainFrame() const {
+   switch (main_thread_only().main_frame_prioritization_state) {
+     case RenderingPrioritizationState::kNone:
++      if (RenderingStarvationThreshold() >
++          kDefaultRenderingStarvationThreshold) {
++        // The last frame took long: the page's other tasks come first.
++        return TaskPriority::kLowPriority;
++      }
+       return std::nullopt;
+     case RenderingPrioritizationState::kRenderingStarved:
+       // Set higher than most tasks, but lower than render blocking tasks and
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
+index 4464fb2..809f980 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
+@@ -657,6 +657,11 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
+   // on the current `RenderingPrioritizationState`.
+   std::optional<TaskPriority> ComputeCompositorPriorityForMainFrame() const;
+ 
++  // How long after a frame the next one counts as starved: more than
++  // `kDefaultRenderingStarvationThreshold` after a frame that took long, while
++  // the user waits for the page rather than for its next frame.
++  base::TimeDelta RenderingStarvationThreshold() const;
++
+   void ShutdownAllQueues();
+ 
+   bool AllPagesFrozen() const;
+@@ -804,6 +809,8 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
+         main_frame_prioritization_state;
+     // Signals needed to compute the `main_frame_prioritization_state`.
+     base::TimeTicks last_frame_time;
++    base::TimeDelta last_frame_duration;
++    base::TimeTicks last_navigation_time;
+     bool is_current_task_main_frame = false;
+     // Set when a discrete input event is handled on the main thread. This is
+     // used by the kPrioritizeCompositingAfterInput experiment to determine if

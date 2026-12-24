@@ -1,0 +1,46 @@
+diff --git a/third_party/ffmpeg/BUILD.gn b/third_party/ffmpeg/BUILD.gn
+index bdf0208..ab99fac 100644
+--- a/third_party/ffmpeg/BUILD.gn
++++ b/third_party/ffmpeg/BUILD.gn
+@@ -381,6 +381,16 @@ target(link_target_type, "ffmpeg_internal") {
+     defines += [ "_DARWIN_C_SOURCE" ]
+     if (is_ios) {
+       libs -= [ "rt" ]
++      if (current_cpu == "arm") {
++        # AAC's transform has no assembly here: its arithmetic of single floats
++        # by NEON, as an A4 takes ten cycles for one by VFP.
++        cflags += [
++          "-Xclang",
++          "-target-feature",
++          "-Xclang",
++          "+neonfp",
++        ]
++      }
+     }
+   } else if (is_win) {
+     defines += [
+diff --git a/third_party/opus/BUILD.gn b/third_party/opus/BUILD.gn
+index 1b75504..a199835 100644
+--- a/third_party/opus/BUILD.gn
++++ b/third_party/opus/BUILD.gn
+@@ -81,6 +81,20 @@ config("opus_private_config") {
+     ]
+   }
+ 
++  if (is_ios && current_cpu == "arm") {
++    # Arithmetic of single floats by NEON: the A4 (Cortex-A8) takes ten cycles
++    # for one by VFP. Later processors take the same time either way.
++    cflags += [
++      "-Xclang",
++      "-target-feature",
++      "-Xclang",
++      "+neonfp",
++    ]
++
++    # Powers and logarithms by short polynomials, not by the system's library.
++    defines += [ "FLOAT_APPROX" ]
++  }
++
+   if (use_opus_arm_optimization) {
+     if (current_cpu == "arm") {
+       defines += [

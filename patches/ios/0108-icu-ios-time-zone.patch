@@ -1,0 +1,87 @@
+diff --git a/third_party/icu/source/common/putil.cpp b/third_party/icu/source/common/putil.cpp
+index ea15fdf..a2e9480 100644
+--- a/third_party/icu/source/common/putil.cpp
++++ b/third_party/icu/source/common/putil.cpp
+@@ -682,7 +682,7 @@ uprv_timezone()
+ extern U_IMPORT char *U_TZNAME[];
+ #endif
+ 
+-#if !UCONFIG_NO_FILE_IO && ((U_PLATFORM_IS_DARWIN_BASED && (U_PLATFORM != U_PF_IPHONE || defined(U_TIMEZONE))) || U_PLATFORM_IS_LINUX_BASED || U_PLATFORM == U_PF_BSD || U_PLATFORM == U_PF_SOLARIS)
++#if !UCONFIG_NO_FILE_IO && (U_PLATFORM_IS_DARWIN_BASED || U_PLATFORM_IS_LINUX_BASED || U_PLATFORM == U_PF_BSD || U_PLATFORM == U_PF_SOLARIS)
+ /* These platforms are likely to use Olson timezone IDs. */
+ /* common targets of the symbolic link at TZDEFAULT are:
+  * "/usr/share/zoneinfo/<olsonID>" default, older Linux distros, macOS to 10.12
+@@ -695,7 +695,13 @@ extern U_IMPORT char *U_TZNAME[];
+  */
+ 
+ #define CHECK_LOCALTIME_LINK 1
+-#if U_PLATFORM_IS_DARWIN_BASED
++#if U_PLATFORM == U_PF_IPHONE
++/* iOS's own tzfile.h (which its SDK has not) says so: there is no /etc/localtime.
++   Without the link's name ICU had only the abbreviation, which it does not know
++   of most zones, and scripts got an undefined Intl time zone. */
++#define TZDEFAULT       "/var/db/timezone/localtime"
++#define TZZONEINFO      "/usr/share/zoneinfo/"
++#elif U_PLATFORM_IS_DARWIN_BASED
+ #include <tzfile.h>
+ #define TZZONEINFO      (TZDIR "/")
+ #elif U_PLATFORM == U_PF_SOLARIS
+@@ -707,7 +713,7 @@ extern U_IMPORT char *U_TZNAME[];
+ #define TZZONEINFO      "/usr/share/zoneinfo/"
+ #endif
+ #define TZZONEINFOTAIL  "/zoneinfo/"
+-#if U_HAVE_DIRENT_H
++#if U_HAVE_DIRENT_H && U_PLATFORM != U_PF_IPHONE
+ #define TZFILE_SKIP     "posixrules" /* tz file to skip when searching. */
+ /* Some Linux distributions have 'localtime' in /usr/share/zoneinfo
+    symlinked to /etc/localtime, which makes searchForTZFile return
+diff --git a/third_party/icu/source/i18n/timezone.cpp b/third_party/icu/source/i18n/timezone.cpp
+index 8028c4e..3de55e9 100644
+--- a/third_party/icu/source/i18n/timezone.cpp
++++ b/third_party/icu/source/i18n/timezone.cpp
+@@ -39,6 +39,9 @@
+ 
+ #include "utypeinfo.h"  // for 'typeid' to work
+ 
++#include <stdio.h>
++#include <time.h>
++
+ #include "unicode/utypes.h"
+ #include "unicode/ustring.h"
+ #include "uassert.h"
+@@ -506,6 +509,35 @@ TimeZone::detectHostTimeZone()
+         hostZone = nullptr;
+     }
+ 
++#if U_PLATFORM == U_PF_IPHONE
++    // An old iOS's rules of the zone may be out of date (to iOS 5 to 7 Moscow is
++    // at UTC+4, as it was until October 2014), and the device's clock, which its
++    // user goes by, follows them: then the zone that is always what the system
++    // says now, by the name for that.
++    if (hostZone != nullptr) {
++        const time_t now = time(nullptr);
++        struct tm local;
++        int32_t raw = 0;
++        int32_t dst = 0;
++        UErrorCode status = U_ZERO_ERROR;
++        hostZone->getOffset(static_cast<UDate>(now) * U_MILLIS_PER_SECOND, false, raw, dst, status);
++        if (U_SUCCESS(status) && localtime_r(&now, &local) != nullptr) {
++            const int32_t offset = static_cast<int32_t>(local.tm_gmtoff) * U_MILLIS_PER_SECOND;
++            if (raw + dst != offset) {
++                delete hostZone;
++                hostZone = nullptr;
++                rawOffset = offset;
++                if (offset % U_MILLIS_PER_HOUR == 0) {
++                    // (Its sign is the other way round: UTC+4 is Etc/GMT-4.)
++                    char id[16];
++                    snprintf(id, sizeof(id), "Etc/GMT%+d", static_cast<int>(-offset / U_MILLIS_PER_HOUR));
++                    hostZone = createSystemTimeZone(UnicodeString(id, -1, US_INV));
++                }
++            }
++        }
++    }
++#endif
++
+     // Construct a fixed standard zone with the host's ID
+     // and raw offset.
+     if (hostZone == nullptr && hostDetectionSucceeded) {

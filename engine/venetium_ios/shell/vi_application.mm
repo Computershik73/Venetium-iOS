@@ -11,6 +11,8 @@
 
 #import <UIKit/UIKit.h>
 
+#include <dispatch/dispatch.h>
+#include <mach/mach.h>
 #include <unistd.h>
 
 #include <memory>
@@ -18,7 +20,10 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/memory/memory_pressure_listener.h"
 #include "base/strings/sys_string_conversions.h"
+#include "content/browser/gpu/gpu_process_host.h"
+#include "content/gpu/in_process_gpu_thread.h"
 #include "content/public/app/content_main.h"
 #include "content/public/app/content_main_runner.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -26,8 +31,11 @@
 #include "content/public/browser/web_contents.h"
 #include "content/shell/app/shell_main_delegate.h"
 #include "content/shell/browser/shell.h"
+#include "partition_alloc/memory_reclaimer.h"
+#include "services/viz/privileged/mojom/gl/gpu_service.mojom.h"
 #include "url/gurl.h"
 #import "venetium_ios/shell/vi_browser.h"
+#include "venetium_ios/shell/vi_memory_report.h"
 
 static int g_argc = 0;
 static const char** g_argv = nullptr;
@@ -38,13 +46,46 @@ static const char** g_argv = nullptr;
 static content::ContentMainRunner* g_main_runner = nullptr;
 static content::ShellMainDelegate* g_main_delegate = nullptr;
 
+// How long the app has left before it gives memory back: one who returns in a
+// moment finds the page ready, and the app opened instead has the processor to
+// itself for its start. And how long that may take: to collect all garbage of a
+// heavy page's is two or three seconds' work for an old processor.
+static constexpr int64_t kSecondsGone = 2;
+static constexpr int64_t kSecondsToGiveBack = 5;
+
+// On the main thread, in SECONDS.
+static void RunLater(int64_t seconds, dispatch_block_t block) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC),
+                 dispatch_get_main_queue(), block);
+}
+
+static int ResidentMB() {
+  task_basic_info_data_t basic = {};
+  mach_msg_type_number_t count = TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), TASK_BASIC_INFO,
+                reinterpret_cast<task_info_t>(&basic),
+                &count) != KERN_SUCCESS) {
+    return 0;
+  }
+  return basic.resident_size / (1024 * 1024);
+}
+
 @interface VenetiumAppDelegate : NSObject <UIApplicationDelegate>
 @end
 
-@implementation VenetiumAppDelegate
+@implementation VenetiumAppDelegate {
+  // The time in the background asked of iOS, and which of the app's leavings
+  // it is for.
+  UIBackgroundTaskIdentifier _extraTime;
+  int _leavings;
+  // What was done as the app left, and is to be undone as it comes back.
+  BOOL _toldGPU;
+  BOOL _gaveBack;
+}
 
 - (BOOL)application:(UIApplication*)application
     didFinishLaunchingWithOptions:(NSDictionary*)launchOptions {
+  _extraTime = UIBackgroundTaskInvalid;
   g_main_delegate = new content::ShellMainDelegate();
   content::ContentMainParams params(g_main_delegate);
   params.argc = g_argc;
@@ -108,6 +149,77 @@ static content::ShellMainDelegate* g_main_delegate = nullptr;
     LOG(WARNING) << "vi: 256 MB: the app ends in the background";
     _exit(0);
   }
+  [self giveMemoryBack:application];
+}
+
+// When memory runs short, iOS ends the apps in the background that hold the
+// most of it first, and a page it ended is loaded anew. So the app gives back
+// what it can have again.
+- (void)giveMemoryBack:(UIApplication*)application {
+  // The GPU's: the glyphs' and shapes' textures, the caches in between. (The
+  // page's own go as it hears that it is hidden; the GPU's thread parks only a
+  // moment later, content/gpu/in_process_gpu_thread_ios.mm.)
+  if (content::GpuProcessHost* host = content::GpuProcessHost::Get(
+          content::GPU_PROCESS_KIND_SANDBOXED, /*force_create=*/false)) {
+    host->gpu_service()->OnBackgrounded();
+    _toldGPU = YES;
+  }
+  // (Time that is left from before, if the app came to the front and went again
+  // without becoming active: iOS closes an app that never says it has done.)
+  [self endExtraTime];
+  const int leaving = ++_leavings;
+  // The heaps', in time asked of iOS, which else stops the process as soon as
+  // this returns. (Not with a sound playing: it would play on for as long.)
+  if ([[VIBrowserController sharedController] isAudible]) {
+    return;
+  }
+  _extraTime = [application beginBackgroundTaskWithExpirationHandler:^{
+    [self endExtraTime];
+  }];
+  if (_extraTime == UIBackgroundTaskInvalid) {
+    return;
+  }
+  // The GPU's thread is told to park as this returns, and waited for. One that
+  // is still in the middle of something then iOS had better stop there at once,
+  // as it did without the extra time: what it gave OpenGL ES next would be the
+  // app's end.
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (leaving == self->_leavings && !content::MayRunInBackground()) {
+      LOG(WARNING) << "vi: the GPU thread is busy: no more in the background";
+      [self endExtraTime];
+    }
+  });
+  RunLater(kSecondsGone, ^{
+    // (Without the time the app was stopped, and this is it coming back.)
+    if (leaving != self->_leavings ||
+        self->_extraTime == UIBackgroundTaskInvalid) {
+      return;
+    }
+    const int before = ResidentMB();
+    // (The page's thread knows that nothing of it is on the screen: V8 collects
+    // all garbage in one go only then.)
+    self->_gaveBack = YES;
+    base::MemoryPressureListener::NotifyMemoryPressure(
+        base::MEMORY_PRESSURE_LEVEL_CRITICAL);
+    RunLater(kSecondsToGiveBack, ^{
+      if (leaving != self->_leavings ||
+          self->_extraTime == UIBackgroundTaskInvalid) {
+        return;
+      }
+      // (Pages that the collections left empty.)
+      partition_alloc::MemoryReclaimer::Instance()->ReclaimAll();
+      LOG(WARNING) << "vi: in the background with " << ResidentMB()
+                   << " MB resident, of " << before;
+      [self endExtraTime];
+    });
+  });
+}
+
+- (void)endExtraTime {
+  if (_extraTime != UIBackgroundTaskInvalid) {
+    [[UIApplication sharedApplication] endBackgroundTask:_extraTime];
+    _extraTime = UIBackgroundTaskInvalid;
+  }
 }
 
 // iOS closes the app (UIKit's exit() comes after this): the tabs are saved,
@@ -122,6 +234,20 @@ static content::ShellMainDelegate* g_main_delegate = nullptr;
 // (Once the GPU thread is back too, after
 // UIApplicationWillEnterForegroundNotification.)
 - (void)applicationDidBecomeActive:(UIApplication*)application {
+  ++_leavings;
+  [self endExtraTime];
+  if (_toldGPU) {
+    // (The allocator gives nothing back on its own until it hears this.)
+    _toldGPU = NO;
+    if (content::GpuProcessHost* host = content::GpuProcessHost::Get(
+            content::GPU_PROCESS_KIND_SANDBOXED, /*force_create=*/false)) {
+      host->gpu_service()->OnForegrounded();
+    }
+  }
+  if (_gaveBack) {
+    _gaveBack = NO;
+    VISayMemoryPressure();
+  }
   [[VIBrowserController sharedController] didBecomeActive];
 }
 

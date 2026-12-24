@@ -85,6 +85,8 @@ class Shell;
 - (void)openInNewTab:(const GURL&)url;
 - (void)didEnterBackground;
 - (void)didBecomeActive;
+// Whether a tab's page plays sound.
+- (BOOL)isAudible;
 // Address space or memory runs short: the tabs behind close their pages.
 - (void)discardBackgroundTabs;
 

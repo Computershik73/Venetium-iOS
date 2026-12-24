@@ -1,0 +1,40 @@
+diff --git a/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm b/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
+index 8d731c1..3be231b 100644
+--- a/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
++++ b/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
+@@ -52,6 +52,16 @@ uint64_t GetMachTimeFromSeconds(CFTimeInterval seconds) {
+   return time.ValueOrDie();
+ }
+ 
++// Every how many frames of a screen of 60 Hz to fire, for a rate that divides
++// 60, or nearly. For any other all 60 are asked for: the nearest one that
++// divides, which also the system takes, is 20 for a film of 24 frames a second,
++// and shows five of six.
++NSInteger GetFrameIntervalAt60Hz(float refresh_rate) {
++  const float frames = 60 / refresh_rate;
++  const NSInteger whole = std::max<NSInteger>(1, std::lround(frames));
++  return std::abs(frames - whole) < 0.05f * whole ? whole : 1;
++}
++
+ }  // namespace
+ 
+ @interface CADisplayLinkImpl : NSObject {
+@@ -149,11 +159,14 @@ uint64_t GetMachTimeFromSeconds(CFTimeInterval seconds) {
+                                          .maximum = _maximumRefreshRate,
+                                          .preferred = _preferredRefreshRate}];
+     } else if (@available(iOS 10, *)) {
+-      [_displayLink setPreferredFramesPerSecond:_preferredRefreshRate];
++      [_displayLink
++          setPreferredFramesPerSecond:_preferredRefreshRate > 60
++                                          ? _preferredRefreshRate
++                                          : 60 / GetFrameIntervalAt60Hz(
++                                                     _preferredRefreshRate)];
+     } else {
+-      // iOS 3 to 9: every how many of the screen's 60 frames to fire.
+-      _displayLink.frameInterval = std::max<NSInteger>(
+-          1, std::lround(60 / _preferredRefreshRate));
++      _displayLink.frameInterval =
++          GetFrameIntervalAt60Hz(_preferredRefreshRate);
+     }
+   }
+ }

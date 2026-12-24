@@ -1,0 +1,905 @@
+diff --git a/base/allocator/partition_alloc_support.cc b/base/allocator/partition_alloc_support.cc
+index 488c413..82e8389 100644
+--- a/base/allocator/partition_alloc_support.cc
++++ b/base/allocator/partition_alloc_support.cc
+@@ -119,7 +119,13 @@ BootloaderOverride GetBootloaderOverride() {
+ // Avoid running periodic purging or reclaim for the first minute after the
+ // first attempt. This is based on the insight that processes often don't live
+ // paste this minute.
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// Venetium for iOS: its one process does, and in the first minute it opens the
++// pages it was left with, when the device has the least memory to spare.
++constexpr base::TimeDelta kFirstPAPurgeOrReclaimDelay = base::Seconds(8);
++#else
+ constexpr base::TimeDelta kFirstPAPurgeOrReclaimDelay = base::Minutes(1);
++#endif
+ 
+ #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+ // Only tolerate up to |total_size_of_committed_pages >>
+@@ -245,7 +251,7 @@ void MemoryReclaimerSupport::Start(scoped_refptr<TaskRunner> task_runner) {
+   // seconds is useful. Since this is meant to run during idle time only, it is
+   // a reasonable starting point balancing effectivenes vs cost. See
+   // crbug.com/942512 for details and experimental results.
+-  MaybeScheduleTask(kFirstPAPurgeOrReclaimDelay);
++  MaybeScheduleTask(::base::allocator::kFirstPAPurgeOrReclaimDelay);
+ }
+ 
+ void MemoryReclaimerSupport::SetForegrounded(bool in_foreground) {
+@@ -1443,6 +1449,13 @@ void PartitionAllocSupport::ReconfigureAfterTaskRunnerInit(
+     ::partition_alloc::ThreadCache::SetThreadCacheMultiplier(
+         ::partition_alloc::ThreadCache::kDefaultMultiplier / 2.);
+   }
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: the same on the devices with 512 MB or less, whose one
++  // process has the threads of them all, a cache each.
++  if (SysInfo::IsLowEndDevice()) {
++    ::partition_alloc::ThreadCache::SetThreadCacheMultiplier(
++        ::partition_alloc::ThreadCache::kDefaultMultiplier / 2.);
++  }
+ #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+ 
+   // Renderer processes are more performance-sensitive, increase thread cache
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+index d23f27e..1bdb161 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+@@ -5,6 +5,7 @@
+ #include "partition_alloc/page_allocator.h"
+ 
+ #include <atomic>
++#include <bit>
+ #include <cstdint>
+ #include <utility>
+ 
+@@ -185,6 +186,54 @@ void* AllocPages(void* address,
+                  accessibility, page_tag));
+ }
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++namespace {
++
++// Where to look first for pages aligned to 64 KB, 128 KB, up to 8 MB: after the
++// last ones, or where some were freed since. Asked for pages anywhere, the
++// kernel goes through all of the process's mappings (a thousand or two) for the
++// first gap, which is seldom aligned: that was given back and asked for again,
++// up to three times for each 128 KB page of Blink's heap (1.5 % of the page's
++// thread as an iPad 2 loaded a long article). No more than hints: whatever two
++// threads make of one, the kernel says where the pages are.
++constexpr int kLeastHintedAlignShift = 16;
++constexpr int kHintedAligns = 8;
++constinit std::atomic<uintptr_t> g_aligned_hints[kHintedAligns] = {};
++
++std::atomic<uintptr_t>* AlignedHint(size_t align, size_t align_offset) {
++  const int index = std::countr_zero(align) - kLeastHintedAlignShift;
++  return index >= 0 && index < kHintedAligns && align_offset == 0
++             ? &g_aligned_hints[index]
++             : nullptr;
++}
++
++void SetAlignedHintAfter(uintptr_t address, size_t length, size_t align) {
++  // (What takes several units may have passed gaps of one.)
++  if (length > align) {
++    return;
++  }
++  if (std::atomic<uintptr_t>* hint = AlignedHint(align, 0)) {
++    // (Past the end of the address space: 0, anywhere.)
++    hint->store((address + length + align - 1) & ~(align - 1),
++                std::memory_order_relaxed);
++  }
++}
++
++void SetAlignedHintsAtFreed(uintptr_t address) {
++  for (int i = 0; i < kHintedAligns; ++i) {
++    const uintptr_t mask = (uintptr_t{1} << (kLeastHintedAlignShift + i)) - 1;
++    if (address & mask) {
++      break;
++    }
++    if (address < g_aligned_hints[i].load(std::memory_order_relaxed)) {
++      g_aligned_hints[i].store(address, std::memory_order_relaxed);
++    }
++  }
++}
++
++}  // namespace
++#endif  // PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++
+ uintptr_t AllocPagesWithAlignOffset(
+     uintptr_t address,
+     size_t length,
+@@ -206,6 +255,13 @@ uintptr_t AllocPagesWithAlignOffset(
+   PA_DCHECK(!address || (address & align_offset_mask) == align_offset);
+ 
+   // If the client passed null as the address, choose a good one.
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  if (!address) {
++    if (std::atomic<uintptr_t>* hint = AlignedHint(align, align_offset)) {
++      address = hint->load(std::memory_order_relaxed);
++    }
++  }
++#endif
+   if (!address) {
+     address = (GetRandomPageBase() & align_base_mask) + align_offset;
+   }
+@@ -227,13 +283,22 @@ uintptr_t AllocPagesWithAlignOffset(
+     if (ret) {
+       // If the alignment is to our liking, we're done.
+       if ((ret & align_offset_mask) == align_offset) {
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++        SetAlignedHintAfter(ret, length, align);
++#endif
+         return ret;
+       }
+       // Free the memory and try again.
+       FreePages(ret, length);
+     } else {
+       // |ret| is null; if this try was unhinted, we're OOM.
+-      if (internal::kHintIsAdvisory || !address) {
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++      // (A hinted one may have found nothing only above its hint.)
++      constexpr bool kFailsForGood = false;
++#else
++      constexpr bool kFailsForGood = internal::kHintIsAdvisory;
++#endif
++      if (kFailsForGood || !address) {
+         return 0;
+       }
+     }
+@@ -266,6 +331,11 @@ uintptr_t AllocPagesWithAlignOffset(
+   } while (ret && (ret = TrimMapping(ret, try_length, length, align,
+                                      align_offset, accessibility)) == 0);
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  if (ret) {
++    SetAlignedHintAfter(ret, length, align);
++  }
++#endif
+   return ret;
+ }
+ 
+@@ -273,6 +343,9 @@ void FreePages(uintptr_t address, size_t length) {
+   PA_DCHECK(!(address & internal::PageAllocationGranularityOffsetMask()));
+   PA_DCHECK(!(length & internal::PageAllocationGranularityOffsetMask()));
+   internal::FreePagesInternal(address, length);
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  SetAlignedHintsAtFreed(address);
++#endif
+   PA_DCHECK(g_total_mapped_address_space.load(std::memory_order_relaxed) > 0);
+   g_total_mapped_address_space.fetch_sub(length, std::memory_order_relaxed);
+ }
+diff --git a/base/ios/device_memory.h b/base/ios/device_memory.h
+new file mode 100644
+index 0000000..cbcc1f4
+--- /dev/null
++++ b/base/ios/device_memory.h
+@@ -0,0 +1,42 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_DEVICE_MEMORY_H_
++#define BASE_IOS_DEVICE_MEMORY_H_
++
++#include <stddef.h>
++#include <stdint.h>
++#include <sys/sysctl.h>
++
++// The device's memory as it is. SysInfo's figures are made up in low-end mode,
++// which Venetium always runs in: 512 MB at most, of which is left what a device
++// of 1 GB would have left.
++namespace base::ios {
++
++// What iOS has to give yet, the free pages and those it can drop, in percent
++// of the memory: the count its memory warnings and its killing of apps go by.
++// -1 if it does not say.
++inline int AvailableMemoryPercent() {
++  int level = 0;
++  size_t size = sizeof(level);
++  if (sysctlbyname("kern.memorystatus_level", &level, &size, nullptr, 0) != 0 ||
++      level < 0 || level > 100) {
++    return -1;
++  }
++  return level;
++}
++
++// The memory apps and the system have, in MB: some 5 % less than is built in.
++inline int DeviceMemoryMB() {
++  uint64_t bytes = 0;
++  size_t size = sizeof(bytes);
++  if (sysctlbyname("hw.memsize", &bytes, &size, nullptr, 0) != 0) {
++    return 0;
++  }
++  return static_cast<int>(bytes >> 20);
++}
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_DEVICE_MEMORY_H_
+diff --git a/base/metrics/statistics_recorder.cc b/base/metrics/statistics_recorder.cc
+index 98233a7..bdb8297 100644
+--- a/base/metrics/statistics_recorder.cc
++++ b/base/metrics/statistics_recorder.cc
+@@ -526,6 +526,16 @@ void StatisticsRecorder::SetRecordChecker(
+ 
+ // static
+ bool StatisticsRecorder::ShouldRecordHistogram(uint32_t histogram_hash) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Nobody reads them here: some two thousand histograms, each with its name
++  // and its counts, would only take memory a page could have.
++  constexpr bool kNobodyReadsThem = true;
++#else
++  constexpr bool kNobodyReadsThem = false;
++#endif
++  if (kNobodyReadsThem) {
++    return false;
++  }
+   const AutoLock auto_lock(GetLock());
+ 
+   // Manipulate |top_| through a const variable to ensure it is not mutated.
+diff --git a/base/system/sys_info_ios.mm b/base/system/sys_info_ios.mm
+index 3645387..5f2bd82 100644
+--- a/base/system/sys_info_ios.mm
++++ b/base/system/sys_info_ios.mm
+@@ -14,6 +14,7 @@
+ #include "base/apple/scoped_mach_port.h"
+ #include "base/byte_size.h"
+ #include "base/check_op.h"
++#include "base/ios/device_memory.h"
+ #include "base/no_destructor.h"
+ #include "base/notreached.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -108,6 +109,13 @@ void SysInfo::OverrideHardwareModelName(std::string name) {
+ 
+ // static
+ ByteSize SysInfo::AmountOfAvailablePhysicalMemoryImpl() {
++#if defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: what iOS has to give yet. (The free pages alone are few on
++  // any device that has run for a while.)
++  if (const int level = ios::AvailableMemoryPercent(); level > 0) {
++    return AmountOfTotalPhysicalMemoryImpl() / 100 * level;
++  }
++#endif
+   SystemMemoryInfo info;
+   if (!GetSystemMemoryInfo(&info)) {
+     return ByteSize(0);
+diff --git a/components/discardable_memory/service/discardable_shared_memory_manager.cc b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+index ad26db9..16cb5a9 100644
+--- a/components/discardable_memory/service/discardable_shared_memory_manager.cc
++++ b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+@@ -177,6 +177,10 @@ uint64_t GetDefaultMaxBytes() {
+ #if BUILDFLAG(IS_ANDROID)
+   // Limits the number of FDs used to 32, assuming a 4MB allocation size.
+   uint64_t default_max_bytes = 128 * kMegabyte;
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // As on Android (16 MB on a low-end device): decoded images above all, which
++  // the GPU has its own copies of. An iPad 2 has 512 MB in all.
++  uint64_t default_max_bytes = 128 * kMegabyte;
+ #else
+   uint64_t default_max_bytes = 512 * kMegabyte;
+ #endif
+diff --git a/components/viz/client/frame_eviction_manager.cc b/components/viz/client/frame_eviction_manager.cc
+index 1ff8819..5b56c2d 100644
+--- a/components/viz/client/frame_eviction_manager.cc
++++ b/components/viz/client/frame_eviction_manager.cc
+@@ -102,6 +102,10 @@ FrameEvictionManager::FrameEvictionManager() {
+       // If the amount of memory on the device is >= 3.5 GB, save up to 5
+       // frames.
+       base::SysInfo::AmountOfTotalPhysicalMemory().InGiBF() < 3.5f ? 1 : 5;
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++      // The tab on the screen and the one before it: a Retina iPad's frame is
++      // 12 MB and more of textures.
++      2;
+ #else
+       std::min(
+           5, static_cast<int>(
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 3d3b7c2..15d2cea 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -340,7 +340,11 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_browser_menu.mm",
+         "$content_shell_ios_ui_dir/vi_browser_parts.h",
+         "$content_shell_ios_ui_dir/vi_icons.h",
++        "$content_shell_ios_ui_dir/vi_identity.cc",
++        "$content_shell_ios_ui_dir/vi_identity.h",
+         "$content_shell_ios_ui_dir/vi_icons.mm",
++        "$content_shell_ios_ui_dir/vi_memory_report.h",
++        "$content_shell_ios_ui_dir/vi_memory_report.mm",
+         "$content_shell_ios_ui_dir/vi_settings.mm",
+         "$content_shell_ios_ui_dir/vi_store.h",
+         "$content_shell_ios_ui_dir/vi_store.mm",
+@@ -468,12 +472,19 @@ static_library("content_shell_lib") {
+   ]
+   if (is_ios && content_shell_ios_ui_dir != "") {
+     # Venetium for iOS's ad blocker (vi_ad_block.h): the subresource filter's
+-    # parts.
++    # parts. And its report of who holds the memory (vi_memory_report.h), and
++    # what it says it is (vi_identity.h); chrome.loadTimes() and chrome.csi().
++    sources += [
++      "//chrome/renderer/loadtimes_extension_bindings.cc",
++      "//chrome/renderer/loadtimes_extension_bindings.h",
++    ]
+     deps += [
++      "//components/client_hints/browser:in_memory",
+       "//components/subresource_filter/content/renderer",
+       "//components/subresource_filter/core/common",
+       "//components/subresource_filter/core/mojom",
+       "//components/url_pattern_index/proto:url_pattern_index",
++      "//services/resource_coordinator/public/cpp/memory_instrumentation",
+     ]
+   }
+ 
+@@ -488,6 +499,8 @@ static_library("content_shell_lib") {
+       "//components/crash/content/browser",
+       "//components/crash/core/app",
+     ]
++  } else if (is_linux) {
++    configs += [ ":content_shell_app_config" ]
+   }
+ 
+   if (enable_plugins) {
+diff --git a/content/shell/app/shell_main_delegate.cc b/content/shell/app/shell_main_delegate.cc
+index 3a0955b..919e937 100644
+--- a/content/shell/app/shell_main_delegate.cc
++++ b/content/shell/app/shell_main_delegate.cc
+@@ -363,6 +363,7 @@ std::variant<int, MainFunctionParams> ShellMainDelegate::RunProcess(
+ 
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ void ShellMainDelegate::ZygoteForked() {
++#if !defined(CONTENT_SHELL_NO_CRASH_REPORTER)
+   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kEnableCrashReporter)) {
+     std::string process_type =
+@@ -372,6 +373,7 @@ void ShellMainDelegate::ZygoteForked() {
+     crash_reporter::SetFirstChanceExceptionHandler(
+         v8::TryHandleWebAssemblyTrapPosix);
+   }
++#endif
+ }
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ 
+@@ -455,9 +457,23 @@ std::optional<int> ShellMainDelegate::PostEarlyInitialization(
+   // TODO(crbug.com/40062835): Clarify which users of
+   // PoissonAllocationSampler we have in the ContentShell. Do we really need to
+   // enforce it?
++#if BUILDFLAG(IS_IOS)
++  // Venetium for iOS: its other user is DevTools, which the browser does not
++  // open. The sampler is a call and a thread_local for every allocation and a
++  // call for every free, so only where a test asks for its report
++  // (venetium_ios/shell/vi_memory_report.h).
++  const auto sampler_inclusion =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("vi-heap-report")
++          ? memory_system::DispatcherParameters::
++                PoissonAllocationSamplerInclusion::kEnforce
++          : memory_system::DispatcherParameters::
++                PoissonAllocationSamplerInclusion::kIgnore;
++#else
++  const auto sampler_inclusion = memory_system::DispatcherParameters::
++      PoissonAllocationSamplerInclusion::kEnforce;
++#endif
+   memory_system::Initializer()
+-      .SetDispatcherParameters(memory_system::DispatcherParameters::
+-                                   PoissonAllocationSamplerInclusion::kEnforce,
++      .SetDispatcherParameters(sampler_inclusion,
+                                memory_system::DispatcherParameters::
+                                    AllocationTraceRecorderInclusion::kIgnore,
+                                process_type)
+diff --git a/content/shell/browser/shell.cc b/content/shell/browser/shell.cc
+index 99a38d7..336d113 100644
+--- a/content/shell/browser/shell.cc
++++ b/content/shell/browser/shell.cc
+@@ -20,6 +20,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/system/sys_info.h"
+ #include "build/build_config.h"
+ #include "components/custom_handlers/protocol_handler.h"
+ #include "components/custom_handlers/protocol_handler_registry.h"
+@@ -739,7 +740,9 @@ bool Shell::IsBackForwardCacheSupported(WebContents& web_contents) {
+ PreloadingEligibility Shell::IsPrerender2Supported(
+     WebContents& web_contents,
+     PreloadingTriggerType trigger_type) {
+-  return PreloadingEligibility::kEligible;
++  // (A page shown ahead of its time is a whole second page in memory.)
++  return base::SysInfo::IsLowEndDevice() ? PreloadingEligibility::kLowMemory
++                                         : PreloadingEligibility::kEligible;
+ }
+ 
+ namespace {
+diff --git a/third_party/blink/common/features.cc b/third_party/blink/common/features.cc
+index 1c03e39..7637475 100644
+--- a/third_party/blink/common/features.cc
++++ b/third_party/blink/common/features.cc
+@@ -752,7 +752,7 @@ BASE_FEATURE_PARAM(int,
+                    kCullRectPixelDistanceToExpand,
+                    &kExpandCompositedCullRect,
+                    "pixels",
+-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_IOS)
+                    2000
+ #else
+                    4000
+@@ -1685,7 +1685,15 @@ BASE_FEATURE_PARAM(base::TimeDelta,
+                    kTimeoutForLowPriorityAsyncScriptExecution,
+                    &kLowPriorityAsyncScriptExecution,
+                    "low_pri_async_exec_timeout",
+-                   base::Seconds(1));
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++                   // (The processors are some ten times slower. But pages wait
++                   // for scripts of theirs that other hosts have, some for no
++                   // longer than 3 s.)
++                   base::Seconds(2)
++#else
++                   base::Seconds(1)
++#endif
++);
+ 
+ // kLowPriorityAsyncScriptExecution will be disabled after document elapsed more
+ // than |low_pri_async_exec_feature_limit|. Zero value means no limit.
+@@ -1693,7 +1701,12 @@ BASE_FEATURE_PARAM(base::TimeDelta,
+                    kLowPriorityAsyncScriptExecutionFeatureLimitParam,
+                    &kLowPriorityAsyncScriptExecution,
+                    "low_pri_async_exec_feature_limit",
+-                   base::Seconds(3));
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++                   base::Seconds(40)
++#else
++                   base::Seconds(3)
++#endif
++);
+ 
+ // kLowPriorityAsyncScriptExecution will be applied only for cross site scripts.
+ BASE_FEATURE_PARAM(bool,
+@@ -2532,8 +2545,10 @@ BASE_FEATURE(kStopInBackground,
+              "stop-in-background",
+ // b/248036988 - Disable this for Chromecast on Android builds to prevent apps
+ // that play audio in the background from stopping.
+-#if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CAST_ANDROID) && \
+-    !BUILDFLAG(IS_DESKTOP_ANDROID)
++// (32-bit iOS: one process has every tab, on one or two slow cores.)
++#if (BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CAST_ANDROID) && \
++     !BUILDFLAG(IS_DESKTOP_ANDROID)) ||                      \
++    (BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS))
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/third_party/blink/renderer/controller/blink_initializer.cc b/third_party/blink/renderer/controller/blink_initializer.cc
+index 4d1f2ac..76d9aab 100644
+--- a/third_party/blink/renderer/controller/blink_initializer.cc
++++ b/third_party/blink/renderer/controller/blink_initializer.cc
+@@ -310,9 +310,10 @@ void BlinkInitializer::RegisterMemoryWatchers(Platform* platform) {
+   MemorySaverController::Initialize();
+ 
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
+-    BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
++    (BUILDFLAG(IS_APPLE) && !defined(ARCH_CPU_ARMEL)) || BUILDFLAG(IS_WIN)
+   // Start reporting the highest private memory footprint after the first
+-  // navigation.
++  // navigation. (Not on 32-bit iOS, where nobody reads the report: it measures
++  // the process every second for sixteen minutes.)
+   HighestPmfReporter::Initialize(main_thread_task_runner);
+ #endif
+ 
+diff --git a/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc b/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
+index 2b6e63a..944d5c2 100644
+--- a/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
++++ b/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
+@@ -17,6 +17,7 @@
+ #include "base/trace_event/memory_allocator_dump.h"
+ #include "base/trace_event/process_memory_dump.h"
+ #include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/platform/bindings/parkable_string.h"
+@@ -561,7 +562,14 @@ bool ParkableStringManager::IsPaused() const {
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // One process shows every page here, and it goes to the background when iOS
++  // is about to suspend it: the megabytes of a page's scripts would stay in
++  // memory for as long as it is open, on devices of 256 MB to 1 GB.
++  return rail_mode_ == RAILMode::kLoad;
++#else
+   return !(backgrounded_ && (rail_mode_ != RAILMode::kLoad));
++#endif
+ }
+ 
+ bool ParkableStringManager::HasPendingWork() const {
+diff --git a/third_party/blink/renderer/platform/graphics/parkable_image.cc b/third_party/blink/renderer/platform/graphics/parkable_image.cc
+index d18827f..e73c016 100644
+--- a/third_party/blink/renderer/platform/graphics/parkable_image.cc
++++ b/third_party/blink/renderer/platform/graphics/parkable_image.cc
+@@ -391,8 +391,11 @@ bool ParkableImageImpl::TransientlyUnableToPark() const {
+     // Since rendering can happen multiple seconds after the image load (e.g.
+     // if paint by a synchronous <script> earlier in the document), we instead
+     // wait up to kParkingDelay before parking an unused image.
++    const base::TimeDelta delay = ParkableImageManager::Instance().much_waits()
++                                      ? kShortParkingDelay
++                                      : kParkingDelay;
+     return !is_frozen() ||
+-           (base::TimeTicks::Now() - frozen_time_ <= kParkingDelay && !used_);
++           (base::TimeTicks::Now() - frozen_time_ <= delay && !used_);
+   } else {
+     return !is_frozen();
+   }
+diff --git a/third_party/blink/renderer/platform/graphics/parkable_image.h b/third_party/blink/renderer/platform/graphics/parkable_image.h
+index c32dcca..b4aa55a 100644
+--- a/third_party/blink/renderer/platform/graphics/parkable_image.h
++++ b/third_party/blink/renderer/platform/graphics/parkable_image.h
+@@ -47,6 +47,10 @@ class PLATFORM_EXPORT ParkableImageImpl final
+   // something longer than e.g. 1s in case there is a looping GIF for instance,
+   // and/or the decoded image cache is too small.
+   static constexpr base::TimeDelta kParkingDelay = base::Seconds(30);
++  // The same where those that wait take much of the device's memory: a page
++  // full of pictures, most of them out of sight, keeps 14 MB of them while it
++  // loads.
++  static constexpr base::TimeDelta kShortParkingDelay = base::Seconds(4);
+ 
+  private:
+   friend class ThreadSafeRefCounted<ParkableImageImpl>;
+diff --git a/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc b/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
+index 516364e..bfd791a 100644
+--- a/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
++++ b/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
+@@ -4,17 +4,61 @@
+ 
+ #include "third_party/blink/renderer/platform/graphics/parkable_image_manager.h"
+ 
++#include "base/feature_list.h"
++#include "base/metrics/field_trial_params.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/synchronization/lock.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/process_memory_dump.h"
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/platform/graphics/parkable_image.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
+ #include "third_party/blink/renderer/platform/wtf/wtf.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/device_memory.h"
++#endif
++
+ namespace blink {
+ 
++namespace {
++
++// Where the images in memory are many, those that wait to be drawn are parked
++// after kShortParkingDelay.
++BASE_FEATURE(kParkWaitingImagesSooner,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
++// What is many, in KB; 0: 1/128 of the device's memory.
++BASE_FEATURE_PARAM(int,
++                   kWaitingImagesAboveKB,
++                   &kParkWaitingImagesSooner,
++                   "above-kb",
++                   0);
++
++size_t MostWaitingImages() {
++  static const size_t most = []() -> size_t {
++    if (!base::FeatureList::IsEnabled(kParkWaitingImagesSooner)) {
++      return SIZE_MAX;
++    }
++    int kb = kWaitingImagesAboveKB.Get();
++#if BUILDFLAG(IS_IOS)
++    if (kb <= 0) {
++      kb = base::ios::DeviceMemoryMB() * 1024 / 128;
++    }
++#endif
++    return kb > 0 ? static_cast<size_t>(kb) * 1024 : SIZE_MAX;
++  }();
++  return most;
++}
++
++}  // namespace
++
+ struct ParkableImageManager::Statistics {
+   size_t unparked_size = 0;
+   size_t on_disk_size = 0;
+@@ -240,6 +284,9 @@ void ParkableImageManager::MaybeParkImages() {
+   // synchronous parking calls |ParkableImageManager::OnWrittenToDisk()|;
+   Vector<ParkableImageImpl*> unparked_images(unparked_images_);
+ 
++  much_waits_.store(ComputeStatistics().unparked_size > MostWaitingImages(),
++                    std::memory_order_relaxed);
++
+   // We unlock here so that we can avoid a deadlock, since if the data for the
+   // image is already written to disk, we can discard our copy of the data
+   // synchronously, which calls back into the manager.
+diff --git a/third_party/blink/renderer/platform/graphics/parkable_image_manager.h b/third_party/blink/renderer/platform/graphics/parkable_image_manager.h
+index 25df31f..65e49f5 100644
+--- a/third_party/blink/renderer/platform/graphics/parkable_image_manager.h
++++ b/third_party/blink/renderer/platform/graphics/parkable_image_manager.h
+@@ -5,6 +5,8 @@
+ #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_PARKABLE_IMAGE_MANAGER_H_
+ #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_PARKABLE_IMAGE_MANAGER_H_
+ 
++#include <atomic>
++
+ #include "base/no_destructor.h"
+ #include "base/synchronization/lock.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -104,6 +106,12 @@ class PLATFORM_EXPORT ParkableImageManager
+ 
+   void ResetForTesting();
+   constexpr static auto kDelayedParkingInterval = base::Seconds(2);
++
++  // Whether the images in memory are so many that those nothing has drawn yet
++  // are parked sooner.
++  bool much_waits() const {
++    return much_waits_.load(std::memory_order_relaxed);
++  }
+   constexpr static const char* kAllocatorDumpName = "parkable_images";
+ 
+   mutable base::Lock lock_;
+@@ -127,6 +135,7 @@ class PLATFORM_EXPORT ParkableImageManager
+ 
+   bool has_pending_parking_task_ GUARDED_BY(lock_) = false;
+   bool has_posted_accounting_task_ GUARDED_BY(lock_) = false;
++  std::atomic<bool> much_waits_{false};
+ 
+   base::TimeDelta total_disk_read_time_ GUARDED_BY(lock_) = base::TimeDelta();
+   base::TimeDelta total_disk_write_time_ GUARDED_BY(lock_) = base::TimeDelta();
+diff --git a/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc b/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
+index f0446b2..f1a641f 100644
+--- a/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
++++ b/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
+@@ -249,6 +249,9 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
+   // Re-rasterization of checker-imaged content with software raster can be too
+   // costly on Android.
+   settings.only_checker_images_with_gpu_raster = true;
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // As on Android: an iPad 2 decodes some 10 megapixels a second.
++  settings.min_image_bytes_to_checker = 512 * 1024;  // 512kB
+ #endif
+ 
+   auto switch_value_as_int = [](const base::CommandLine& command_line,
+@@ -476,6 +479,13 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
+ #else   // BUILDFLAG(IS_ANDROID)
+   const bool use_synchronous_compositor = false;
+   const bool using_low_memory_policy = base::SysInfo::IsLowEndDevice();
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  if (using_low_memory_policy) {
++    // As on a low-end Android device: a third of the tiles' memory is for what
++    // is on the screen only, not for what may be scrolled to.
++    settings.max_memory_for_prepaint_percentage = 67;
++  }
++#endif
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+   settings.enable_fluent_scrollbar = ui::IsFluentScrollbarEnabled();
+diff --git a/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp b/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
+index d4d76b6..06bb55c 100644
+--- a/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
+@@ -32,6 +32,7 @@
+ #include "include/core/SkString.h"
+ #include "include/core/SkTypeface.h"
+ #include "include/ports/SkFontMgr_mac_ct.h"
++#include "include/private/base/SkMutex.h"
+ #include "include/private/base/SkOnce.h"
+ #include "include/private/base/SkTo.h"
+ #include "src/base/SkUTF.h"
+@@ -40,6 +41,8 @@
+ 
+ #include <string.h>
+ #include <memory>
++#include <utility>
++#include <vector>
+ 
+ using namespace skia_private;
+ 
+@@ -462,8 +465,143 @@ protected:
+         return CreateSet(name);
+     }
+ 
++#ifdef SK_BUILD_FOR_IOS
++    // What CoreText said before, which it says again (the fonts iOS has do not
++    // change). Blink asks for a family once for each size of it, and for a
++    // fallback font for each stretch of text its own font has not: 4 % of the
++    // page's thread as an iPad 2 loaded a long article with links in many
++    // scripts.
++    struct Request {
++        Request(const char familyName[], const SkFontStyle& style)
++                : fHasFamily(familyName), fFamily(familyName), fStyle(style) {}
++        bool operator==(const Request& that) const {
++            return fHasFamily == that.fHasFamily && fStyle == that.fStyle &&
++                   fFamily == that.fFamily;
++        }
++        bool fHasFamily;
++        SkString fFamily;
++        SkFontStyle fStyle;
++    };
++    // A font text is in, and the characters the fonts iOS falls back to from it
++    // have, all of them together.
++    struct Base {
++        SkUniqueCFRef<CTFontRef> fFont;
++        SkUniqueCFRef<CFCharacterSetRef> fCascade;
++        bool fCascadeIsKnown = false;
++    };
++    template <typename T, size_t kMost> class Answers {
++    public:
++        T* find(const Request& request) {
++            for (auto& answer : fAnswers) {
++                if (answer.first == request) {
++                    return &answer.second;
++                }
++            }
++            return nullptr;
++        }
++        // (In the oldest one's place, when there are too many.)
++        T* add(const Request& request, T value) {
++            if (fAnswers.size() < kMost) {
++                fAnswers.emplace_back(request, std::move(value));
++                return &fAnswers.back().second;
++            }
++            auto& answer = fAnswers[fOldest++ % kMost];
++            answer.first = request;
++            answer.second = std::move(value);
++            return &answer.second;
++        }
++    private:
++        std::vector<std::pair<Request, T>> fAnswers;
++        size_t fOldest = 0;
++    };
++    mutable SkMutex fAnswersMutex;
++    mutable Answers<sk_sp<SkTypeface>, 64> fTypefaces;
++    mutable Answers<Base, 8> fBases;
++
++    /** The characters that the fonts of the font's cascade list have (the fonts
++     *  CoreText looks in), by the list's own character sets, which open no font.
++     *  For a character none of them has (an emoji newer than the system,
++     *  U+FFFD) iOS 6's CTFontCreateForString opens every font of the system's
++     *  to look, and they stay mapped: 150 MB of a 32-bit process's address
++     *  space, for the LastResort font. Null where there is no list to ask
++     *  (iOS 5). */
++    static SkUniqueCFRef<CFCharacterSetRef> cascade_characters(CTFontRef ctFont) {
++        using CopyCascadeListProc = CFArrayRef (*)(CTFontRef, CFArrayRef);
++        static CopyCascadeListProc copyCascadeList = reinterpret_cast<CopyCascadeListProc>(
++                dlsym(RTLD_DEFAULT, "CTFontCopyDefaultCascadeListForLanguages"));
++        if (!copyCascadeList) {
++            return nullptr;
++        }
++        SkUniqueCFRef<CFArrayRef> cascade(copyCascadeList(ctFont, nullptr));
++        SkUniqueCFRef<CFMutableCharacterSetRef> all(CFCharacterSetCreateMutable(nullptr));
++        if (!cascade || !all) {
++            return nullptr;
++        }
++        for (CFIndex i = 0; i < CFArrayGetCount(cascade.get()); ++i) {
++            CTFontDescriptorRef desc =
++                    (CTFontDescriptorRef)CFArrayGetValueAtIndex(cascade.get(), i);
++            SkUniqueCFRef<CFCharacterSetRef> characters((CFCharacterSetRef)
++                    CTFontDescriptorCopyAttribute(desc, kCTFontCharacterSetAttribute));
++            if (characters) {
++                CFCharacterSetUnion(all.get(), characters.get());
++            }
++        }
++        return SkUniqueCFRef<CFCharacterSetRef>(all.release());
++    }
++
++    // The font of a family, null where there is none; *covers is whether it or
++    // one that iOS falls back to from it has the character.
++    SkUniqueCFRef<CTFontRef> baseFont(const char familyName[], const SkFontStyle& style,
++                                      SkUnichar character, bool* covers) const {
++        *covers = true;
++        const Request request(familyName, style);
++        SkAutoMutexExclusive lock(fAnswersMutex);
++        Base* base = fBases.find(request);
++        if (!base) {
++            SkUniqueCFRef<CTFontDescriptorRef> desc = create_descriptor(familyName, style);
++            if (!desc) {
++                return nullptr;
++            }
++            Base made;
++            made.fFont.reset(CTFontCreateWithFontDescriptor(desc.get(), 0, nullptr));
++            if (!made.fFont) {
++                return nullptr;
++            }
++            base = fBases.add(request, std::move(made));
++        }
++        if (!has_character(base->fFont.get(), character)) {
++            if (!base->fCascadeIsKnown) {
++                base->fCascade = cascade_characters(base->fFont.get());
++                base->fCascadeIsKnown = true;
++            }
++            *covers = !base->fCascade ||
++                      CFCharacterSetIsLongCharacterMember(base->fCascade.get(), character);
++        }
++        return SkUniqueCFRef<CTFontRef>((CTFontRef)CFRetain(base->fFont.get()));
++    }
++
+     sk_sp<SkTypeface> onMatchFamilyStyle(const char familyName[],
+                                    const SkFontStyle& style) const override {
++        const Request request(familyName, style);
++        {
++            SkAutoMutexExclusive lock(fAnswersMutex);
++            if (sk_sp<SkTypeface>* typeface = fTypefaces.find(request)) {
++                return *typeface;
++            }
++        }
++        sk_sp<SkTypeface> typeface = this->matchFamilyStyle(familyName, style);
++        SkAutoMutexExclusive lock(fAnswersMutex);
++        if (!fTypefaces.find(request)) {
++            fTypefaces.add(request, typeface);
++        }
++        return typeface;
++    }
++
++    sk_sp<SkTypeface> matchFamilyStyle(const char familyName[], const SkFontStyle& style) const {
++#else
++    sk_sp<SkTypeface> onMatchFamilyStyle(const char familyName[],
++                                   const SkFontStyle& style) const override {
++#endif
+         if (familyName && !ios_family_name(make_CFString(familyName).get())) {
+             return nullptr;
+         }
+@@ -489,52 +627,23 @@ protected:
+         return CTFontGetGlyphsForCharacters(ctFont, utf16, glyph, srcCount);
+     }
+ 
+-#ifdef SK_BUILD_FOR_IOS
+-    /** Whether a font of the font's cascade list (the fonts CoreText looks in)
+-     *  has the character, by the list's own character sets, which open no font.
+-     *  For a character none of them has (an emoji newer than the system,
+-     *  U+FFFD) iOS 6's CTFontCreateForString opens every font of the system's
+-     *  to look, and they stay mapped: 150 MB of a 32-bit process's address
+-     *  space, for the LastResort font. True where there is no list to ask
+-     *  (iOS 5). */
+-    static bool cascade_has_character(CTFontRef ctFont, SkUnichar character) {
+-        using CopyCascadeListProc = CFArrayRef (*)(CTFontRef, CFArrayRef);
+-        static CopyCascadeListProc copyCascadeList = reinterpret_cast<CopyCascadeListProc>(
+-                dlsym(RTLD_DEFAULT, "CTFontCopyDefaultCascadeListForLanguages"));
+-        if (!copyCascadeList) {
+-            return true;
+-        }
+-        SkUniqueCFRef<CFArrayRef> cascade(copyCascadeList(ctFont, nullptr));
+-        if (!cascade) {
+-            return true;
+-        }
+-        for (CFIndex i = 0; i < CFArrayGetCount(cascade.get()); ++i) {
+-            CTFontDescriptorRef desc =
+-                    (CTFontDescriptorRef)CFArrayGetValueAtIndex(cascade.get(), i);
+-            SkUniqueCFRef<CFCharacterSetRef> characters((CFCharacterSetRef)
+-                    CTFontDescriptorCopyAttribute(desc, kCTFontCharacterSetAttribute));
+-            if (characters &&
+-                CFCharacterSetIsLongCharacterMember(characters.get(), character)) {
+-                return true;
+-            }
+-        }
+-        return false;
+-    }
+-#endif
+     sk_sp<SkTypeface> onMatchFamilyStyleCharacter(const char familyName[],
+                                                   const SkFontStyle& style,
+                                                   const char* bcp47[], int bcp47Count,
+                                                   SkUnichar character) const override {
++#ifdef SK_BUILD_FOR_IOS
++        bool covers;
++        SkUniqueCFRef<CTFontRef> familyFont =
++                this->baseFont(familyName, style, character, &covers);
++        if (!familyFont || !covers) {
++            return nullptr;
++        }
++#else
+         SkUniqueCFRef<CTFontDescriptorRef> desc = create_descriptor(familyName, style);
+         if (!desc) {
+             return nullptr;
+         }
+         SkUniqueCFRef<CTFontRef> familyFont(CTFontCreateWithFontDescriptor(desc.get(), 0, nullptr));
+-#ifdef SK_BUILD_FOR_IOS
+-        if (familyFont && !has_character(familyFont.get(), character) &&
+-            !cascade_has_character(familyFont.get(), character)) {
+-            return nullptr;
+-        }
+ #endif
+ 
+         // kCFStringEncodingUTF32 is BE unless there is a BOM.

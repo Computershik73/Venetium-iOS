@@ -1,0 +1,876 @@
+diff --git a/third_party/blink/renderer/core/svg/graphics/svg_image.cc b/third_party/blink/renderer/core/svg/graphics/svg_image.cc
+index b193791..586afd6 100644
+--- a/third_party/blink/renderer/core/svg/graphics/svg_image.cc
++++ b/third_party/blink/renderer/core/svg/graphics/svg_image.cc
+@@ -27,9 +27,15 @@
+ 
+ #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
+ 
++#include "base/feature_list.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/metrics/field_trial_params.h"
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/core/animation/document_animations.h"
+ #include "third_party/blink/renderer/core/animation/document_timeline.h"
++#include "third_party/blink/renderer/core/css/css_font_selector.h"
++#include "third_party/blink/renderer/core/css/font_face_cache.h"
++#include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+ #include "third_party/blink/renderer/core/dom/node_traversal.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+@@ -60,6 +66,7 @@
+ #include "third_party/blink/renderer/platform/graphics/paint/paint_record_builder.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/paint_shader.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
++#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
+@@ -72,6 +79,36 @@ namespace blink {
+ 
+ namespace {
+ 
++// Lets the documents of images go that do not change, see svg_image.h.
++BASE_FEATURE(kSvgImagesRest,
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++             base::FEATURE_ENABLED_BY_DEFAULT
++#else
++             base::FEATURE_DISABLED_BY_DEFAULT
++#endif
++);
++
++// So long after its last use a small image's document goes.
++BASE_FEATURE_PARAM(base::TimeDelta,
++                   kSvgImagesRestAfter,
++                   &kSvgImagesRest,
++                   "after",
++                   base::Seconds(3));
++
++// How many drawings of one image are kept (a sheet of icons has one for each of
++// them), and how large they may be together. (Of their operations: the paths
++// and letters are not counted, which take a few times as much, but are for the
++// most part the same in all of them.)
++constexpr wtf_size_t kMostDrawings = 32;
++constexpr size_t kMostBytesOfDrawings = 256 * 1024;
++
++AgentGroupScheduler* CreateAgentGroupScheduler() {
++  return Thread::MainThread()
++      ->Scheduler()
++      ->ToMainThreadScheduler()
++      ->CreateAgentGroupScheduler();
++}
++
+ bool HasSmilAnimations(const Document& document) {
+   const SVGDocumentExtensions* extensions = document.SvgExtensions();
+   return extensions && extensions->HasSmilAnimations();
+@@ -79,6 +116,13 @@ bool HasSmilAnimations(const Document& document) {
+ 
+ }  // namespace
+ 
++struct SVGImage::Rest {
++  USING_FAST_MALLOC(Rest);
++
++ public:
++  std::optional<NaturalSizingInfo> natural_dimensions;
++};
++
+ void SVGImageViewInfo::Trace(Visitor* visitor) const {
+   visitor->Trace(view_spec_);
+   visitor->Trace(target_);
+@@ -96,22 +140,24 @@ SVGImage::SVGImage(ImageObserver* observer, bool is_multipart)
+       // smaller granularity. There is an active effort to mitigate
+       // this which is called "Memory Cache Per Context"
+       // (https://crbug.com/1127971).
+-      agent_group_scheduler_(Thread::MainThread()
+-                                 ->Scheduler()
+-                                 ->ToMainThreadScheduler()
+-                                 ->CreateAgentGroupScheduler()),
+-      has_pending_timeline_rewind_(false) {}
++      agent_group_scheduler_(CreateAgentGroupScheduler()),
++      has_pending_timeline_rewind_(false),
++      color_scheme_(mojom::blink::PreferredColorScheme::kLight) {}
+ 
+ SVGImage::~SVGImage() {
+   if (document_host_) {
+-    // Store `document_host_` in a local variable and clear it so that
+-    // SVGImageChromeClient knows we're destructed.
+-    auto* document_host = document_host_.Release();
+-    document_host->Shutdown();
++    DropDocument();
+   }
++}
++
++void SVGImage::DropDocument() {
++  // Store `document_host_` in a local variable and clear it so that
++  // SVGImageChromeClient knows we're destructed.
++  auto* document_host = document_host_.Release();
++  document_host->Shutdown();
+ 
+   // Verify that page teardown destroyed the Chrome
+-  DCHECK(!chrome_client_ || !chrome_client_->GetImage());
++  DCHECK(!chrome_client_->GetImage());
+ }
+ 
+ bool SVGImage::IsInSVGImage(const Node* node) {
+@@ -147,6 +193,10 @@ Page* SVGImage::GetPageForTesting() {
+ }
+ 
+ void SVGImage::CheckLoaded() const {
++  if (rest_) {
++    // Only an image that was loaded rests.
++    return;
++  }
+   CHECK(document_host_);
+   // Failures of this assertion might result in wrong origin tainting checks,
+   // because HasSingleSecurityOrigin() assumes all subresources of
+@@ -188,10 +238,14 @@ gfx::Size SVGImage::SizeWithConfig(SizeConfig) const {
+   return ToRoundedSize(intrinsic_size_);
+ }
+ 
+-const SVGImageViewInfo* SVGImage::CreateViewInfo(const String& fragment) const {
++const SVGImageViewInfo* SVGImage::CreateViewInfo(const String& fragment) {
+   if (fragment.empty()) {
+     return nullptr;
+   }
++  if (still_) {
++    // The information refers to elements.
++    KeepDocument();
++  }
+   const SVGSVGElement* root_element = RootElement();
+   if (!root_element) {
+     return nullptr;
+@@ -241,6 +295,10 @@ void SVGImage::ApplyViewInfo(const SVGImageViewInfo* viewinfo) {
+ 
+ std::optional<NaturalSizingInfo> SVGImage::GetNaturalDimensions(
+     const SVGViewSpec* override_viewspec) const {
++  if (rest_) {
++    DCHECK(!override_viewspec);
++    return rest_->natural_dimensions;
++  }
+   const LayoutSVGRoot* layout_root = LayoutRoot();
+   if (!layout_root) {
+     return std::nullopt;
+@@ -309,12 +367,21 @@ PaintImage SVGImage::PaintImageForCurrentFrame() {
+ 
+ void SVGImage::SetPreferredColorScheme(
+     mojom::blink::PreferredColorScheme preferred_color_scheme) {
+-  if (document_host_) {
+-    GetFrame()->GetPage()->GetSettings().SetPreferredColorScheme(
+-        preferred_color_scheme);
++  color_scheme_ = preferred_color_scheme;
++  // Told of new colors, the document makes its styles anew and asks for a
++  // repaint. With a drawing that is kept nothing would come of it, and two
++  // parts of a page with different color schemes would call for each other's
++  // repaint again and again. So a still image's hears of them when it is to be
++  // drawn.
++  if (document_host_ && !still_) {
++    ApplyColorScheme();
+   }
+ }
+ 
++void SVGImage::ApplyColorScheme() {
++  GetFrame()->GetPage()->GetSettings().SetPreferredColorScheme(color_scheme_);
++}
++
+ void SVGImage::DrawPatternForContainer(const DrawInfo& draw_info,
+                                        GraphicsContext& context,
+                                        const cc::PaintFlags& base_flags,
+@@ -377,7 +444,7 @@ void SVGImage::PopulatePaintRecordForCurrentFrameForContainer(
+                            PaintImage::GetNextContentId());
+ 
+   builder.set_completion_state(
+-      document_host_ && document_host_->IsLoaded()
++      rest_ || (document_host_ && document_host_->IsLoaded())
+           ? PaintImage::CompletionState::kDone
+           : PaintImage::CompletionState::kPartiallyDone);
+ }
+@@ -450,6 +517,19 @@ void SVGImage::Draw(cc::PaintCanvas* canvas,
+ std::optional<PaintRecord> SVGImage::PaintRecordForCurrentFrame(
+     const DrawInfo& draw_info,
+     const gfx::Rect* cull_rect) {
++  if (still_ && draw_info.View()) {
++    // An feImage's: it makes its view info itself (CreateViewInfo() is for the
++    // others).
++    KeepDocument();
++  }
++  if (still_) {
++    if (const PaintRecord* drawing = FindDrawing(draw_info, cull_rect)) {
++      return *drawing;
++    }
++    if (rest_) {
++      EndRest();
++    }
++  }
+   if (!document_host_) {
+     return std::nullopt;
+   }
+@@ -457,6 +537,9 @@ std::optional<PaintRecord> SVGImage::PaintRecordForCurrentFrame(
+   // re-laying out the image.
+   ImageObserverDisabler disable_image_observer(this);
+ 
++  if (still_) {
++    ApplyColorScheme();
++  }
+   if (LayoutSVGRoot* layout_root = LayoutRoot()) {
+     layout_root->SetContainerSize(
+         PhysicalSize::FromSizeFFloor(draw_info.ContainerSize()));
+@@ -483,9 +566,147 @@ std::optional<PaintRecord> SVGImage::PaintRecordForCurrentFrame(
+ 
+   view->UpdateAllLifecyclePhases(DocumentUpdateReason::kSVGImage);
+ 
++  if (still_) {
++    PaintRecord record = view->GetPaintRecord(cull_rect);
++    KeepDrawing(draw_info, cull_rect, record);
++    return record;
++  }
+   return view->GetPaintRecord(cull_rect);
+ }
+ 
++bool SVGImage::IsStill() {
++  const SVGSVGElement* root_element = RootElement();
++  if (!root_element || !document_host_->IsLoaded() || MaybeAnimated() ||
++      HasSubresources()) {
++    return false;
++  }
++  // Images and fonts within the image could be loaded later the next time, and
++  // the former could move.
++  if (!root_element->GetDocument()
++           .GetStyleEngine()
++           .GetFontSelector()
++           ->GetFontFaceCache()
++           ->CssConnectedFontFaces()
++           .empty()) {
++    return false;
++  }
++  for (const Node* node = root_element; node;
++       node = FlatTreeTraversal::Next(*node)) {
++    if (IsA<SVGForeignObjectElement>(*node) || IsA<SVGImageElement>(*node) ||
++        IsA<SVGFEImageElement>(*node)) {
++      return false;
++    }
++  }
++  return true;
++}
++
++// (Those that a style names, a background or a mask as a data: URL, are loaded
++// when the styles are made: for some of them, when the image is drawn.)
++bool SVGImage::HasSubresources() const {
++  return !GetFrame()->GetDocument()->Fetcher()->AllResources().empty();
++}
++
++const PaintRecord* SVGImage::FindDrawing(const DrawInfo& draw_info,
++                                         const gfx::Rect* cull_rect) const {
++  DCHECK(still_);
++  DCHECK(!draw_info.View());
++  for (const Drawing& drawing : drawings_) {
++    if (drawing.container_size == draw_info.ContainerSize() &&
++        drawing.cull_rect.has_value() == !!cull_rect &&
++        (!cull_rect || *drawing.cull_rect == *cull_rect) &&
++        drawing.color_scheme == color_scheme_ &&
++        drawing.is_dark_mode_enabled == draw_info.IsDarkModeEnabled()) {
++      return &drawing.record;
++    }
++  }
++  return nullptr;
++}
++
++void SVGImage::KeepDrawing(const DrawInfo& draw_info,
++                           const gfx::Rect* cull_rect,
++                           const PaintRecord& record) {
++  DCHECK(still_);
++  if (MaybeAnimated() || HasSubresources()) {
++    // At this size, or in these colors, something moves or is loaded.
++    KeepDocument();
++    return;
++  }
++  size_t bytes = record.bytes_used();
++  for (const Drawing& drawing : drawings_) {
++    bytes += drawing.record.bytes_used();
++  }
++  while (!drawings_.empty() &&
++         (drawings_.size() >= kMostDrawings || bytes > kMostBytesOfDrawings)) {
++    bytes -= drawings_.front().record.bytes_used();
++    drawings_.EraseAt(0);
++  }
++  drawings_.push_back(
++      Drawing{draw_info.ContainerSize(),
++              cull_rect ? std::optional<gfx::Rect>(*cull_rect) : std::nullopt,
++              color_scheme_, draw_info.IsDarkModeEnabled(), record});
++  last_use_of_document_ = base::TimeTicks::Now();
++  RestLater(rest_after_);
++}
++
++void SVGImage::KeepDocument() {
++  still_ = false;
++  drawings_.clear();
++  if (rest_) {
++    EndRest();
++  } else {
++    ApplyColorScheme();
++  }
++}
++
++void SVGImage::RestLater(base::TimeDelta delay) {
++  if (rest_is_scheduled_) {
++    return;
++  }
++  rest_is_scheduled_ = true;
++  agent_group_scheduler_->DefaultTaskRunner()->PostDelayedTask(
++      FROM_HERE,
++      blink::BindOnce(&SVGImage::RestIfUnused, weak_ptr_factory_.GetWeakPtr()),
++      delay);
++}
++
++void SVGImage::RestIfUnused() {
++  rest_is_scheduled_ = false;
++  if (!still_ || !document_host_) {
++    return;
++  }
++  const base::TimeDelta unused = base::TimeTicks::Now() - last_use_of_document_;
++  if (unused < rest_after_) {
++    RestLater(rest_after_ - unused);
++    return;
++  }
++  TRACE_EVENT("blink", "SVGImage::RestIfUnused");
++  auto rest = std::make_unique<Rest>();
++  rest->natural_dimensions = GetNaturalDimensions(nullptr);
++  DropDocument();
++  chrome_client_ = nullptr;
++  agent_group_scheduler_ = nullptr;
++  rest_ = std::move(rest);
++}
++
++void SVGImage::EndRest() {
++  TRACE_EVENT("blink", "SVGImage::EndRest");
++  rest_ = nullptr;
++  agent_group_scheduler_ = CreateAgentGroupScheduler();
++  CreateDocument(blink::BindOnce(&SVGImage::NotifyDocumentIsBack,
++                                 weak_ptr_factory_.GetWeakPtr()));
++  ApplyColorScheme();
++  if (!document_host_->IsLoaded()) {
++    // NotifyDocumentIsBack() will be called.
++    KeepDocument();
++  }
++}
++
++void SVGImage::NotifyDocumentIsBack() {
++  if (GetImageObserver()) {
++    GetImageObserver()->Changed(this);
++  }
++}
++
+ static bool DrawNeedsLayer(const cc::PaintFlags& flags) {
+   if (SkColorGetA(flags.getColor()) < 255)
+     return true;
+@@ -696,7 +917,10 @@ void SVGImage::MaybeRecordSvgImageProcessingTime(const Document& document) {
+ 
+ Element* SVGImage::GetResourceElement(
+     base::PassKey<ExternalSVGResourceImageContent>,
+-    const AtomicString& id) const {
++    const AtomicString& id) {
++  if (still_) {
++    KeepDocument();
++  }
+   if (!document_host_) {
+     return nullptr;
+   }
+@@ -705,7 +929,8 @@ Element* SVGImage::GetResourceElement(
+ 
+ void SVGImage::UpdateLifecycleForUse(
+     base::PassKey<ExternalSVGResourceImageContent>) {
+-  if (!document_host_) {
++  // None of a still image's elements has been given out.
++  if (!document_host_ || still_) {
+     return;
+   }
+   // Temporarily disable change notifications triggered by the lifecycle
+@@ -733,7 +958,40 @@ Image::SizeAvailability SVGImage::DataChanged(bool all_data_received) {
+   SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Blink.SVGImage.DataChanged");
+   base::ElapsedTimer elapsed_timer;
+ 
+-  CHECK(!document_host_);
++  CHECK(!document_host_ && !rest_);
++  CreateDocument(blink::BindOnce(&SVGImage::NotifyAsyncLoadCompleted,
++                                 weak_ptr_factory_.GetWeakPtr()));
++
++  const SVGSVGElement* root_element = RootElement();
++  if (!root_element) {
++    return kSizeUnavailable;
++  }
++
++  intrinsic_size_ = PhysicalSize::FromSizeFFloor(
++      gfx::SizeF(root_element->IntrinsicWidth().value_or(0),
++                 root_element->IntrinsicHeight().value_or(0)));
++
++  ++data_change_count_;
++  data_change_elapsed_time_ += elapsed_timer.Elapsed();
++
++  if (!document_host_->IsLoaded()) {
++    return kSizeAvailableAndLoadingAsynchronously;
++  }
++  if (base::FeatureList::IsEnabled(kSvgImagesRest) && IsStill()) {
++    still_ = true;
++    color_scheme_ =
++        GetFrame()->GetPage()->GetSettings().GetPreferredColorScheme();
++    // What takes long to make anew stays longer: an icon is made in 2 ms on an
++    // Apple A5, a map in half a second.
++    rest_after_ = kSvgImagesRestAfter.Get() *
++                  (1 + elapsed_timer.Elapsed() / base::Milliseconds(30));
++    last_use_of_document_ = base::TimeTicks::Now();
++    RestLater(rest_after_);
++  }
++  return kSizeAvailable;
++}
++
++void SVGImage::CreateDocument(base::OnceClosure async_load_callback) {
+   chrome_client_ = MakeGarbageCollected<SVGImageChromeClient>(this);
+   chrome_client_->InitAnimationTimer(
+       agent_group_scheduler_->CompositorTaskRunner());
+@@ -756,31 +1014,12 @@ Image::SizeAvailability SVGImage::DataChanged(bool all_data_received) {
+   // loaded by a top-level document.
+   document_host_ = MakeGarbageCollected<IsolatedSVGDocumentHost>(
+       *chrome_client_, *agent_group_scheduler_, Data(), NullUrl(),
+-      blink::BindOnce(&SVGImage::NotifyAsyncLoadCompleted,
+-                      weak_ptr_factory_.GetWeakPtr()),
+-      settings_to_use, color_maps,
++      std::move(async_load_callback), settings_to_use, color_maps,
+       IsolatedSVGDocumentHost::ProcessingMode::kAnimated);
+-
+-  const SVGSVGElement* root_element = RootElement();
+-  if (!root_element) {
+-    return kSizeUnavailable;
+-  }
+-
+-  intrinsic_size_ = PhysicalSize::FromSizeFFloor(
+-      gfx::SizeF(root_element->IntrinsicWidth().value_or(0),
+-                 root_element->IntrinsicHeight().value_or(0)));
+-
+-  ++data_change_count_;
+-  data_change_elapsed_time_ += elapsed_timer.Elapsed();
+-
+-  if (!document_host_->IsLoaded()) {
+-    return kSizeAvailableAndLoadingAsynchronously;
+-  }
+-  return kSizeAvailable;
+ }
+ 
+ bool SVGImage::IsSizeAvailable() {
+-  return RootElement();
++  return rest_ || RootElement();
+ }
+ 
+ String SVGImage::FilenameExtension() const {
+diff --git a/third_party/blink/renderer/core/svg/graphics/svg_image.h b/third_party/blink/renderer/core/svg/graphics/svg_image.h
+index ad54ab6..94971f4 100644
+--- a/third_party/blink/renderer/core/svg/graphics/svg_image.h
++++ b/third_party/blink/renderer/core/svg/graphics/svg_image.h
+@@ -27,10 +27,13 @@
+ #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SVG_GRAPHICS_SVG_IMAGE_H_
+ #define THIRD_PARTY_BLINK_RENDERER_CORE_SVG_GRAPHICS_SVG_IMAGE_H_
+ 
++#include <memory>
+ #include <optional>
+ 
++#include "base/functional/callback_forward.h"
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/weak_ptr.h"
++#include "base/time/time.h"
+ #include "base/types/pass_key.h"
+ #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-blink-forward.h"
+ #include "third_party/blink/renderer/core/core_export.h"
+@@ -42,6 +45,8 @@
+ #include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
+ #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+ #include "third_party/blink/renderer/platform/wtf/casting.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/geometry/size_f.h"
+ 
+@@ -88,6 +93,12 @@ class SVGImageViewInfo final : public GarbageCollected<SVGImageViewInfo> {
+ // SVGImage would use a lighter container around an SVGDocument that does not
+ // have the full Page machinery but still has the sandboxing security guarantees
+ // needed by SVGImage.
++//
++// That machinery takes 100 to 200 KB an image, and most images are icons that
++// are drawn once and never change. With the feature SvgImagesRest the document
++// of such a still image goes when nothing new has been drawn of it for some
++// seconds: its size and the drawings made of it stay, and when another drawing
++// is asked for, the document is made anew from the image's data.
+ class CORE_EXPORT SVGImage final : public Image {
+  public:
+   static scoped_refptr<SVGImage> Create(ImageObserver* observer,
+@@ -139,7 +150,7 @@ class CORE_EXPORT SVGImage final : public Image {
+ 
+   // Specialized interface for mask-image (via ExternalSVGResourceImageContent).
+   Element* GetResourceElement(base::PassKey<ExternalSVGResourceImageContent>,
+-                              const AtomicString& id) const;
++                              const AtomicString& id);
+   void UpdateLifecycleForUse(base::PassKey<ExternalSVGResourceImageContent>);
+ 
+  protected:
+@@ -160,7 +171,7 @@ class CORE_EXPORT SVGImage final : public Image {
+ 
+   // Parse and create an SVGImageViewInfo from the provided fragment string.
+   // Returns nullptr if no valid view specifier is found.
+-  const SVGImageViewInfo* CreateViewInfo(const String& fragment) const;
++  const SVGImageViewInfo* CreateViewInfo(const String& fragment);
+ 
+   // Apply a view specifier.
+   void ApplyViewInfo(const SVGImageViewInfo*);
+@@ -178,7 +189,7 @@ class CORE_EXPORT SVGImage final : public Image {
+ 
+   // FIXME: SVGImages are underreporting decoded sizes and will be unable
+   // to prune because these functions are not implemented yet.
+-  void DestroyDecodedData() override {}
++  void DestroyDecodedData() override { drawings_.clear(); }
+ 
+   bool IsOpaque() override { return false; }
+ 
+@@ -256,6 +267,41 @@ class CORE_EXPORT SVGImage final : public Image {
+ 
+   void NotifyAsyncLoadCompleted();
+ 
++  void CreateDocument(base::OnceClosure async_load_callback);
++  void DropDocument();
++
++  // What an image without its document has to know.
++  struct Rest;
++
++  // What is painted of a still image, and how it was asked for.
++  struct Drawing {
++    DISALLOW_NEW();
++
++    gfx::SizeF container_size;
++    std::optional<gfx::Rect> cull_rect;
++    mojom::blink::PreferredColorScheme color_scheme;
++    bool is_dark_mode_enabled;
++    PaintRecord record;
++  };
++
++  // Whether all of the image is there, and only the way it is asked for makes a
++  // difference to how it looks: nothing in it moves or loads.
++  bool IsStill();
++  bool HasSubresources() const;
++  void ApplyColorScheme();
++  const PaintRecord* FindDrawing(const DrawInfo&,
++                                 const gfx::Rect* cull_rect) const;
++  void KeepDrawing(const DrawInfo&,
++                   const gfx::Rect* cull_rect,
++                   const PaintRecord&);
++  // For images that turn out not to be still, and for those whose elements are
++  // used from outside: their document stays from now on.
++  void KeepDocument();
++  void RestLater(base::TimeDelta delay);
++  void RestIfUnused();
++  void EndRest();
++  void NotifyDocumentIsBack();
++
+   LocalFrame* GetFrame() const;
+   SVGSVGElement* RootElement() const;
+   LayoutSVGRoot* LayoutRoot() const;
+@@ -274,6 +320,19 @@ class CORE_EXPORT SVGImage final : public Image {
+ 
+   bool did_encounter_xsl_ = false;
+ 
++  // What the image was last asked for in. The document of a still image hears
++  // of it only when it is drawn.
++  mojom::blink::PreferredColorScheme color_scheme_;
++
++  // Whether the document may go. Always false without the feature.
++  bool still_ = false;
++  bool rest_is_scheduled_ = false;
++  base::TimeTicks last_use_of_document_;
++  base::TimeDelta rest_after_;
++  Vector<Drawing> drawings_;
++  // Set while the document is away.
++  std::unique_ptr<Rest> rest_;
++
+   base::WeakPtrFactory<SVGImage> weak_ptr_factory_{this};
+   FRIEND_TEST_ALL_PREFIXES(ElementFragmentAnchorTest,
+                            SVGDocumentDoesntCreateFragment);
+@@ -282,6 +341,10 @@ class CORE_EXPORT SVGImage final : public Image {
+   FRIEND_TEST_ALL_PREFIXES(SVGImageTest, SetSizeOnVisualViewport);
+   FRIEND_TEST_ALL_PREFIXES(SVGImageTest, IsSizeAvailable);
+   FRIEND_TEST_ALL_PREFIXES(SVGImageTest, DisablesSMILEvents);
++  FRIEND_TEST_ALL_PREFIXES(SVGImageTest, RestsWithoutDocument);
++  FRIEND_TEST_ALL_PREFIXES(SVGImageTest, OnlyStillImagesRest);
++  FRIEND_TEST_ALL_PREFIXES(SVGImageTest, KeptDrawingsOfTwoColorSchemes);
++  FRIEND_TEST_ALL_PREFIXES(SVGImageTest, ViewInfoOfAnotherMakerKeepsDocument);
+ };
+ 
+ template <>
+diff --git a/third_party/blink/renderer/core/svg/graphics/svg_image_test.cc b/third_party/blink/renderer/core/svg/graphics/svg_image_test.cc
+index 7f3b519..da6caad 100644
+--- a/third_party/blink/renderer/core/svg/graphics/svg_image_test.cc
++++ b/third_party/blink/renderer/core/svg/graphics/svg_image_test.cc
+@@ -7,6 +7,7 @@
+ #include <memory>
+ 
+ #include "base/memory/ptr_util.h"
++#include "base/strings/strcat.h"
+ #include "base/test/metrics/histogram_tester.h"
+ #include "base/test/scoped_feature_list.h"
+ #include "cc/paint/paint_flags.h"
+@@ -21,11 +22,14 @@
+ #include "third_party/blink/renderer/core/html/html_image_element.h"
+ #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
++#include "third_party/blink/renderer/core/layout/natural_sizing_info.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/svg/animation/smil_time_container.h"
+ #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
+ #include "third_party/blink/renderer/core/svg/graphics/svg_image_for_container.h"
++#include "third_party/blink/renderer/core/svg/svg_preserve_aspect_ratio.h"
+ #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
++#include "third_party/blink/renderer/core/svg/svg_view_spec.h"
+ #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+ #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+ #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
+@@ -73,6 +77,9 @@ class SVGImageTest : public testing::Test, private ScopedMockOverlayScrollbars {
+     image->Draw(&canvas, flags, dummy_rect, dummy_rect, ImageDrawOptions());
+   }
+ 
++  // How often the image asked to be drawn again.
++  int Changes() const { return observer_->Changes(); }
++
+  private:
+   class PauseControlImageObserver
+       : public GarbageCollected<PauseControlImageObserver>,
+@@ -85,16 +92,19 @@ class SVGImageTest : public testing::Test, private ScopedMockOverlayScrollbars {
+ 
+     bool ShouldPauseAnimation(const Image*) override { return should_pause_; }
+ 
+-    void Changed(const Image*) override {}
++    void Changed(const Image*) override { ++changes_; }
+ 
+     void AsyncLoadCompleted(const blink::Image*) override {}
+ 
++    int Changes() const { return changes_; }
++
+     void Trace(Visitor* visitor) const override {
+       ImageObserver::Trace(visitor);
+     }
+ 
+    private:
+     bool should_pause_;
++    int changes_ = 0;
+   };
+   test::TaskEnvironment task_environment_;
+   Persistent<PauseControlImageObserver> observer_;
+@@ -275,6 +285,215 @@ TEST_F(SVGImageTest, PaintFrameForCurrentFrameWithMQAndZoom) {
+   EXPECT_EQ(bitmap.getColor(90, 90), SK_ColorBLUE);
+ }
+ 
++TEST_F(SVGImageTest, RestsWithoutDocument) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine("SvgImagesRest:after/0s",
++                               "FeatureParamWithCache");
++  const bool kShouldPause = false;
++  Load(base::span_from_cstring(R"SVG(
++         <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' width='40'>
++           <style>
++             @media (max-width: 50px) { rect { fill: blue } }
++             @media (prefers-color-scheme: dark) { rect { fill: lime } }
++           </style>
++           <rect width='20' height='10' fill='red'/>
++         </svg>)SVG"),
++       kShouldPause);
++  SVGImage& image = GetImage();
++  using ColorScheme = mojom::blink::PreferredColorScheme;
++  auto color_at_width = [&image](float width, ColorScheme color_scheme) {
++    auto container = SVGImageForContainer::Create(
++        image, gfx::SizeF(width, width / 2), 1, nullptr, color_scheme);
++    SkBitmap bitmap =
++        container->AsSkBitmapForCurrentFrame(kDoNotRespectImageOrientation);
++    EXPECT_EQ(bitmap.width(), width);
++    EXPECT_EQ(bitmap.height(), width / 2);
++    return bitmap.getColor(5, 5);
++  };
++
++  // Load() has run the pending tasks. All but the drawing works without the
++  // document.
++  EXPECT_FALSE(image.document_host_);
++  image.CheckLoaded();
++  EXPECT_TRUE(image.IsSizeAvailable());
++  EXPECT_TRUE(image.HasSingleSecurityOrigin());
++  EXPECT_FALSE(image.MaybeAnimated());
++  std::optional<NaturalSizingInfo> natural_size =
++      SVGImageForContainer::GetNaturalDimensions(image, nullptr);
++  ASSERT_TRUE(natural_size);
++  EXPECT_TRUE(natural_size->has_width);
++  EXPECT_FALSE(natural_size->has_height);
++  EXPECT_EQ(natural_size->size.width(), 40);
++  EXPECT_EQ(natural_size->aspect_ratio, gfx::SizeF(20, 10));
++  EXPECT_FALSE(image.document_host_);
++
++  // Every new drawing needs it.
++  EXPECT_EQ(color_at_width(100, ColorScheme::kLight), SK_ColorRED);
++  EXPECT_TRUE(image.document_host_);
++  EXPECT_EQ(color_at_width(40, ColorScheme::kLight), SK_ColorBLUE);
++  EXPECT_EQ(color_at_width(100, ColorScheme::kDark), SK_ColorGREEN);
++  test::RunPendingTasks();
++  EXPECT_FALSE(image.document_host_);
++
++  // Those made before are still there.
++  EXPECT_EQ(color_at_width(100, ColorScheme::kLight), SK_ColorRED);
++  EXPECT_EQ(color_at_width(40, ColorScheme::kLight), SK_ColorBLUE);
++  EXPECT_EQ(color_at_width(100, ColorScheme::kDark), SK_ColorGREEN);
++  EXPECT_FALSE(image.document_host_);
++  EXPECT_EQ(color_at_width(60, ColorScheme::kDark), SK_ColorGREEN);
++  EXPECT_TRUE(image.document_host_);
++  EXPECT_EQ(color_at_width(60, ColorScheme::kLight), SK_ColorRED);
++
++  // When something refers to its elements, the document stays.
++  test::RunPendingTasks();
++  EXPECT_FALSE(image.document_host_);
++  EXPECT_FALSE(SVGImageForContainer::CreateViewInfo(image, String("nothing")));
++  EXPECT_TRUE(image.document_host_);
++  test::RunPendingTasks();
++  EXPECT_TRUE(image.document_host_);
++  EXPECT_EQ(color_at_width(40, ColorScheme::kLight), SK_ColorBLUE);
++  EXPECT_EQ(color_at_width(40, ColorScheme::kDark), SK_ColorGREEN);
++}
++
++// To ask for a kept drawing in other colors than the last one leaves the
++// document alone, which would ask for a repaint, and that for the drawing in
++// the first colors...
++TEST_F(SVGImageTest, KeptDrawingsOfTwoColorSchemes) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine("SvgImagesRest:after/1000s",
++                               "FeatureParamWithCache");
++  Load(base::span_from_cstring(R"SVG(
++         <svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>
++           <style>
++             @media (prefers-color-scheme: dark) { rect { fill: lime } }
++           </style>
++           <rect width='10' height='10' fill='red'/>
++         </svg>)SVG"),
++       /*should_pause=*/false);
++  using ColorScheme = mojom::blink::PreferredColorScheme;
++  auto color = [this](ColorScheme color_scheme) {
++    SkBitmap bitmap =
++        SVGImageForContainer::Create(GetImage(), gfx::SizeF(10, 10), 1, nullptr,
++                                     color_scheme)
++            ->AsSkBitmapForCurrentFrame(kDoNotRespectImageOrientation);
++    return bitmap.getColor(5, 5);
++  };
++  EXPECT_EQ(color(ColorScheme::kDark), SK_ColorGREEN);
++  EXPECT_EQ(color(ColorScheme::kLight), SK_ColorRED);
++  test::RunPendingTasks();
++  EXPECT_TRUE(GetImage().document_host_);
++
++  const int changes = Changes();
++  for (int i = 0; i < 3; ++i) {
++    EXPECT_EQ(color(ColorScheme::kDark), SK_ColorGREEN);
++    test::RunPendingTasks();
++    EXPECT_EQ(color(ColorScheme::kLight), SK_ColorRED);
++    test::RunPendingTasks();
++  }
++  EXPECT_EQ(Changes(), changes);
++
++  // A new drawing has the colors asked for last.
++  EXPECT_EQ(color(ColorScheme::kDark), SK_ColorGREEN);
++  auto container = SVGImageForContainer::Create(GetImage(), gfx::SizeF(20, 20),
++                                                1, nullptr, ColorScheme::kDark);
++  EXPECT_EQ(container->AsSkBitmapForCurrentFrame(kDoNotRespectImageOrientation)
++                .getColor(5, 5),
++            SK_ColorGREEN);
++}
++
++// An feImage's has a view info that CreateViewInfo() did not make.
++TEST_F(SVGImageTest, ViewInfoOfAnotherMakerKeepsDocument) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine("SvgImagesRest:after/0s",
++                               "FeatureParamWithCache");
++  Load(base::span_from_cstring(R"SVG(
++         <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10'>
++           <rect width='20' height='10' fill='red'/>
++         </svg>)SVG"),
++       /*should_pause=*/false);
++  EXPECT_FALSE(GetImage().document_host_);
++  auto color_at_the_top = [this](const SVGImageViewInfo* view_info) {
++    auto container = SVGImageForContainer::Create(
++        GetImage(), gfx::SizeF(100, 100), 1, view_info,
++        mojom::blink::PreferredColorScheme::kLight);
++    return container->AsSkBitmapForCurrentFrame(kDoNotRespectImageOrientation)
++        .getColor(50, 5);
++  };
++  auto* stretched = MakeGarbageCollected<SVGPreserveAspectRatio>();
++  stretched->SetAlign(SVGPreserveAspectRatio::kSvgPreserveaspectratioNone);
++  const auto* view_info = MakeGarbageCollected<SVGImageViewInfo>(
++      SVGViewSpec::CreateFromAspectRatio(stretched), nullptr);
++
++  EXPECT_EQ(color_at_the_top(nullptr), SK_ColorTRANSPARENT);
++  EXPECT_EQ(color_at_the_top(view_info), SK_ColorRED);
++  EXPECT_EQ(color_at_the_top(nullptr), SK_ColorTRANSPARENT);
++  test::RunPendingTasks();
++  EXPECT_TRUE(GetImage().document_host_);
++}
++
++TEST_F(SVGImageTest, OnlyStillImagesRest) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine("SvgImagesRest:after/0s",
++                               "FeatureParamWithCache");
++  const struct {
++    const char* content;
++    bool rests_after_load;
++    bool rests_after_drawing;
++  } kTests[] = {
++      {"<rect width='10' height='10'/>", true, true},
++      {"<text y='10'>text</text>", true, true},
++      {"<rect width='10' height='10'><animate attributeName='x' to='5' "
++       "dur='1s'/></rect>",
++       false, false},
++      {"<style>@keyframes a { to { fill: red } } rect { animation: a 1s "
++       "}</style><rect width='10' height='10'/>",
++       false, false},
++      // Moves only when it is drawn at a certain size (none has it at first).
++      {"<style>@keyframes a { to { fill: red } } @media (min-width: 50px) and "
++       "(max-width: 150px) { rect { animation: a 1s } }</style><rect "
++       "width='10' "
++       "height='10'/>",
++       true, false},
++      // Images that a style names: at once, and only when it is drawn.
++      {"<style>svg { background: url(data:image/gif;base64,"
++       "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7) }</style>"
++       "<rect width='10' height='10'/>",
++       false, false},
++      {"<style>@media (min-width: 50px) { svg { background: "
++       "url(data:image/gif;base64,"
++       "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7) } }</style>"
++       "<rect width='10' height='10'/>",
++       true, false},
++      {"<foreignObject width='10' height='10'><p "
++       "xmlns='http://www.w3.org/1999/xhtml'>text</p></foreignObject>",
++       false, false},
++      {"<image width='10' height='10' "
++       "href='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///"
++       "yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'/>",
++       false, false},
++      {"<style>@font-face { font-family: a; src: "
++       "url(data:font/woff2;base64,AA==) }</style><rect width='10' "
++       "height='10'/>",
++       false, false},
++  };
++  for (const auto& test : kTests) {
++    SCOPED_TRACE(test.content);
++    const std::string svg =
++        base::StrCat({"<svg xmlns='http://www.w3.org/2000/svg' width='200' "
++                      "height='200'>",
++                      test.content, "</svg>"});
++    Load(svg, /*should_pause=*/false);
++    EXPECT_EQ(!GetImage().document_host_, test.rests_after_load);
++    PumpFrame();
++    EXPECT_TRUE(GetImage().document_host_);
++    auto container = SVGImageForContainer::Create(
++        GetImage(), gfx::SizeF(100, 100), 1, nullptr);
++    container->PaintImageForCurrentFrame();
++    test::RunPendingTasks();
++    EXPECT_EQ(!GetImage().document_host_, test.rests_after_drawing);
++  }
++}
++
+ TEST_F(SVGImageTest, SVGWithSmilAnimationIsAnimated) {
+   const bool kShouldPause = true;
+   Load(base::span_from_cstring(R"SVG(

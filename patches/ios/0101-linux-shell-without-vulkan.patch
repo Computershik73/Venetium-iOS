@@ -1,0 +1,27 @@
+diff --git a/gpu/command_buffer/service/shared_image/ozone_image_backing_factory.cc b/gpu/command_buffer/service/shared_image/ozone_image_backing_factory.cc
+index dfa3858..ef39719 100644
+--- a/gpu/command_buffer/service/shared_image/ozone_image_backing_factory.cc
++++ b/gpu/command_buffer/service/shared_image/ozone_image_backing_factory.cc
+@@ -91,14 +91,17 @@ OzoneImageBackingFactory::CreateGpuMemoryBufferHandle(
+     const gfx::Size& size,
+     viz::SharedImageFormat format,
+     gfx::BufferUsage usage) {
++  gpu::VulkanDeviceQueue* device_queue = nullptr;
++#if BUILDFLAG(ENABLE_VULKAN)
++  if (vulkan_context_provider) {
++    device_queue = vulkan_context_provider->GetDeviceQueue();
++  }
++#endif  // BUILDFLAG(ENABLE_VULKAN)
+   scoped_refptr<gfx::NativePixmap> pixmap =
+       ui::OzonePlatform::GetInstance()
+           ->GetSurfaceFactoryOzone()
+-          ->CreateNativePixmap(gpu::kNullSurfaceHandle,
+-                               vulkan_context_provider
+-                                   ? vulkan_context_provider->GetDeviceQueue()
+-                                   : nullptr,
+-                               size, format, usage, size);
++          ->CreateNativePixmap(gpu::kNullSurfaceHandle, device_queue, size,
++                               format, usage, size);
+ 
+   if (!pixmap.get()) {
+     DLOG(ERROR) << "Failed to create pixmap " << size.ToString() << ",  "

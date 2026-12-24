@@ -19,6 +19,10 @@
 #                                                                  iPhoneOS16.5.sdk and the frameworks only
 #                                                                  26.2 has, made by tools/setup-tree.sh)
 #   VI_LD64            Apple's ld64 (cctools-port, theos)          ($THEOS/toolchain/linux/iphone/bin/ld)
+#   VI_PROFILE         the profile the engine is optimized with    ($VI_WORK/pgo/ios-armv7.profdata for armv7,
+#                                                                  made by tools/pgo-profile.sh)
+#   VI_ORDER           the order its functions are linked in       ($VI_WORK/order/ios-armv7.txt for armv7,
+#                                                                  made by tools/order-file.sh)
 #   VI_JOBS            parallel jobs                               (CPUs)
 #
 # Why two SDKs: Chromium 150's Apple code is written against the iOS 26
@@ -44,11 +48,15 @@ fi
 export VI_JOBS
 
 case "$VI_ARCH" in
-  armv7) VI_CPU=arm ;;
+  armv7)
+    VI_CPU=arm
+    VI_PROFILE="${VI_PROFILE:-$VI_WORK/pgo/ios-armv7.profdata}"
+    VI_ORDER="${VI_ORDER:-$VI_WORK/order/ios-armv7.txt}"
+    ;;
   arm64) VI_CPU=arm64 ;;
   *) echo "VI_ARCH must be armv7 or arm64, not $VI_ARCH" >&2; return 1 2> /dev/null || exit 1 ;;
 esac
-export VI_CPU
+export VI_CPU VI_PROFILE VI_ORDER
 
 # The tree's own tools: Chromium's clang (tools/setup-tree.sh), gn and node.
 export VI_CLANG="$VI_SRC/third_party/llvm-build/Release+Asserts"

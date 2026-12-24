@@ -1,0 +1,137 @@
+diff --git a/third_party/blink/renderer/build/scripts/core/css/properties/templates/style_builder_functions.tmpl b/third_party/blink/renderer/build/scripts/core/css/properties/templates/style_builder_functions.tmpl
+index 0d8df37..f660ff7 100644
+--- a/third_party/blink/renderer/build/scripts/core/css/properties/templates/style_builder_functions.tmpl
++++ b/third_party/blink/renderer/build/scripts/core/css/properties/templates/style_builder_functions.tmpl
+@@ -195,13 +195,21 @@ state.GetFontBuilder().{{property.setter}}
+     {% call(property) apply_value(property) %}
+   NinePieceImage image(state.StyleBuilder().{{getter}}());
+       {% if modifier_type == 'Outset' %}
+-  image.SetOutset(CSSToStyleMap::MapNinePieceImageQuad(state, value));
++  const BorderImageLengthBox outset =
++      CSSToStyleMap::MapNinePieceImageQuad(state, value);
++  if (image.Outset() != outset) {
++    image.SetOutset(outset);
++  }
+       {% elif modifier_type == 'Repeat' %}
+   CSSToStyleMap::MapNinePieceImageRepeat(state, value, image);
+       {% elif modifier_type == 'Slice' %}
+   CSSToStyleMap::MapNinePieceImageSlice(state, value, image);
+       {% elif modifier_type == 'Width' %}
+-  image.SetBorderSlices(CSSToStyleMap::MapNinePieceImageQuad(state, value));
++  const BorderImageLengthBox slices =
++      CSSToStyleMap::MapNinePieceImageQuad(state, value);
++  if (image.BorderSlices() != slices) {
++    image.SetBorderSlices(slices);
++  }
+       {% endif %}
+   state.StyleBuilder().{{setter}}(image);
+     {% endcall %}
+diff --git a/third_party/blink/renderer/core/css/resolver/css_to_style_map.cc b/third_party/blink/renderer/core/css/resolver/css_to_style_map.cc
+index a594cd3..f4bf1ec 100644
+--- a/third_party/blink/renderer/core/css/resolver/css_to_style_map.cc
++++ b/third_party/blink/renderer/core/css/resolver/css_to_style_map.cc
+@@ -651,10 +651,18 @@ void CSSToStyleMap::MapNinePieceImageSlice(StyleResolverState& state,
+   box.right_ =
+       ConvertBorderImageSliceSide(state.CssToLengthConversionData(),
+                                   To<CSSPrimitiveValue>(*slices.Right()));
+-  image.SetImageSlices(box);
++  // Venetium for iOS: only what differs is set, here, for the repeat below and
++  // in style_builder_functions.tmpl. Each call makes a copy of the image's data,
++  // of 200 bytes, and style sheets that reset borders or masks say the default
++  // values for thousands of elements.
++  if (image.ImageSlices() != box) {
++    image.SetImageSlices(box);
++  }
+ 
+   // Set our fill mode.
+-  image.SetFill(border_image_slice.Fill());
++  if (image.Fill() != border_image_slice.Fill()) {
++    image.SetFill(border_image_slice.Fill());
++  }
+ }
+ 
+ static BorderImageLength ToBorderImageLength(const StyleResolverState& state,
+@@ -712,7 +720,9 @@ void CSSToStyleMap::MapNinePieceImageRepeat(StyleResolverState&,
+       horizontal_rule = kRepeatImageRule;
+       break;
+   }
+-  image.SetHorizontalRule(horizontal_rule);
++  if (image.HorizontalRule() != horizontal_rule) {
++    image.SetHorizontalRule(horizontal_rule);
++  }
+ 
+   ENinePieceImageRule vertical_rule;
+   switch (second_identifier) {
+@@ -729,7 +739,9 @@ void CSSToStyleMap::MapNinePieceImageRepeat(StyleResolverState&,
+       vertical_rule = kRepeatImageRule;
+       break;
+   }
+-  image.SetVerticalRule(vertical_rule);
++  if (image.VerticalRule() != vertical_rule) {
++    image.SetVerticalRule(vertical_rule);
++  }
+ }
+ 
+ EAnimationTriggerBehavior CSSToStyleMap::MapAnimationTriggerBehavior(
+diff --git a/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc b/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
+index 7911e80..18e5fd1 100644
+--- a/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
++++ b/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
+@@ -60,6 +60,11 @@ class PaintArtifactCompositor::OldPendingLayerMatcher {
+   explicit OldPendingLayerMatcher(PendingLayers pending_layers)
+       : pending_layers_(std::move(pending_layers)) {}
+ 
++  // Venetium for iOS: gives the old layers back now. Without it they were
++  // garbage of some 16 KB a frame, and held their cc::Layers, until the next
++  // collection.
++  ~OldPendingLayerMatcher() { pending_layers_.clear(); }
++
+   // Finds the next PendingLayer that can be matched by |new_layer|.
+   // It's efficient if most of the pending layers can be matched sequentially.
+   PendingLayer* Find(const PendingLayer& new_layer) {
+diff --git a/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_clip_cache.cc b/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_clip_cache.cc
+index f8323a8..32aabe3 100644
+--- a/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_clip_cache.cc
++++ b/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_clip_cache.cc
+@@ -37,7 +37,10 @@ void GeometryMapperClipCache::Update(const ClipPaintPropertyNode& node) {
+   DCHECK_NE(cache_generation_, s_global_generation_);
+   cache_generation_ = s_global_generation_;
+ 
+-  clip_cache_.clear();
++  // Venetium for iOS: keeps the vector's memory, which the next entry needs.
++  // Upstream gave it back here and took it again there, hundreds of thousands
++  // of times while a page loads.
++  clip_cache_.Shrink(0);
+ 
+   if (node.PixelMovingFilter()) {
+     nearest_pixel_moving_filter_clip_ = &node;
+diff --git a/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_transform_cache.cc b/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_transform_cache.cc
+index 0a21adf..c0ddf75 100644
+--- a/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_transform_cache.cc
++++ b/third_party/blink/renderer/platform/graphics/paint/geometry_mapper_transform_cache.cc
+@@ -74,7 +74,13 @@ void GeometryMapperTransformCache::Update(
+     to_2d_translation_root_ += translation;
+ 
+     if (parent.plane_root_transform_) {
+-      plane_root_transform_ = MakeGarbageCollected<PlaneRootTransform>();
++      // Venetium for iOS: the one of the last frame serves again, here and
++      // below. Upstream makes a new one, of 276 bytes, for each node in each
++      // frame that changes a transform: a fifth of the garbage of pages with
++      // moving parts. Every field is set below.
++      if (!plane_root_transform_) {
++        plane_root_transform_ = MakeGarbageCollected<PlaneRootTransform>();
++      }
+       plane_root_transform_->plane_root = parent.plane_root();
+       plane_root_transform_->to_plane_root = parent.to_plane_root();
+       plane_root_transform_->to_plane_root.Translate(translation.x(),
+@@ -102,7 +108,9 @@ void GeometryMapperTransformCache::Update(
+       // as the 2d translation root.
+       plane_root_transform_ = nullptr;
+     } else {
+-      plane_root_transform_ = MakeGarbageCollected<PlaneRootTransform>();
++      if (!plane_root_transform_) {
++        plane_root_transform_ = MakeGarbageCollected<PlaneRootTransform>();
++      }
+       plane_root_transform_->plane_root = parent.plane_root();
+       plane_root_transform_->to_plane_root.MakeIdentity();
+       parent.ApplyToPlaneRoot(plane_root_transform_->to_plane_root);

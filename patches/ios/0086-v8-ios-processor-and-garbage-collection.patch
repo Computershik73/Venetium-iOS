@@ -1,0 +1,499 @@
+diff --git a/content/renderer/render_process_impl.cc b/content/renderer/render_process_impl.cc
+index f70cddd..42deaef 100644
+--- a/content/renderer/render_process_impl.cc
++++ b/content/renderer/render_process_impl.cc
+@@ -45,6 +45,10 @@
+ #include "third_party/blink/public/web/web_frame.h"
+ #include "v8/include/v8-initialization.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/device_memory.h"
++#endif
++
+ #if BUILDFLAG(IS_WIN)
+ #include "base/win/win_util.h"
+ #endif
+@@ -125,8 +129,35 @@ RenderProcessImpl::RenderProcessImpl()
+   if (!disallow_v8_feature_flag_overrides) {
+     if (base::SysInfo::IsLowEndDevice()) {
+       std::string_view optimize_flag("--optimize-for-size");
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++      // Venetium for iOS: for V8 this is an order to save memory at any price:
++      // to collect and to compact after every few megabytes, also while a page
++      // loads and memory is left. A device of 512 MB or more only gets a small
++      // young generation; blink::MemorySaverController tells V8 when to save.
++      const int memory_mb = base::ios::DeviceMemoryMB();
++      if (memory_mb >= 768) {
++        optimize_flag = "--max-semi-space-size=4";
++      } else if (memory_mb >= 384) {
++        optimize_flag = "--max-semi-space-size=2";
++      }
++#endif
+       v8::V8::SetFlagsFromString(optimize_flag.data(), optimize_flag.size());
+     }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // Venetium for iOS: V8's optimizing compilers after 1500 calls of a
++    // function, not 400 (on Android, 1000). A page's start runs few functions
++    // that often, and compiling them, and running the larger code, has an old
++    // processor wait for its 32 KB of instruction cache.
++    //   Regular expressions at the 17th use, not at the second: compiling one
++    // takes an A5 as long as 20 to 600 uses save, and some pages have thousands
++    // (one for every address that they know), used whenever an address changes.
++    //   And what has not run for three minutes is given back also where it was
++    // compiled: V8 by itself then keeps machine code and bytecode for good.
++    constexpr char kCompilerFlags[] =
++        "--invocation-count-for-maglev=1500 --regexp-tier-up-ticks=16 "
++        "--flush-baseline-code";
++    v8::V8::SetFlagsFromString(kCompilerFlags, sizeof(kCompilerFlags) - 1);
++#endif
+ 
+     ////////////////////////////////////////////////////////////////////////////
+     // V8 flags are typically set in gin/v8_initializer.cc. Only those flags
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc b/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
+index 3f2dbf4..0735983 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
+@@ -84,6 +84,20 @@ void V8GCForContextDispose::NotifyContextDisposed(
+ 
+     force_page_navigation_gc_ = false;
+   }
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // One process has every page here, on a device of 512 MB or 1 GB: the page
++  // left goes at once, before the next one needs its memory. (V8 would get to
++  // it some seconds later, in the middle of the next page's loading.)
++  if (is_main_frame && frame_reuse_status == WindowProxy::kFrameWillBeReused) {
++    constexpr size_t kWorthCollecting = 16 * 1024 * 1024;
++    v8::HeapStatistics v8_heap_statistics;
++    isolate->GetHeapStatistics(&v8_heap_statistics);
++    if (v8_heap_statistics.total_heap_size() +
++            ProcessHeap::TotalAllocatedObjectSize() >
++        kWorthCollecting) {
++      isolate->MemoryPressureNotification(v8::MemoryPressureLevel::kCritical);
++    }
++  }
+ #endif  // BUILDFLAG(IS_ANDROID)
+   isolate->ContextDisposedNotification(!is_main_frame);
+ }
+diff --git a/third_party/blink/renderer/controller/memory_saver_controller.cc b/third_party/blink/renderer/controller/memory_saver_controller.cc
+index 4a7e34c..ad78bf2 100644
+--- a/third_party/blink/renderer/controller/memory_saver_controller.cc
++++ b/third_party/blink/renderer/controller/memory_saver_controller.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/byte_size.h"
+ #include "base/system/sys_info.h"
++#include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/renderer/core/workers/worker_backing_thread.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
+@@ -14,8 +15,33 @@
+ #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/device_memory.h"
++#endif
++
+ namespace blink {
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++namespace {
++
++// Venetium for iOS: V8 saves memory, not time, as long as the device has less
++// than a quarter of its memory left (it is told how much that is by iOS's own
++// count). Saving memory, it collects and compacts for every 8 MB a page
++// allocates, also while it loads: 27 % of the processor's time in the 35 s an
++// iPad 2 took to show a long article, for 17 collections.
++constexpr int kPercentToStartSaving = 25;
++constexpr int kPercentToStopSaving = 30;
++constexpr base::TimeDelta kSampleInterval = base::Seconds(2);
++
++bool IsMemoryLow(bool was_low) {
++  const int available = base::ios::AvailableMemoryPercent();
++  return available >= 0 && available < (was_low ? kPercentToStopSaving
++                                                : kPercentToStartSaving);
++}
++
++}  // namespace
++#endif
++
+ void MemorySaverController::Initialize() {
+   DEFINE_STATIC_LOCAL(MemorySaverController, controller, ());
+   (void)controller;
+@@ -26,6 +52,10 @@ MemorySaverController::MemorySaverController() {
+       Thread::MainThread()->Scheduler()->ToMainThreadScheduler();
+   DCHECK(scheduler);
+   sample_timer_.SetTaskRunner(scheduler->NonWakingTaskRunner());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  sample_timer_.Start(FROM_HERE, kSampleInterval, this,
++                      &MemorySaverController::Sample);
++#else
+   if (base::SysInfo::AmountOfTotalPhysicalMemory() >= base::MiBU(4000)) {
+     return;
+   }
+@@ -33,14 +63,20 @@ MemorySaverController::MemorySaverController() {
+     sample_timer_.Start(FROM_HERE, base::Seconds(5), this,
+                         &MemorySaverController::Sample);
+   }
++#endif
+ }
+ 
+ void MemorySaverController::Sample() {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  const bool memory_is_low = IsMemoryLow(memory_saver_enabled_);
++#else
+   const base::ByteSize available_ram =
+       base::SysInfo::AmountOfAvailablePhysicalMemory();
+-  if (available_ram <
+-      base::MiBS(features::kAvailableMemoryThresholdParamMb.Get())
+-          .AsByteSize()) {
++  const bool memory_is_low =
++      available_ram <
++      base::MiBS(features::kAvailableMemoryThresholdParamMb.Get()).AsByteSize();
++#endif
++  if (memory_is_low) {
+     if (!memory_saver_enabled_) {
+       SetMemorySaverModeForAllIsolates(true);
+       memory_saver_enabled_ = true;
+diff --git a/third_party/blink/renderer/controller/memory_saver_controller.h b/third_party/blink/renderer/controller/memory_saver_controller.h
+index 58289e1..c4577e1 100644
+--- a/third_party/blink/renderer/controller/memory_saver_controller.h
++++ b/third_party/blink/renderer/controller/memory_saver_controller.h
+@@ -22,7 +22,7 @@ class CONTROLLER_EXPORT MemorySaverController {
+   void SetMemorySaverModeForAllIsolates(bool memory_saver_mode_enabled);
+ 
+   base::RepeatingTimer sample_timer_;
+-  bool memory_saver_enabled_;
++  bool memory_saver_enabled_ = false;
+ };
+ 
+ }  // namespace blink
+diff --git a/v8/BUILD.gn b/v8/BUILD.gn
+index a19ec52..5d53f40 100644
+--- a/v8/BUILD.gn
++++ b/v8/BUILD.gn
+@@ -3498,6 +3498,7 @@ v8_header_set("v8_headers") {
+   sources = [
+     "include/v8-array-buffer.h",
+     "include/v8-callbacks.h",
++    "include/v8-compiled-functions.h",
+     "include/v8-container.h",
+     "include/v8-context.h",
+     "include/v8-cpp-heap-external.h",
+@@ -8454,6 +8455,12 @@ v8_executable("d8") {
+     deps += [ "tools/clusterfuzz/foozzie:v8_correctness_fuzzer_resources" ]
+   }
+ 
++  # Venetium for iOS: with what the browser has in place of the functions old
++  # iOS versions have not, so that it runs on them too.
++  if (is_ios && target_cpu == "arm") {
++    deps += [ "//venetium_ios:compat" ]
++  }
++
+   defines = []
+ 
+   if (v8_enable_vtunejit) {
+diff --git a/v8/src/base/cpu/cpu-arm.cc b/v8/src/base/cpu/cpu-arm.cc
+index 2b6a9c8..69684cd 100644
+--- a/v8/src/base/cpu/cpu-arm.cc
++++ b/v8/src/base/cpu/cpu-arm.cc
+@@ -323,6 +323,32 @@ void CPU::DetectFeatures() {
+   }
+   has_idiva_ = (cpu_flags & ARM_CPU_FLAG_IDIV) != 0;
+ 
++#elif V8_OS_DARWIN
++
++  // All iOS devices that run 32-bit code are ARMv7 at least, with NEON and
++  // 32 VFPv3 registers.
++  architecture_ = 7;
++  has_thumb2_ = true;
++  has_fpu_ = has_vfp_ = has_vfp3_ = has_vfp3_d32_ = has_neon_ = true;
++
++  // Integer division came with the A6 (armv7s). From the A7 on the kernel is
++  // 64-bit, and 32-bit code runs on an ARMv8 processor.
++  constexpr int kArm64Type = 0x0100000c;  // CPU_TYPE_ARM64
++  constexpr int kArmv7s = 11;             // CPU_SUBTYPE_ARM_V7S
++  int type = 0;
++  int subtype = 0;
++  size_t type_size = sizeof(type);
++  size_t subtype_size = sizeof(subtype);
++  if (sysctlbyname("hw.cputype", &type, &type_size, nullptr, 0) == 0 &&
++      sysctlbyname("hw.cpusubtype", &subtype, &subtype_size, nullptr, 0) == 0) {
++    if (type == kArm64Type) {
++      architecture_ = 8;
++      has_idiva_ = true;
++    } else if (subtype == kArmv7s) {
++      has_idiva_ = true;
++    }
++  }
++
+ #endif  // V8_OS_LINUX
+ #elif V8_HOST_ARCH_ARM64
+ #ifdef V8_OS_WIN
+diff --git a/v8/src/heap/concurrent-marking.cc b/v8/src/heap/concurrent-marking.cc
+index af809c9..22389f9 100644
+--- a/v8/src/heap/concurrent-marking.cc
++++ b/v8/src/heap/concurrent-marking.cc
+@@ -405,6 +405,7 @@ void ConcurrentMarking::RunMajor(JobDelegate* delegate,
+     }
+     PtrComprCageBase cage_base(isolate);
+     const bool is_per_context_mode = local_marking_worklists.IsPerContextMode();
++    PrefetchingMarkingWorklist marking_worklist(&local_marking_worklists);
+     bool done = false;
+     while (!done) {
+       size_t current_marked_bytes = 0;
+@@ -412,7 +413,7 @@ void ConcurrentMarking::RunMajor(JobDelegate* delegate,
+       while (current_marked_bytes < kBytesUntilInterruptCheck &&
+              objects_processed < kObjectsUntilInterruptCheck) {
+         Tagged<HeapObject> object;
+-        if (!local_marking_worklists.Pop(&object)) {
++        if (!marking_worklist.Pop(&object)) {
+           done = true;
+           break;
+         }
+@@ -424,13 +425,18 @@ void ConcurrentMarking::RunMajor(JobDelegate* delegate,
+         Address new_space_limit = kNullAddress;
+         Address new_large_object = kNullAddress;
+ 
+-        if (new_space_allocator) {
+-          std::tie(new_space_top, new_space_limit) =
+-              new_space_allocator->GetOriginalTopAndLimit();
+-        }
++        // (Venetium for iOS: only an object of the young generation can be
++        // one still being allocated there, and few are. The reads' barriers
++        // took a tenth of the loop's time on a Cortex-A9.)
++        if (HeapLayout::InYoungGeneration(object)) {
++          if (new_space_allocator) {
++            std::tie(new_space_top, new_space_limit) =
++                new_space_allocator->GetOriginalTopAndLimit();
++          }
+ 
+-        if (heap_->new_lo_space()) {
+-          new_large_object = heap_->new_lo_space()->pending_object();
++          if (heap_->new_lo_space()) {
++            new_large_object = heap_->new_lo_space()->pending_object();
++          }
+         }
+ 
+         Address addr = object.address();
+@@ -471,6 +477,8 @@ void ConcurrentMarking::RunMajor(JobDelegate* delegate,
+       }
+     }
+ 
++    marking_worklist.PutBack();
++
+     if (done) {
+       TRACE_GC_NOTE("ConcurrentMarking::RunMajor Finished");
+     }
+diff --git a/v8/src/heap/cppgc/free-list.cc b/v8/src/heap/cppgc/free-list.cc
+index aa93969..e77c90f 100644
+--- a/v8/src/heap/cppgc/free-list.cc
++++ b/v8/src/heap/cppgc/free-list.cc
+@@ -131,6 +131,29 @@ void FreeList::Append(FreeList&& other) {
+ }
+ 
+ FreeList::Block FreeList::Allocate(size_t allocation_size) {
++#if defined(V8_HOST_ARCH_32_BIT)
++  // Venetium for iOS: the smallest holes first, of those with room for some
++  // objects. Upstream's way, below, spares calls of this function, but it puts
++  // new objects into the emptiest pages, of which none then becomes free, and
++  // leaves the holes of the full ones. On devices of 256 and 512 MB the memory
++  // matters more. By the histories of nine sites' heaps, this way 3 to 9 % less
++  // of the heap stays in memory when a page has loaded and rests.
++  constexpr size_t kSmallestHole = 256;
++  for (size_t index = BucketIndexForSize(static_cast<uint32_t>(
++           std::max(allocation_size, kSmallestHole)));
++       index <= biggest_free_list_index_; ++index) {
++    DCHECK(IsConsistent(index));
++    Entry* entry = free_list_heads_[index];
++    // As below, only the first entry of the first bucket may be too small.
++    if (!entry || entry->AllocatedSize() < allocation_size) continue;
++    if (!entry->Next()) {
++      DCHECK_EQ(entry, free_list_tails_[index]);
++      free_list_tails_[index] = nullptr;
++    }
++    entry->Unlink(&free_list_heads_[index]);
++    return {entry, entry->AllocatedSize()};
++  }
++#endif  // defined(V8_HOST_ARCH_32_BIT)
+   // Try reusing a block from the largest bin. The underlying reasoning
+   // being that we want to amortize this slow allocation call by carving
+   // off as a large a free block as possible in one go; a block that will
+diff --git a/v8/src/heap/cppgc/sweeper.cc b/v8/src/heap/cppgc/sweeper.cc
+index 8fd4758..c5133ac 100644
+--- a/v8/src/heap/cppgc/sweeper.cc
++++ b/v8/src/heap/cppgc/sweeper.cc
+@@ -1131,12 +1131,14 @@ class Sweeper::SweeperImpl final {
+                                 v8::base::TimeDelta max_duration) {
+     DCHECK(!space->is_large());
+ 
++#if !defined(V8_HOST_ARCH_32_BIT)
+     if (unused_destroyed_normal_pages_ > 0 && page_pool_.pooled() > 0) {
+       unused_destroyed_normal_pages_--;
+       // Destroyed pages during sweeping in tasks are generally sitting in the
+       // page pool and can be reused without increasing memory footprint.
+       return false;
+     }
++#endif
+ 
+     SweepingState& space_state = space_states_[space->index()];
+ 
+@@ -1160,6 +1162,29 @@ class Sweeper::SweeperImpl final {
+     SweepFinalizer finalizer(
+         platform_, stats_collector_, space, &unused_destroyed_normal_pages_,
+         config_.free_memory_handling, EmptyPageHandling::kReturn);
++    MutatorThreadSweeper sweeper(heap_.heap(), platform_, stats_collector_,
++                                 space, &unused_destroyed_normal_pages_,
++                                 config_.free_memory_handling,
++                                 EmptyPageHandling::kReturn);
++#if defined(V8_HOST_ARCH_32_BIT)
++    // Where memory is short, the holes in the space's own pages are filled
++    // before empty pages are taken. Upstream takes empty ones first, as that
++    // costs the least time, but by the time it comes to the holes the next
++    // collection has made more of them, and the heap grows.
++    if (finalizer.FinalizeWithDeadlineAndSize(
++            StatsCollector::kSweepFinalizeSweptPages, space_state, deadline,
++            size) ||
++        sweeper.SweepWithDeadlineAndSize(StatsCollector::kSweepPages,
++                                         space_state, deadline, size)) {
++      return true;
++    }
++    if (unused_destroyed_normal_pages_ > 0 && page_pool_.pooled() > 0) {
++      unused_destroyed_normal_pages_--;
++      // Destroyed pages during sweeping in tasks are generally sitting in the
++      // page pool and can be reused without increasing memory footprint.
++      return false;
++    }
++#endif
+     // Check empty pages first. Try to just finalize a page without sweeping.
+     // If there's a single page in there we will use it.
+     if (finalizer.FinalizeWithDeadlineAndSize(
+@@ -1167,10 +1192,6 @@ class Sweeper::SweeperImpl final {
+             deadline, size)) {
+       return true;
+     }
+-    MutatorThreadSweeper sweeper(heap_.heap(), platform_, stats_collector_,
+-                                 space, &unused_destroyed_normal_pages_,
+-                                 config_.free_memory_handling,
+-                                 EmptyPageHandling::kReturn);
+     // Sweeping an empty page in case there's nothing with finalizers. If
+     // there's a single page in there we will use it.
+     if (sweeper.SweepWithDeadlineAndSize(StatsCollector::kSweepEmptyPages,
+diff --git a/v8/src/heap/gc-tracer.cc b/v8/src/heap/gc-tracer.cc
+index 16819ad..12760d3 100644
+--- a/v8/src/heap/gc-tracer.cc
++++ b/v8/src/heap/gc-tracer.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "src/heap/gc-tracer.h"
+ 
++#include <algorithm>
+ #include <cstdarg>
+ #include <limits>
+ #include <optional>
+@@ -820,6 +821,21 @@ void GCTracer::NotifyMarkingStart() {
+     }
+   }
+   DCHECK_LE(code_flushing_increase_s, std::numeric_limits<SFIAgeType>::max());
++#if V8_TARGET_ARCH_ARM
++  // Venetium for iOS: where the device is short of memory, the code of a
++  // function that has not run is old after one minute, not three
++  // (--bytecode-old-time). Most of a page's functions run while it loads and
++  // never again: 4 to 6 MB of a heavy page's. Where there is memory enough, a
++  // page that is used again after a minute finds them all as they were. (Not
++  // sooner: what ran while the page loaded is kept on the disk for the next
++  // visit, once the page rests.)
++  if (heap_->isolate()->MemorySaverModeEnabled()) {
++    static constexpr int kSoonerWhenSavingMemory = 3;
++    code_flushing_increase_s = static_cast<SFIAgeType>(
++        std::min<int>(std::numeric_limits<SFIAgeType>::max(),
++                      code_flushing_increase_s * kSoonerWhenSavingMemory));
++  }
++#endif  // V8_TARGET_ARCH_ARM
+   code_flushing_increase_s_ = code_flushing_increase_s;
+   if (!last_marking_start_time_for_code_flushing_.has_value() ||
+       code_flushing_increase_s > 0) {
+diff --git a/v8/src/heap/mark-compact.cc b/v8/src/heap/mark-compact.cc
+index b070433..09d6cf2 100644
+--- a/v8/src/heap/mark-compact.cc
++++ b/v8/src/heap/mark-compact.cc
+@@ -2331,7 +2331,8 @@ std::pair<size_t, size_t> MarkCompactCollector::ProcessMarkingWorklist(
+         GarbageCollector::MARK_COMPACTOR, TaskPriority::kUserBlocking);
+   }
+ 
+-  while (local_marking_worklists_->Pop(&object) ||
++  PrefetchingMarkingWorklist marking_worklist(local_marking_worklists_.get());
++  while (marking_worklist.Pop(&object) ||
+          local_marking_worklists_->PopOnHold(&object)) {
+     // The marking worklist should never contain filler objects.
+     CHECK(!IsFreeSpaceOrFiller(object));
+@@ -2387,6 +2388,7 @@ std::pair<size_t, size_t> MarkCompactCollector::ProcessMarkingWorklist(
+       break;
+     }
+   }
++  marking_worklist.PutBack();
+   return std::make_pair(bytes_processed, objects_processed);
+ }
+ 
+diff --git a/v8/src/heap/marking-worklist-inl.h b/v8/src/heap/marking-worklist-inl.h
+index 1022412..a487ef6 100644
+--- a/v8/src/heap/marking-worklist-inl.h
++++ b/v8/src/heap/marking-worklist-inl.h
+@@ -55,6 +55,57 @@ void MarkingWorklists::Local::PublishCppHeapObjects() {
+   cpp_marking_state_->Publish();
+ }
+ 
++// Venetium for iOS: takes the objects off a marking worklist a few ahead of
++// their visit and asks the memory for each one's first cache line then, which
++// is there when its turn comes. Marking reads objects in an order no CPU's
++// own prefetcher can guess: on an iPad 2 (Cortex-A9) a third of the marking
++// loop's time was waits for an object's map word and the map.
++class V8_NODISCARD PrefetchingMarkingWorklist final {
++ public:
++  // (In per-context mode an object is of the context whose worklist it was
++  // taken from last, so there none is taken ahead.)
++  explicit PrefetchingMarkingWorklist(MarkingWorklists::Local* local)
++      : local_(local), ahead_(local->IsPerContextMode() ? 1 : kAhead) {}
++  ~PrefetchingMarkingWorklist() { DCHECK_EQ(0u, count_); }
++
++  PrefetchingMarkingWorklist(const PrefetchingMarkingWorklist&) = delete;
++  PrefetchingMarkingWorklist& operator=(const PrefetchingMarkingWorklist&) =
++      delete;
++
++  V8_INLINE bool Pop(Tagged<HeapObject>* object) {
++    while (count_ < ahead_) {
++      Tagged<HeapObject> next;
++      if (!local_->Pop(&next)) break;
++      __builtin_prefetch(reinterpret_cast<const void*>(next.address()));
++      objects_[(first_ + count_) % kAhead] = next;
++      ++count_;
++    }
++    if (count_ == 0) return false;
++    *object = objects_[first_];
++    first_ = (first_ + 1) % kAhead;
++    --count_;
++    return true;
++  }
++
++  // Gives those not visited yet back to the worklist: before it is published,
++  // and where marking stops at a deadline.
++  void PutBack() {
++    while (count_ > 0) {
++      --count_;
++      local_->Push(objects_[(first_ + count_) % kAhead]);
++    }
++  }
++
++ private:
++  static constexpr size_t kAhead = 8;
++
++  MarkingWorklists::Local* const local_;
++  const size_t ahead_;
++  size_t first_ = 0;
++  size_t count_ = 0;
++  Tagged<HeapObject> objects_[kAhead];
++};
++
+ }  // namespace internal
+ }  // namespace v8
+ 

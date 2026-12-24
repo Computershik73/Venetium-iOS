@@ -1,0 +1,47 @@
+diff --git a/v8/src/execution/tiering-manager.cc b/v8/src/execution/tiering-manager.cc
+index 6755cb1..f73fc3e 100644
+--- a/v8/src/execution/tiering-manager.cc
++++ b/v8/src/execution/tiering-manager.cc
+@@ -153,6 +153,19 @@ void TieringManager::MarkForTurboFanOptimization(Tagged<JSFunction> function) {
+ 
+ namespace {
+ 
++// Venetium for iOS: how often a function runs with its feedback vector before
++// Sparkplug compiles it, on 32-bit ARM. V8 has it done at once, after 8
++// invocations. But an A5 has 32 KB of instruction cache: the interpreter's code
++// is the same for all functions, Sparkplug's is each one's own, and several
++// times its bytecode. Most of what a page's start runs, it runs a few dozen
++// times, which is no slower without; and the generated code takes a third to a
++// half less memory.
++#if defined(V8_TARGET_ARCH_ARM)
++constexpr int kInvocationsBeforeSparkplug = 60;
++#else
++constexpr int kInvocationsBeforeSparkplug = 0;
++#endif
++
+ // Returns true when |function| should be enqueued for sparkplug compilation for
+ // the first time.
+ bool FirstTimeTierUpToSparkplug(Isolate* isolate, Tagged<JSFunction> function) {
+@@ -233,6 +246,11 @@ int TieringManager::InterruptBudgetFor(
+       function->shared()->GetBytecodeArray(isolate)->length();
+ 
+   if (FirstTimeTierUpToSparkplug(isolate, function)) {
++    if (kInvocationsBeforeSparkplug != 0 && function->has_feedback_vector()) {
++      constexpr int kInvocations = std::max(kInvocationsBeforeSparkplug, 1);
++      return std::min(bytecode_length, (kMaxInt >> 1) / kInvocations) *
++             kInvocations;
++    }
+     return bytecode_length * v8_flags.invocation_count_for_feedback_allocation;
+   }
+ 
+@@ -556,7 +574,10 @@ void TieringManager::OnInterruptTick(DirectHandle<JSFunction> function,
+   const bool maybe_had_optimized_osr_code =
+       had_feedback_vector &&
+       function->feedback_vector()->maybe_has_optimized_osr_code();
++  // (Not yet, if it has its feedback vector only from now on: see
++  // kInvocationsBeforeSparkplug. Its budget is for that then.)
+   const bool compile_sparkplug =
++      (had_feedback_vector || kInvocationsBeforeSparkplug == 0) &&
+       CanCompileWithBaseline(isolate_, function->shared()) &&
+       function->ActiveTierIsIgnition(isolate_) && !maybe_had_optimized_osr_code;
+ 

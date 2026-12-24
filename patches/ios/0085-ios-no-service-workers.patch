@@ -1,0 +1,143 @@
+diff --git a/base/ios/left_out.h b/base/ios/left_out.h
+new file mode 100644
+index 0000000..f4d48bc
+--- /dev/null
++++ b/base/ios/left_out.h
+@@ -0,0 +1,28 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_LEFT_OUT_H_
++#define BASE_IOS_LEFT_OUT_H_
++
++#include "base/command_line.h"
++#include "base/ios/device_memory.h"
++
++// What pages do without on devices with little memory.
++namespace base::ios {
++
++// Service workers, on devices of less than 1 GB. Each is a thread with a V8 of
++// its own, 3 to 5 MB, which has to start before its site's page can load again,
++// and through which the page's requests go then. Of the browsers of iOS only
++// Safari has them, so sites know how to do without. (--vi-service-workers in
++// the file `flags` gives them back.)
++inline bool LeaveOutServiceWorkers() {
++  static const bool leave_out =
++      DeviceMemoryMB() < 768 &&
++      !CommandLine::ForCurrentProcess()->HasSwitch("vi-service-workers");
++  return leave_out;
++}
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_LEFT_OUT_H_
+diff --git a/content/browser/service_worker/service_worker_registry.cc b/content/browser/service_worker/service_worker_registry.cc
+index c823474..d7a984a 100644
+--- a/content/browser/service_worker/service_worker_registry.cc
++++ b/content/browser/service_worker/service_worker_registry.cc
+@@ -16,6 +16,7 @@
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
+ #include "components/services/storage/public/cpp/buckets/bucket_info.h"
+ #include "components/services/storage/public/cpp/buckets/constants.h"
+ #include "components/services/storage/public/cpp/quota_error_or.h"
+@@ -42,6 +43,10 @@
+ #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
+ #include "url/origin.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/left_out.h"
++#endif
++
+ namespace content {
+ 
+ namespace {
+@@ -327,6 +332,15 @@ void ServiceWorkerRegistry::FindRegistrationForClientUrl(
+       "URL", client_url.spec());
+   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+ 
++#if BUILDFLAG(IS_IOS)
++  if (base::ios::LeaveOutServiceWorkers()) {
++    // (Also those that an earlier version of the app has registered.)
++    CompleteFindNow(nullptr, blink::ServiceWorkerStatusCode::kErrorNotFound,
++                    std::move(callback));
++    return;
++  }
++#endif
++
+   bool is_mojo_called = false;
+   base::ScopedClosureRunner run_at_return(
+       purpose == Purpose::kNavigation
+diff --git a/third_party/blink/renderer/modules/modules_initializer.cc b/third_party/blink/renderer/modules/modules_initializer.cc
+index ebdd200..abdb134 100644
+--- a/third_party/blink/renderer/modules/modules_initializer.cc
++++ b/third_party/blink/renderer/modules/modules_initializer.cc
+@@ -110,6 +110,10 @@
+ #include "third_party/webrtc_overrides/init_webrtc.h"
+ #include "ui/accessibility/accessibility_features.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/left_out.h"
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+ #include "third_party/blink/public/platform/modules/video_capture/web_video_capture_impl_manager.h"
+ #include "third_party/blink/public/platform/platform.h"
+@@ -323,7 +327,12 @@ void ModulesInitializer::OnClearWindowObjectInMainWorld(
+ 
+   // TODO(nhiroki): Figure out why ServiceWorkerContainer needs to be eagerly
+   // initialized.
+-  if (!document.IsInitialEmptyDocument())
++#if BUILDFLAG(IS_IOS)
++  const bool without_service_workers = base::ios::LeaveOutServiceWorkers();
++#else
++  const bool without_service_workers = false;
++#endif
++  if (!document.IsInitialEmptyDocument() && !without_service_workers)
+     NavigatorServiceWorker::From(window);
+ 
+   DOMWindowStorageController::From(window);
+diff --git a/third_party/blink/renderer/platform/bindings/v8_object_constructor.cc b/third_party/blink/renderer/platform/bindings/v8_object_constructor.cc
+index abc6314..9a2454b 100644
+--- a/third_party/blink/renderer/platform/bindings/v8_object_constructor.cc
++++ b/third_party/blink/renderer/platform/bindings/v8_object_constructor.cc
+@@ -24,6 +24,10 @@
+ 
+ #include "third_party/blink/renderer/platform/bindings/v8_object_constructor.h"
+ 
++#include <string_view>
++#include <tuple>
++
++#include "build/build_config.h"
+ #include "components/crash/core/common/crash_key.h"
+ #include "third_party/blink/renderer/platform/bindings/runtime_call_stats.h"
+ #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+@@ -32,6 +36,10 @@
+ #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/left_out.h"
++#endif
++
+ namespace blink {
+ 
+ v8::MaybeLocal<v8::Object> V8ObjectConstructor::NewInstance(
+@@ -101,6 +109,14 @@ v8::Local<v8::Function> V8ObjectConstructor::CreateInterfaceObject(
+     type->InstallConditionalFeatures(context, world, v8::Local<v8::Object>(),
+                                      prototype_object, interface_object,
+                                      interface_template);
++#if BUILDFLAG(IS_IOS)
++    // Pages ask for `"serviceWorker" in navigator`.
++    if (base::ios::LeaveOutServiceWorkers() &&
++        std::string_view(type->interface_name) == "Navigator") {
++      std::ignore = prototype_object->Delete(
++          context, V8AtomicString(isolate, "serviceWorker"));
++    }
++#endif
+   }
+ 
+   return interface_object;

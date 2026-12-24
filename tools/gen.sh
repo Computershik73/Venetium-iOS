@@ -13,6 +13,15 @@ sed -e "s|@VI_SDK@|$VI_SDK|g" \
     -e "s|@VI_THEOS_TOOLCHAIN@|$THEOS/toolchain/linux/iphone|g" \
     -e "s|@VI_WORK@|$VI_WORK|g" \
     "$VI_ROOT/args/ios-$VI_ARCH.gn" > "$OUT/args.gn.new"
+# What later steps make from a first build, once it is there: the profile the
+# compiler optimizes with (tools/pgo-profile.sh) and the order the linker lays
+# the functions out in (tools/order-file.sh).
+if [ -s "$VI_PROFILE" ]; then
+  printf '\nchrome_pgo_phase = 2\npgo_data_path = "%s"\n' "$VI_PROFILE" >> "$OUT/args.gn.new"
+fi
+if [ -s "$VI_ORDER" ]; then
+  printf '\nvenetium_order_file = "%s"\n' "$VI_ORDER" >> "$OUT/args.gn.new"
+fi
 if ! cmp -s "$OUT/args.gn.new" "$OUT/args.gn"; then
   mv "$OUT/args.gn.new" "$OUT/args.gn"
 else

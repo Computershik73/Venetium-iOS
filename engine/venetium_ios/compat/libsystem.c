@@ -129,16 +129,185 @@ VI_HIDDEN void* aligned_alloc(size_t alignment, size_t size) {
 }
 
 // --- os_unfair_lock (iOS 10) -----------------------------------------------------
-// The same 32 bits as an OSSpinLock, which iOS 5 has: a lock that spins and
-// yields instead of handing its priority to the owner. The system's own (iOS
-// 10) are looked up by the image's initializer, while the process has one
-// thread and holds no lock: not at a lock's first use, where dlsym's malloc
-// came back to the same lock (PartitionAlloc's), and a lock taken one way
-// could be released the other.
+// base's locks and PartitionAlloc's. In the same 32 bits, a lock whose
+// waiters look on for the few microseconds most locks are held, where there
+// is a second CPU for the holder, and then sleep on a semaphore until it is
+// released. (It was an OSSpinLock, which iOS 5 has: its waiters give their
+// time slice away and look again a millisecond or more later.) Whoever comes
+// first takes a released lock, which is the quickest way for all, but one
+// who has been woken in vain is handed it the next time. The
+// system's own (iOS 10) are looked up by the image's initializer, while the
+// process has one thread and holds no lock: not at a lock's first use, where
+// dlsym's malloc came back to the same lock (PartitionAlloc's), and a lock
+// taken one way could be released the other.
 
 typedef struct {
   unsigned int opaque;
 } vi_unfair_lock;
+
+// A lock's states.
+enum {
+  kFree = 0,
+  kHeld = 1,
+  kAwaited = 2,  // held, and somebody may be asleep over it
+};
+
+// Who sleeps, in lists by the lock's address. The entries are static, each
+// with a semaphore for good: a lock may be malloc's.
+struct vi_waiter {
+  const vi_unfair_lock* lock;
+  struct vi_waiter* next;
+  semaphore_t semaphore;
+  bool woken;   // in vain, before
+  bool handed;  // woken with the lock in hand
+};
+
+enum { kWaiters = 128, kLists = 32 };
+static struct vi_waiter g_waiters[kWaiters];
+static struct vi_waiter* g_idle_waiters;
+static int g_waiters_used;
+static OSSpinLock g_idle_lock;
+
+static struct {
+  OSSpinLock lock;
+  struct vi_waiter* first;
+  struct vi_waiter** last;
+} g_lists[kLists];
+
+static int g_looks;  // before a sleep; none where there is one CPU
+
+static __typeof__(&g_lists[0]) ListOf(const vi_unfair_lock* lock) {
+  uintptr_t address = (uintptr_t)lock;
+  return &g_lists[((address >> 2) ^ (address >> 9)) % kLists];
+}
+
+static struct vi_waiter* TakeWaiter(void) {
+  OSSpinLockLock(&g_idle_lock);
+  struct vi_waiter* waiter = g_idle_waiters;
+  if (waiter) {
+    g_idle_waiters = waiter->next;
+  } else if (g_waiters_used < kWaiters) {
+    waiter = &g_waiters[g_waiters_used++];
+  }
+  OSSpinLockUnlock(&g_idle_lock);
+  if (waiter && !waiter->semaphore &&
+      semaphore_create(mach_task_self(), &waiter->semaphore, SYNC_POLICY_FIFO,
+                       0) != KERN_SUCCESS) {
+    waiter->semaphore = MACH_PORT_NULL;
+  }
+  return waiter;
+}
+
+static void ReturnWaiter(struct vi_waiter* waiter) {
+  OSSpinLockLock(&g_idle_lock);
+  waiter->next = g_idle_waiters;
+  g_idle_waiters = waiter;
+  OSSpinLockUnlock(&g_idle_lock);
+}
+
+// Sleeps until the lock is released, unless it is no longer awaited. True if
+// it was handed over.
+static bool SleepOver(const vi_unfair_lock* lock, bool woken) {
+  struct vi_waiter* waiter = TakeWaiter();
+  if (!waiter || !waiter->semaphore) {
+    if (waiter) {
+      ReturnWaiter(waiter);
+    }
+    thread_switch(MACH_PORT_NULL, SWITCH_OPTION_WAIT, 1);
+    return false;
+  }
+  waiter->lock = lock;
+  waiter->next = NULL;
+  waiter->woken = woken;
+  waiter->handed = false;
+  __typeof__(&g_lists[0]) list = ListOf(lock);
+  OSSpinLockLock(&list->lock);
+  bool sleep = __atomic_load_n(&lock->opaque, __ATOMIC_RELAXED) == kAwaited;
+  if (sleep) {
+    if (list->first) {
+      *list->last = waiter;
+    } else {
+      list->first = waiter;
+    }
+    list->last = &waiter->next;
+  }
+  OSSpinLockUnlock(&list->lock);
+  if (sleep) {
+    while (semaphore_wait(waiter->semaphore) == KERN_ABORTED) {
+    }
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  }
+  bool handed = waiter->handed;
+  ReturnWaiter(waiter);
+  return handed;
+}
+
+// Releases an awaited lock and wakes who has slept longest over it. (Once it
+// is free only its address is used: the lock itself may be gone.)
+static __attribute__((noinline)) void UnlockAwaited(vi_unfair_lock* lock) {
+  __typeof__(&g_lists[0]) list = ListOf(lock);
+  OSSpinLockLock(&list->lock);
+  struct vi_waiter** link = &list->first;
+  while (*link && (*link)->lock != lock) {
+    link = &(*link)->next;
+  }
+  struct vi_waiter* waiter = *link;
+  if (waiter) {
+    *link = waiter->next;
+    if (!waiter->next) {
+      list->last = link;
+    }
+  }
+  if (waiter && waiter->woken) {
+    waiter->handed = true;
+  } else {
+    __atomic_store_n(&lock->opaque, kFree, __ATOMIC_RELEASE);
+  }
+  OSSpinLockUnlock(&list->lock);
+  if (waiter) {
+    semaphore_signal(waiter->semaphore);
+  }
+}
+
+static inline bool Take(vi_unfair_lock* lock, unsigned int state) {
+  unsigned int free = kFree;
+  return __atomic_compare_exchange_n(&lock->opaque, &free, state, false,
+                                     __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
+
+static bool LookOn(vi_unfair_lock* lock, unsigned int state) {
+  for (int i = g_looks; i > 0; --i) {
+    if (__atomic_load_n(&lock->opaque, __ATOMIC_RELAXED) == kFree &&
+        Take(lock, state)) {
+      return true;
+    }
+#if defined(__arm__) || defined(__aarch64__)
+    __asm__ volatile("yield");
+#endif
+  }
+  return false;
+}
+
+static __attribute__((noinline)) void LockContended(vi_unfair_lock* lock) {
+  if (LookOn(lock, kHeld)) {
+    return;
+  }
+  // (From here on it is taken as awaited: others may be asleep over it.)
+  bool woken = false;
+  while (__atomic_exchange_n(&lock->opaque, kAwaited, __ATOMIC_ACQUIRE) !=
+         kFree) {
+    if (SleepOver(lock, woken) || LookOn(lock, kAwaited)) {
+      return;
+    }
+    woken = true;
+  }
+}
+
+static inline void Lock(vi_unfair_lock* lock) {
+  if (!Take(lock, kHeld)) {
+    LockContended(lock);
+  }
+}
 
 static void (*g_unfair_lock)(vi_unfair_lock*);
 static void (*g_unfair_lock_with_options)(vi_unfair_lock*, unsigned int);
@@ -162,6 +331,8 @@ __attribute__((constructor)) static void FindUnfairLock(void) {
     g_unfair_trylock = trylock;
     g_unfair_unlock = unlock;
   }
+  // (Some 10 microseconds.)
+  g_looks = sysconf(_SC_NPROCESSORS_CONF) > 1 ? 1500 : 0;
 }
 
 VI_HIDDEN void os_unfair_lock_lock(vi_unfair_lock* lock) {
@@ -169,7 +340,7 @@ VI_HIDDEN void os_unfair_lock_lock(vi_unfair_lock* lock) {
     g_unfair_lock(lock);
     return;
   }
-  OSSpinLockLock((OSSpinLock*)lock);
+  Lock(lock);
 }
 
 VI_HIDDEN void os_unfair_lock_lock_with_options(vi_unfair_lock* lock,
@@ -178,14 +349,14 @@ VI_HIDDEN void os_unfair_lock_lock_with_options(vi_unfair_lock* lock,
     g_unfair_lock_with_options(lock, options);
     return;
   }
-  OSSpinLockLock((OSSpinLock*)lock);
+  Lock(lock);
 }
 
 VI_HIDDEN int os_unfair_lock_trylock(vi_unfair_lock* lock) {
   if (g_unfair_trylock) {
     return g_unfair_trylock(lock);
   }
-  return OSSpinLockTry((OSSpinLock*)lock);
+  return Take(lock, kHeld);
 }
 
 VI_HIDDEN void os_unfair_lock_unlock(vi_unfair_lock* lock) {
@@ -193,7 +364,11 @@ VI_HIDDEN void os_unfair_lock_unlock(vi_unfair_lock* lock) {
     g_unfair_unlock(lock);
     return;
   }
-  OSSpinLockUnlock((OSSpinLock*)lock);
+  unsigned int held = kHeld;
+  if (!__atomic_compare_exchange_n(&lock->opaque, &held, kFree, false,
+                                   __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {
+    UnlockAwaited(lock);
+  }
 }
 
 VI_HIDDEN void os_unfair_lock_assert_owner(const vi_unfair_lock* lock) {
@@ -222,13 +397,101 @@ VI_HIDDEN int CCRandomGenerateBytes(void* bytes, size_t count) {
   return 0;  // kCCSuccess
 }
 
-// --- threads (iOS 8) ---------------------------------------------------------------
+// --- quality-of-service classes (iOS 8) -------------------------------------------
+// Each of the engine's threads has one: the page's, the compositor's and the
+// GPU's the highest, those of base's pool the class of the task they run.
+// Before iOS 8 there are none, and what was meant for the background took
+// turns with the page as its equal. What the kernel has there is a thread's
+// importance, a number it adds to the priority: the classes below the highest
+// are less important here, and none is more (the system's own threads are to
+// show what ours have drawn). The kernel lowers a thread that has had the
+// processor for long as well, so the least important get their turns.
 
-VI_HIDDEN int pthread_set_qos_class_self_np(unsigned int qos, int priority) {
+// What user-initiated, utility and background are less by (vi_main.cc has
+// others from the flags file, for trying them on a device).
+VI_HIDDEN int vi_thread_importance[3] = {-4, -12, -20};
+
+static integer_t ImportanceOf(unsigned int qos) {
+  if (qos >= QOS_CLASS_USER_INTERACTIVE || qos < QOS_CLASS_BACKGROUND) {
+    return 0;
+  }
+  return vi_thread_importance[qos >= QOS_CLASS_DEFAULT   ? 0
+                              : qos >= QOS_CLASS_UTILITY ? 1
+                                                         : 2];
+}
+
+static void SetImportance(thread_t thread, integer_t importance) {
+  thread_precedence_policy_data_t policy = {importance};
+  thread_policy_set(thread, THREAD_PRECEDENCE_POLICY, (thread_policy_t)&policy,
+                    THREAD_PRECEDENCE_POLICY_COUNT);
+}
+
+VI_HIDDEN int pthread_set_qos_class_self_np(qos_class_t qos, int priority) {
   VI_SYSTEM(pthread_set_qos_class_self_np);
   if (real_) {
+    // (On iOS 8 and 9 a thread of the background class gets next to no time
+    // while others have work, and may hold a lock they wait for: ours, above,
+    // does not lend it their class, as the system's does from iOS 10 on.)
+    if (qos == QOS_CLASS_BACKGROUND && !g_unfair_lock) {
+      qos = QOS_CLASS_UTILITY;
+    }
     return real_(qos, priority);
   }
+  SetImportance(pthread_mach_thread_np(pthread_self()), ImportanceOf(qos));
+  return 0;
+}
+
+VI_HIDDEN qos_class_t qos_class_self(void) {
+  VI_SYSTEM(qos_class_self);
+  if (real_) {
+    return real_();
+  }
+  return QOS_CLASS_UNSPECIFIED;
+}
+
+// A thread that others of a higher class wait for has theirs meanwhile (V8's
+// helpers before a collection, a job's threads as it is joined).
+struct vi_override {
+  thread_t thread;
+  integer_t importance;
+};
+
+VI_HIDDEN pthread_override_t
+pthread_override_qos_class_start_np(pthread_t thread,
+                                    qos_class_t qos,
+                                    int priority) {
+  VI_SYSTEM(pthread_override_qos_class_start_np);
+  if (real_) {
+    return real_(thread, qos, priority);
+  }
+  thread_t port = pthread_mach_thread_np(thread);
+  thread_precedence_policy_data_t now;
+  mach_msg_type_number_t count = THREAD_PRECEDENCE_POLICY_COUNT;
+  boolean_t get_default = FALSE;
+  integer_t importance = ImportanceOf(qos);
+  if (thread_policy_get(port, THREAD_PRECEDENCE_POLICY, (thread_policy_t)&now,
+                        &count, &get_default) != KERN_SUCCESS ||
+      now.importance >= importance) {
+    return NULL;  // base takes NULL for "no override"
+  }
+  struct vi_override* override = malloc(sizeof(*override));
+  if (!override) {
+    return NULL;
+  }
+  override->thread = port;
+  override->importance = now.importance;
+  SetImportance(port, importance);
+  return (pthread_override_t)override;
+}
+
+VI_HIDDEN int pthread_override_qos_class_end_np(pthread_override_t started) {
+  VI_SYSTEM(pthread_override_qos_class_end_np);
+  if (real_) {
+    return real_(started);
+  }
+  struct vi_override* override = (struct vi_override*)started;
+  SetImportance(override->thread, override->importance);
+  free(override);
   return 0;
 }
 
@@ -359,36 +622,6 @@ VI_HIDDEN DIR* fdopendir(int fd) {
     close(fd);
   }
   return dir;
-}
-
-// --- quality-of-service classes (iOS 8) -------------------------------------------
-// base's thread priorities; before iOS 8 there are none to give.
-
-VI_HIDDEN qos_class_t qos_class_self(void) {
-  VI_SYSTEM(qos_class_self);
-  if (real_) {
-    return real_();
-  }
-  return QOS_CLASS_UNSPECIFIED;
-}
-
-VI_HIDDEN pthread_override_t
-pthread_override_qos_class_start_np(pthread_t thread,
-                                    qos_class_t qos,
-                                    int priority) {
-  VI_SYSTEM(pthread_override_qos_class_start_np);
-  if (real_) {
-    return real_(thread, qos, priority);
-  }
-  return NULL;  // base takes NULL for "no override"
-}
-
-VI_HIDDEN int pthread_override_qos_class_end_np(pthread_override_t override) {
-  VI_SYSTEM(pthread_override_qos_class_end_np);
-  if (real_) {
-    return real_(override);
-  }
-  return 0;
 }
 
 // --- a directory stream's descriptor ---------------------------------------------

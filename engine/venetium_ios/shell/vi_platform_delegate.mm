@@ -33,6 +33,8 @@
 #include <string>
 
 #include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
+#include "base/ios/device_memory.h"
 #include "base/logging.h"
 #include "base/memory/memory_pressure_listener.h"
 #include "base/memory/raw_ptr.h"
@@ -54,6 +56,8 @@
 #include "url/gurl.h"
 #include "venetium_ios/shell/vi_ad_block.h"
 #import "venetium_ios/shell/vi_browser.h"
+#include "venetium_ios/shell/vi_memory_report.h"
+#include "venetium_ios/shell/vi_strings.h"
 
 // (libproc's: a mapped file's path, compat/libsystem.c's where iOS 5 has it
 // not.)
@@ -432,8 +436,9 @@ void Heartbeat(const char* thread, int count) {
 }
 
 // SIGUSR1 (killall -USR1 Venetium over SSH): every thread's stack in the
-// log, and the window's snapshot, whenever a test wants them, a stuck main
-// thread or not (the stacks are taken on a queue of libdispatch's).
+// log, who holds the memory (vi_memory_report.h), and the window's snapshot,
+// whenever a test wants them, a stuck main thread or not (the stacks are
+// taken on a queue of libdispatch's).
 void HandleDumpSignal() {
   signal(SIGUSR1, SIG_IGN);
   static dispatch_source_t source = dispatch_source_create(
@@ -445,6 +450,12 @@ void HandleDumpSignal() {
     LogThreads("SIGUSR1");
     dispatch_async(dispatch_get_main_queue(), ^{
       WriteSnapshot(100 + now);
+      content::GetUIThreadTaskRunner({})->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &VIReportMemory,
+              base::SysNSStringToUTF8([DocumentsDirectory()
+                  stringByAppendingPathComponent:@"heap.txt"])));
     });
   });
   dispatch_resume(source);
@@ -523,16 +534,37 @@ uint64_t JitRegionMB(vm_address_t* at) {
   return largest / (1024 * 1024);
 }
 
-// The process's memory in RAM.
-uint64_t ResidentBytes() {
+// What the kernel counts for the process, in one call: its address space in
+// use, and its memory in RAM (its code's and its fonts' pages, which iOS can
+// drop, among it).
+struct TaskMemory {
+  uint64_t mapped = 0;
+  uint64_t resident = 0;
+};
+
+TaskMemory ReadTaskMemory() {
+  TaskMemory memory;
   task_basic_info_data_t basic = {};
   mach_msg_type_number_t basic_count = TASK_BASIC_INFO_COUNT;
   if (task_info(mach_task_self(), TASK_BASIC_INFO,
                 reinterpret_cast<task_info_t>(&basic),
-                &basic_count) != KERN_SUCCESS) {
-    return 0;
+                &basic_count) == KERN_SUCCESS) {
+    memory.mapped = basic.virtual_size;
+    memory.resident = basic.resident_size;
   }
-  return basic.resident_size;
+  return memory;
+}
+
+// Whether the address space has |size| in one piece: by taking it for a
+// moment (no page of it is touched).
+bool HasGapOf(vm_size_t size) {
+  vm_address_t address = 0;
+  if (vm_allocate(mach_task_self(), &address, size, VM_FLAGS_ANYWHERE) !=
+      KERN_SUCCESS) {
+    return false;
+  }
+  vm_deallocate(mach_task_self(), address, size);
+  return true;
 }
 
 // A 32-bit process's address space runs out before an iPad's memory does,
@@ -540,20 +572,86 @@ uint64_t ResidentBytes() {
 // ArrayBuffers of a few MB, each mapped on its own, which stay mapped after
 // the page lets go of them until V8 collects them, when the memory they take
 // says to, not the room left. So the room, every 2 s: when it runs low, the
-// memory pressure iOS's warning would be. Moderate, V8 starts to collect;
-// critical, it collects at once and Blink's caches and the GPU's let go.
+// memory pressure iOS's warning would be. Moderate, V8 starts to collect (for
+// a page on the screen it does no more when critical, either: a full
+// collection in one go is a second and more of the page's thread); critical,
+// Blink's caches and the GPU's let go.
 //
-// And the RAM it takes, of a device's: iOS 5 to 7 tell Chromium of no
-// memory pressure (their libdispatch has no source of it, UIKit's warning
-// comes late, and then iOS kills the app): moderate from a third of the
-// device's memory, critical from 45% (170 and 230 MB of 512). On 256 MB,
-// where the GPU's wired memory takes a larger part, from 28% and 34% (69
-// and 84 MB of an iPad 1's 247: iOS ended it at 90 to 113).
+// And the device's memory: iOS 5 to 7 tell Chromium of no memory pressure
+// (their libdispatch has no source of it, UIKit's warning comes late, and
+// then iOS kills the app): moderate from kModeratePercent of it left,
+// critical from kCriticalPercent, by iOS's own count. On 256 MB, by the
+// process's memory in RAM too (moderate from 28% of the device's, critical
+// from 34%: 69 and 84 MB of an iPad 1's 247; iOS ended it at 90 to 113).
+//
+// It must cost nothing. It was a walk of the whole map, region by region,
+// which takes the kernel 330 ms with a heavy page's 3000 regions on an iPad
+// 2: a sixth of a core all the time, a tenth of all the CPU a page's loading
+// took. And the memory in RAM was held against a third of the device's: the
+// code's own pages, 50 to 110 MB that iOS can drop, were over half of it,
+// so every page was "low on memory" and V8 collected (and compacted) again
+// and again. Now a call each for the address space in use (the room is what
+// is left of the first walk's sum), for iOS's own count, and for whether
+// there is a gap of 24 MB; the walk is made at the start, and for the log.
 //
 // Said again soon only of what got worse (the level, 8 MB more in RAM or
 // less of room): a heavy page that stays as it is above a threshold gains
 // nothing from another collection every 10 s, which on one slow core is
 // the page's own time.
+//
+// And when it is over, that is said too, after 10 s without cause: what is
+// made under pressure starts out with small caches and keeps them until then.
+// (10 s: memory swings around the thresholds, and each time it came below one
+// was a new beginning, with V8's collection at once.)
+constexpr int kModeratePercent = 15;
+constexpr int kCriticalPercent = 8;
+constexpr int kClearChecks = 5;
+
+constexpr uint64_t kMB = 1024 * 1024;
+
+// Whether the engine was told of pressure (by the checks below or by iOS's
+// warning) and not yet that it is over.
+std::atomic<bool> g_under_pressure{false};
+// What it was last told, but for iOS's warning.
+std::atomic<base::MemoryPressureLevel> g_last_level{
+    base::MEMORY_PRESSURE_LEVEL_NONE};
+// The address space, in use and free: one sum, measured at the start (0 until
+// then).
+std::atomic<uint64_t> g_address_space{0};
+
+struct MemoryRoom {
+  uint64_t resident = 0;
+  // Of the address space.
+  uint64_t free = 0;
+  // Of the device's memory, in percent; -1 if iOS doesn't say.
+  int available = -1;
+  base::MemoryPressureLevel level = base::MEMORY_PRESSURE_LEVEL_NONE;
+};
+
+MemoryRoom ReadMemoryRoom() {
+  static const uint64_t physical = [NSProcessInfo processInfo].physicalMemory;
+  static const bool little = physical <= 384 * kMB;
+  const TaskMemory memory = ReadTaskMemory();
+  const uint64_t address_space = g_address_space;
+  MemoryRoom room;
+  room.resident = memory.resident;
+  room.available = base::ios::AvailableMemoryPercent();
+  if (!address_space) {
+    return room;
+  }
+  room.free = address_space > memory.mapped ? address_space - memory.mapped : 0;
+  if (room.free < 48 * kMB || !HasGapOf(12 * kMB) ||
+      (room.available >= 0 && room.available < kCriticalPercent) ||
+      (little && room.resident > physical * 34 / 100)) {
+    room.level = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
+  } else if (room.free < 96 * kMB || !HasGapOf(24 * kMB) ||
+             (room.available >= 0 && room.available < kModeratePercent) ||
+             (little && room.resident > physical * 28 / 100)) {
+    room.level = base::MEMORY_PRESSURE_LEVEL_MODERATE;
+  }
+  return room;
+}
+
 void WatchAddressSpace() {
   static dispatch_source_t timer = dispatch_source_create(
       DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
@@ -562,25 +660,19 @@ void WatchAddressSpace() {
                             dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC),
                             2 * NSEC_PER_SEC, NSEC_PER_SEC / 2);
   dispatch_source_set_event_handler(timer, ^{
-    constexpr uint64_t kMB = 1024 * 1024;
     static base::TimeTicks last_notified;
-    AddressSpaceRoom room = MeasureAddressSpace();
-    static const uint64_t physical = [NSProcessInfo processInfo].physicalMemory;
-    static const bool little = physical <= 384 * kMB;
-    static const uint64_t critical_resident =
-        physical * (little ? 34 : 45) / 100;
-    static const uint64_t moderate_resident =
-        little ? physical * 28 / 100 : physical / 3;
-    uint64_t resident = ResidentBytes();
     // (Once, for a log sent from a device: what its iOS leaves a process.)
-    static bool told = false;
-    if (!told) {
-      told = true;
-      LOG(WARNING) << "vi: address space to 0x" << std::hex << room.end
-                   << std::dec << ": " << room.free / kMB
+    if (!g_address_space) {
+      const AddressSpaceRoom space = MeasureAddressSpace();
+      const TaskMemory memory = ReadTaskMemory();
+      g_address_space = memory.mapped + space.free;
+      LOG(WARNING) << "vi: address space to 0x" << std::hex << space.end
+                   << std::dec << ": " << space.free / kMB
                    << " MB free at start, largest gap "
-                   << room.largest_gap / kMB << " MB; " << physical / kMB
-                   << " MB of memory, " << resident / kMB << " MB resident";
+                   << space.largest_gap / kMB << " MB; "
+                   << [NSProcessInfo processInfo].physicalMemory / kMB
+                   << " MB of memory, " << memory.resident / kMB
+                   << " MB resident";
       // (vi_main.cc's finding, where V8 was started without its JIT for
       // it.)
       if (const char* no_jit = getenv("VI_NO_JIT")) {
@@ -607,24 +699,30 @@ void WatchAddressSpace() {
         }
       }
     }
-    static base::MemoryPressureLevel last_level =
-        base::MEMORY_PRESSURE_LEVEL_NONE;
     static uint64_t last_resident = 0;
     static uint64_t last_free = 0;
-    base::MemoryPressureLevel level;
-    if (room.largest_gap < 12 * kMB || room.free < 48 * kMB ||
-        resident > critical_resident) {
-      level = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
-    } else if (room.largest_gap < 24 * kMB || room.free < 96 * kMB ||
-               resident > moderate_resident) {
-      level = base::MEMORY_PRESSURE_LEVEL_MODERATE;
-    } else {
-      last_level = base::MEMORY_PRESSURE_LEVEL_NONE;
+    static int clear_checks = 0;
+    const MemoryRoom room = ReadMemoryRoom();
+    const base::MemoryPressureLevel level = room.level;
+    if (level == base::MEMORY_PRESSURE_LEVEL_NONE) {
+      if (g_under_pressure && ++clear_checks >= kClearChecks) {
+        clear_checks = 0;
+        g_last_level = base::MEMORY_PRESSURE_LEVEL_NONE;
+        g_under_pressure = false;
+        LOG(WARNING) << "vi: memory pressure is over: " << room.resident / kMB
+                     << " MB resident, " << room.available
+                     << "% of the device's left";
+        content::GetUIThreadTaskRunner({})->PostTask(
+            FROM_HERE,
+            base::BindOnce(&base::MemoryPressureListener::NotifyMemoryPressure,
+                           base::MEMORY_PRESSURE_LEVEL_NONE));
+      }
       return;
     }
+    clear_checks = 0;
     const bool critical = level == base::MEMORY_PRESSURE_LEVEL_CRITICAL;
-    const bool worse = level > last_level ||
-                       resident > last_resident + 8 * kMB ||
+    const bool worse = level > g_last_level ||
+                       room.resident > last_resident + 8 * kMB ||
                        room.free + 8 * kMB < last_free;
     base::TimeDelta interval =
         worse ? base::Seconds(critical ? 5 : 10)
@@ -634,22 +732,29 @@ void WatchAddressSpace() {
       return;
     }
     last_notified = now;
-    last_level = level;
-    last_resident = resident;
+    g_last_level = level;
+    last_resident = room.resident;
     last_free = room.free;
-    LOG(WARNING) << "vi: memory low: " << resident / kMB
-                 << " MB resident; address space " << room.free / kMB
-                 << " MB free, largest gap " << room.largest_gap / kMB
-                 << " MB: memory pressure "
+    LOG(WARNING) << "vi: memory low: " << room.resident / kMB
+                 << " MB resident, " << room.available
+                 << "% of the device's left; address space "
+                 << room.free / kMB << " MB free"
+                 << (HasGapOf(24 * kMB) ? "" : ", no 24 MB of it in one piece")
+                 << ": memory pressure "
                  << (critical ? "critical" : "moderate");
     // Critical: the tabs behind close their pages too (vi_browser.h); the
-    // log says what holds the address space.
+    // log says what holds the address space (a walk of the map: not each time).
+    static base::TimeTicks last_walk;
     if (critical) {
-      LogAddressSpace();
+      if (last_walk.is_null() || now - last_walk >= base::Minutes(2)) {
+        last_walk = now;
+        LogAddressSpace();
+      }
       dispatch_async(dispatch_get_main_queue(), ^{
         [[VIBrowserController sharedController] discardBackgroundTabs];
       });
     }
+    g_under_pressure = true;
     // (On the UI thread: memory pressure's listeners are told from there.)
     content::GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -665,8 +770,12 @@ void WatchAddressSpace() {
                    queue:[NSOperationQueue mainQueue]
               usingBlock:^(NSNotification*) {
                 LOG(WARNING) << "vi: iOS's memory warning, "
-                             << ResidentBytes() / (1024 * 1024)
-                             << " MB resident: memory pressure critical";
+                             << ReadTaskMemory().resident / (1024 * 1024)
+                             << " MB resident, "
+                             << base::ios::AvailableMemoryPercent()
+                             << "% of the device's left: memory pressure "
+                                "critical";
+                g_under_pressure = true;
                 content::GetUIThreadTaskRunner({})->PostTask(
                     FROM_HERE,
                     base::BindOnce(
@@ -674,6 +783,23 @@ void WatchAddressSpace() {
                         base::MEMORY_PRESSURE_LEVEL_CRITICAL));
               }];
 }
+
+}  // namespace
+
+void VISayMemoryPressure() {
+  const MemoryRoom room = ReadMemoryRoom();
+  g_last_level = room.level;
+  g_under_pressure = room.level != base::MEMORY_PRESSURE_LEVEL_NONE;
+  LOG(WARNING) << "vi: back with " << room.resident / kMB << " MB resident, "
+               << room.available << "% of the device's left: memory pressure "
+               << (room.level == base::MEMORY_PRESSURE_LEVEL_NONE ? "none"
+                   : room.level == base::MEMORY_PRESSURE_LEVEL_MODERATE
+                       ? "moderate"
+                       : "critical");
+  base::MemoryPressureListener::NotifyMemoryPressure(room.level);
+}
+
+namespace {
 
 // SIGUSR2 (killall -USR2 Venetium over SSH): the commands a computer's test
 // wrote in Venetium's documents ("command"), one a line: "open ADDRESS", or
@@ -864,6 +990,12 @@ class OrientationDelegate : public content::ScreenOrientationDelegate {
 
 void ShellPlatformDelegate::Initialize(const gfx::Size& default_window_size) {
   screen_ = std::make_unique<display::ScopedNativeScreen>();
+  // The language of dates and numbers where a page names none (Intl,
+  // toLocaleString()): the interface's, the first of the requests'
+  // Accept-Language, as Chrome does it. (ICU itself finds "en-US" on every
+  // device: an app's environment has no LANG.)
+  const std::string languages = venetium::AcceptLanguages();
+  base::i18n::SetICUDefaultLocale(languages.substr(0, languages.find(',')));
   static base::NoDestructor<OrientationDelegate> orientation_delegate;
   ScreenOrientationProvider::SetDelegate(orientation_delegate.get());
   // The ad blocker: its lists (checked off this thread), and a throttle for
@@ -873,6 +1005,7 @@ void ShellPlatformDelegate::Initialize(const gfx::Size& default_window_size) {
       base::BindRepeating(&venetium::AddAdBlockThrottle));
   // (The browser's window, shown at once.)
   [VIBrowserController sharedController];
+  VIStartHeapReport();
   StartHeartbeats();
   ReadColorEmojiEarly();
   WatchAddressSpace();

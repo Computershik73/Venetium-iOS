@@ -1,0 +1,107 @@
+diff --git a/cc/cc.gni b/cc/cc.gni
+index 4ba9871..614fb02 100644
+--- a/cc/cc.gni
++++ b/cc/cc.gni
+@@ -15,6 +15,10 @@ if (!is_debug) {
+   cc_add_configs += [ "//build/config/compiler:optimize_max" ]
+ }
+ 
++if (is_ios) {
++  cc_add_configs += [ "//build/config/ios:inline_small_copies" ]
++}
++
+ template("cc_component") {
+   component(target_name) {
+     forward_variables_from(invoker, "*", [ "configs" ])
+diff --git a/components/viz/viz.gni b/components/viz/viz.gni
+index 856a575..bcd99da 100644
+--- a/components/viz/viz.gni
++++ b/components/viz/viz.gni
+@@ -31,6 +31,10 @@ if (!is_debug) {
+   viz_add_configs += [ "//build/config/compiler:optimize_max" ]
+ }
+ 
++if (is_ios) {
++  viz_add_configs += [ "//build/config/ios:inline_small_copies" ]
++}
++
+ template("viz_source_set") {
+   source_set(target_name) {
+     forward_variables_from(invoker, "*", [ "configs" ])
+diff --git a/ui/gfx/geometry/BUILD.gn b/ui/gfx/geometry/BUILD.gn
+index a5e3e1b..f049656 100644
+--- a/ui/gfx/geometry/BUILD.gn
++++ b/ui/gfx/geometry/BUILD.gn
+@@ -108,6 +108,9 @@ component("geometry_skia") {
+     "transform_util.h",
+   ]
+   configs += [ "//build/config/compiler:wexit_time_destructors" ]
++  if (is_ios) {
++    configs += [ "//build/config/ios:inline_small_copies" ]
++  }
+   public_deps = [
+     ":geometry",
+     "//base",
+diff --git a/ui/gfx/geometry/transform.h b/ui/gfx/geometry/transform.h
+index 6dddc86..70e0db1 100644
+--- a/ui/gfx/geometry/transform.h
++++ b/ui/gfx/geometry/transform.h
+@@ -14,6 +14,7 @@
+ #include "base/compiler_specific.h"
+ #include "base/component_export.h"
+ #include "base/containers/span.h"
++#include "build/build_config.h"
+ #include "ui/gfx/geometry/axis_transform2d.h"
+ #include "ui/gfx/geometry/matrix44.h"
+ 
+@@ -54,10 +55,32 @@ class TransformDataDataView;
+ //   in the method comments.
+ // - On assignment, the new matrix will keep the choice of the rhs matrix.
+ //
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_ARMEL)
++// (See the copy constructor. Passed as if it had none.)
++#define VENETIUM_COPY_WHAT_IS_THERE 1
++class TRIVIAL_ABI COMPONENT_EXPORT(GEOMETRY_SKIA) Transform {
++#else
+ class COMPONENT_EXPORT(GEOMETRY_SKIA) Transform {
++#endif
+  public:
+   constexpr Transform() : axis_2d_() {}
+ 
++#if defined(VENETIUM_COPY_WHAT_IS_THERE)
++  // Nearly every transform of a page is a scale and a translation: 20 bytes of
++  // the 132. The compiler has memcpy copy them all, which was 6% of what the
++  // compositor's thread did for YouTube's page on an iPad 2. (A call, for the
++  // functions that copy to stay as the profile of the build has them.)
++  NOINLINE constexpr Transform(const Transform& other)
++      : full_matrix_(other.full_matrix_) {
++    Take(other);
++  }
++  NOINLINE constexpr Transform& operator=(const Transform& other) {
++    full_matrix_ = other.full_matrix_;
++    Take(other);
++    return *this;
++  }
++#endif
++
+   explicit Transform(const AxisTransform2d& axis_2d) : axis_2d_(axis_2d) {}
+ 
+   // Creates a transform from explicit 16 matrix elements in row-major order.
+@@ -627,6 +650,17 @@ class COMPONENT_EXPORT(GEOMETRY_SKIA) Transform {
+   PointF MapPointInternal(const Matrix44& matrix, const PointF& point) const;
+   Point3F MapPointInternal(const Matrix44& matrix, const Point3F& point) const;
+ 
++#if defined(VENETIUM_COPY_WHAT_IS_THERE)
++  // The part that full_matrix_, which is |other|'s already, says is there.
++  ALWAYS_INLINE constexpr void Take(const Transform& other) {
++    if (!full_matrix_) [[likely]] {
++      std::construct_at(&axis_2d_, other.axis_2d_);
++    } else {
++      std::construct_at(&matrix_, other.matrix_);
++    }
++  }
++#endif
++
+   Matrix44 GetFullMatrix() const;
+   Matrix44& EnsureFullMatrix();
+ 

@@ -172,14 +172,14 @@ and otherwise does the same with what iOS 5 has:
 |---|---|---|
 | `_tlv_atexit` (thread_local destructors) | 9 | a pthread key's destructor |
 | `clock_gettime` | 10 | `gettimeofday`, `mach_absolute_time`; CPU time by `thread_info`, `getrusage` |
-| `os_unfair_lock_*` | 10 | `OSSpinLock` (the same 32 bits) |
+| `os_unfair_lock_*` | 10 | a lock of our own in the same 32 bits: a waiter looks on for some 10 microseconds, then sleeps on a semaphore; given up, it is handed to who has waited longest |
 | `aligned_alloc` | 13 | `posix_memalign` |
 | `CCRandomGenerateBytes` | 8 | `arc4random_buf` |
-| `pthread_set_qos_class_self_np` | 8 | nothing |
+| `pthread_set_qos_class_self_np` | 8 | the kernel's importance of a thread (`THREAD_PRECEDENCE_POLICY`); on 8 and 9 the system's, but utility for background: the lock above does not lend a thread its waiters' class |
 | `abort_report_np` | 11 | `fprintf` and `abort` |
 | `openat`, `fstatat`, `unlinkat`, `mkdirat`, `readlinkat`, `fdopendir` | 8 | the directory's path (`F_GETPATH`) joined to the name |
 | `CFRunLoopTimerSetTolerance` | 7 | nothing |
-| `qos_class_self`, `pthread_override_qos_class_*_np` | 8 | none |
+| `qos_class_self`, `pthread_override_qos_class_*_np` | 8 | the class set; the thread waited for gets the waiter's importance until the wait ends |
 | `__exp10`, `__sincos_stret` (clang's, for iOS 7+) | 7 | `pow`, `sin` and `cos` |
 | `__memcpy_chk` and kin (`_FORTIFY_SOURCE`) | ? | a size check, `memcpy` |
 | `__ulock_wait`, `__ulock_wake` (libc++'s atomic wait) | 10 | a short sleep |
@@ -226,6 +226,7 @@ The engine's own calls of what came later, asked first (patches):
 | `NSURL.dataRepresentation` (about: URLs) | 9 | `absoluteString` |
 | base's message pump (kqueue `EVFILT_MACHPORT` on a port, not a port set) | 9 | woken by `EVFILT_USER`; each watched port in a set of its own |
 | base's message pump (`KEVENT_FLAG_IMMEDIATE`, which iOS 6's kernel takes for a wait) | 7 | a zero timeout |
+| base's message pump of the threads that only run tasks (a CFRunLoop on iOS: one or two system calls for each task) | - | a semaphore, on every iOS (`base::MessagePumpSemaphore`) |
 | the screen's bounds (`UIScreen.bounds`, portrait's before iOS 8, and after it for an app of an older SDK) | 8 | turned by the interface's orientation where they are not |
 | memory pressure events (`DISPATCH_SOURCE_TYPE_MEMORYPRESSURE`) | 8 | none |
 | Skia's sRGB by name, variation axes attribute | 9, 11 | the device's RGB, `CTFontCopyVariationAxes` |
@@ -297,7 +298,7 @@ the content layer) as one executable, `Venetium`:
   an EAGL back end of its GL renderer (`renderer/gl/eagl/`, after its CGL
   one: one EAGLContext, ANGLE's contexts virtualized on it; a window surface
   is the renderbuffer of the web view's CAEAGLLayer, presented with
-  `presentRenderbuffer:`, its depth and stencil discarded). Chromium picks it
+  `presentRenderbuffer:`, without a depth or stencil buffer). Chromium picks it
   where `MTLCreateSystemDefaultDevice` gives nothing (`--use-angle=gles`):
   the display compositor (SkiaRenderer, Skia's Ganesh on GL) draws into that
   layer, without the IOSurfaces of the overlay presenter or CALayer overlays,
@@ -307,28 +308,73 @@ the content layer) as one executable, `Venetium`:
   ANGLE's EAGL window surface then has `eglPostSubBufferNV` (presenting the
   whole renderbuffer, the rest of it kept from the frames before), which
   viz's partial swap draws only the damage for.
+  Pixels go to a texture in pieces of 1 MB, not in the 120 KB ones which
+  macOS's drivers want (`uploadTextureDataInChunks`); a picture of many
+  megabytes is not given in one, as the driver keeps a copy of what it was
+  given until the GPU has it.
   Textures, not IOSurfaces, for tiles, video frames and canvases (switches
   in shell/vi_main.cc), ES 2.0 contexts where Chromium asks for 3.0
   (`FallbackToSWIfGLES3NotSupported` off), and Skia's shaders through ANGLE's
   translator: a passthrough program counts a fragment shader's samplers as
   the vertex shader's too, which has no texture units on an SGX under iOS 6.
   Skia's callbacks for finished GPU work need fence syncs to be asked
-  whether the work is done, and OpenGL ES 2.0 through ANGLE has none: a
+  whether the work is done, and OpenGL ES 2.0 through ANGLE had none: a
   submit then finishes the work (glFinish) and calls them all, but a check
   that came before one (the raster decoder's, of a canvas's queries, with
   a flush of the compositor's still to be submitted) asked a fence and
   ended the process ("Testing sync without sync support", on vkvideo.ru
   with a video playing). The check does what the submit does (patch 0071).
+  A playing video asks for such a callback with each of its frames, so the
+  GPU's thread waited for the GPU each time: 36 % of what it did while
+  YouTube played 1920x1080, and with 60 frames a second there is no time for
+  that. iOS 6 and later have fences in ES 2.0 too, by a name ANGLE did not
+  look for (GL_APPLE_sync): it makes GL_NV_fence of them, a video's frame
+  goes back to the decoder a frame later, and nothing waits. iOS 5 has none
+  and goes on as before.
   In the background (which an app that gives OpenGL ES work is stopped in:
   `gpus_ReturnNotPermittedKillClient`) the pages are hidden (shell/
   vi_application.mm) and the GPU thread parks, its work finished, until the
-  app is in the foreground again (content/gpu/in_process_gpu_thread_ios.mm);
+  app is in the foreground again (content/gpu/in_process_gpu_thread_ios.mm).
+  It parks 300 ms after the app has left: by then it has deleted the tiles
+  and pictures that the hidden page let go of;
 - H.264 in hardware: Chromium's VideoToolbox decoder, whose decompression
   sessions iOS 6 has (private before iOS 8), the format of an avcC atom
   before iOS 7; its frames, NV12 IOSurfaces, are textures without a copy
   (ANGLE's IOSurface pbuffers on EAGL: `texImageIOSurface:` into an R8 and an
-  RG8 plane). Only unsandboxed, as installed from the .deb (below); the .ipa's
-  sandbox denies the decoder, and FFmpeg decodes there;
+  RG8 plane), and without a color space written on each, which only Apple's
+  own compositor would read (a sixth of the GPU thread's time with
+  1920x1080). Only unsandboxed, as installed from the .deb (below); the
+  .ipa's sandbox denies the decoder, and FFmpeg decodes there;
+- while only a video changes, viz asks for the screen's frames at the video's
+  rate (30 of 60 for 30 a second), which halves the work around each of its
+  frames. A display link before iOS 10 fires at each 1st, 2nd, 3rd… frame of
+  the screen, and from iOS 10 to 14 rounds what it is asked for to such a
+  rate: a film of 24 frames a second got 20 and lost every sixth. A rate that
+  does not divide 60 gets all 60 now;
+- VideoToolbox's frames say that their transfer function is BT.709's, which
+  Chromium on Apple's systems takes for a power of 1.961, as macOS does: the
+  shader then takes six powers a pixel to come to sRGB, more than all the rest
+  a PowerVR SGX does for a frame. Here it is taken for sRGB's, as Chromium
+  takes it everywhere else (and the primaries of older videos for BT.709's):
+  the shader only turns YUV into RGB;
+- where FFmpeg decodes on a processor that hardly keeps up (an A4; an A5 above
+  640x360), frames which no other is made from go without the deblocking
+  filter (a tenth of the time), as in other players on such devices;
+- the decoders of sound (Opus, and FFmpeg's AAC, whose transform has no
+  assembly for these processors) do single floats by NEON (`+neonfp`): the A4
+  takes ten cycles for each by VFP, and there are 3.4 million a second in a
+  stereo Opus stream. An A5 takes the same time either way, about 2.5 % of a
+  core; Opus's fixed-point version is no faster;
+- sound goes out at 48 kHz, the rate of nearly every video's (Opus has no
+  other), which iOS has to be asked for: these devices run at 44.1, and
+  Chromium converted all of it, 8 % of a core of an A5's and the most any
+  function of the engine's took while YouTube played
+  (media/audio/ios/audio_session_manager_ios.mm);
+- what is still converted (music at 44.1 kHz) goes by a loop of its own on
+  32-bit ARM (`ResampleFrames`, media/base/sinc_resampler.cc): the common one
+  waited two thirds of its time, for sums that each went on from the last one
+  and for doubles on their way between the VFP and the core. Chromium's test
+  of its quality finds the same errors to a hundredth of a decibel;
 - installed from the .deb, the app is in /Applications, unsandboxed (as a
   jailbroken device's apps from Cydia), its own files (log, snapshots,
   nogpu, jitless, nolowend) in ~mobile/Library/Venetium; from the .ipa, in
@@ -378,16 +424,35 @@ the content layer) as one executable, `Venetium`:
   711 MB free at the start, its largest gap the 512 MB below the shared
   region. So:
   - iOS 6's fonts open only when used. CoreText opens every font file the
-    system has, about 150 MB that stay mapped, in three cases:
+    system has, about 150 MB that stay mapped, in four cases:
     - listing the families, which Skia's CoreText font manager did when it
       was made, so it now lists them only when asked;
     - looking for a family the system has not, as for a page's "Segoe UI";
       Skia now checks UIKit's list of families first, which costs nothing;
     - looking for a font for a character no font of the cascade list has, as
       for an emoji newer than the system; Skia now checks the list's own
-      character sets first, which open no font.
+      character sets first, which open no font;
+    - making a web font at a size (`CTFontCreateCopyWithAttributes`) when
+      the page has another by the same PostScript name, as the parts of a
+      font by alphabet have: CoreText looks for the name in the system. Before
+      iOS 8 Skia now makes it from the web font's CGFont, which looks for
+      nothing. And on iOS 5 and 6 a web font is no longer registered under
+      its name to be a CTFont (a variable one still is), which kept it in
+      memory until the app ended.
 
-    (third_party/skia's SkFontMgr_mac_ct.cpp.)
+    (third_party/skia's SkFontMgr_mac_ct.cpp, SkScalerContext_mac_ct.cpp and
+    SkTypeface_mac_ct.cpp.) sports.ru, an iPad 2: 137 MB less of the address
+    space and half of the processor's time (29.3 and 16.3 s). It had been
+    the end of the app a few heavy sites later (rutube.ru, lenta.ru,
+    sports.ru, vk.com in one tab): 160 MB of memory free, but no 12 MB of
+    addresses in one piece;
+  - A glyph a font has not is no question for iOS 6's CoreText. HarfBuzz
+    makes one picture of a flag's two letters or of a keycap's parts by Apple
+    Color Emoji's `morx` table, gives the parts it is about to drop the
+    number 0xFFFF, and asks how wide they are before it drops them. CoreText
+    looked past the end of the font's `sbix` table for a picture of that
+    number, and the app ended. Skia now answers itself (zero) for numbers
+    the font does not have (SkScalerContext_mac_ct.cpp);
   - The buffers have smaller limits:
     - media buffered ahead: Android Go's limits, 30 MB of video and 4 MB of
       sound;
@@ -399,7 +464,7 @@ the content layer) as one executable, `Venetium`:
     - the GPU's cache of decoded images: half the tiles' memory.
   - A VideoToolbox frame's IOSurface is exported as shared memory only when
     its handle crosses mojo.
-  - Every 2 s the address space's free room and the RAM the process takes
+  - Every 2 s the address space's free room and the device's free memory
     are measured. The room is the gaps between the regions and what is
     left after the last one, up to the map's end, which no call tells:
     it is found once, as the lowest address above the last region where
@@ -408,17 +473,31 @@ the content layer) as one executable, `Venetium`:
     pressure every 5 s, with room left above its shared region. When
     either runs low, memory pressure is sent, as iOS's memory warning
     would be (iOS 5 to 7 tell Chromium of none):
-    - moderate under a 24 MB gap or from a third of the device's RAM: V8
-      starts to collect;
-    - critical under 12 MB or from 45%: V8 collects the pages' dropped
-      ArrayBuffers (a few MB each of YouTube's video), Blink's and the GPU's
-      caches let go, and the tabs behind close their pages.
+    - moderate without a 24 MB gap or with less than 15% of the device's
+      memory left: V8 starts to collect (the pages' dropped ArrayBuffers
+      among the rest, a few MB each of YouTube's video);
+    - critical without one of 12 MB or below 8%: Blink's and the GPU's
+      caches let go too, and the tabs behind close their pages;
+    - none again, after 10 s without cause.
+
+    What is left is iOS's own count (`kern.memorystatus_level`), which its
+    warnings and its ending of apps go by. It was the process's memory in RAM
+    against a third of the device's, but over half of that are the code's
+    own pages, which iOS can drop: every page was "low on memory", and V8
+    collected again and again. And the walk over the map's regions, 3000 of a
+    heavy page's, took the kernel 330 ms on an iPad 2, a sixth of a core all
+    the time: it is made once, and then a call each tells the address space
+    in use and whether there is such a gap.
 
     It is said again after 10 s (critical: 5 s) only of what got worse,
     the level, 8 MB more in RAM or 8 MB less of room; of what stays as it
     is, after 60 s (20 s): a heavy page steady above a threshold gains
     nothing from a collection every 10 s, which on one slow core is the
-    page's own time.
+    page's own time. (Blink dropped its fonts too at each such word, and had
+    every page make its styles and its layout anew for it, a second and more
+    on an A4 or A5: an iPhone 4 was told 29 times in seven minutes. The fonts
+    stay now, what no page uses goes with V8's collection:
+    `FontGlobalContext::OnReleaseMemory`.)
 
     UIKit's memory warning is critical memory pressure too.
     (shell/vi_platform_delegate.mm.)
@@ -471,9 +550,11 @@ the content layer) as one executable, `Venetium`:
     pool's size for the number of cores to split a garbage collection
     among (16 helpers on an A4's one core); it is told the cores.
   - Chromium's low-end mode (`--enable-low-end-device-mode`, which iOS never
-    detects): V8 optimizes for size, Skia's caches are halved (48 MB of
-    resources, 2 MB of glyph textures), the raster's staging buffers are a
-    quarter, and trivial 3D transforms make no layers. Not its 16-bit tiles
+    detects): V8's young generation is small, Skia's caches are halved (48 MB
+    of resources, 2 MB of glyph textures), the raster's staging buffers are a
+    quarter, and trivial 3D transforms make no layers. (V8 "optimizes for
+    size" on 256 MB only: see [Speed and memory](#speed-and-memory).) Not its
+    16-bit tiles
     (`--disable-rgba-4444-textures`): the tiles' memory is capped anyway, and
     they band gradients.
   - No back-forward cache (`--disable-back-forward-cache`): a page left would
@@ -566,8 +647,28 @@ the content layer) as one executable, `Venetium`:
     locale from the next start. Pages are told of the language too: the
     requests' Accept-Language (`GetShellLanguage`, and the network
     context's at once when it changes) and navigator.languages (the
-    renderer's preferences). The error pages are written right to left in
-    Arabic, Persian and Hebrew.
+    renderer's preferences), and `Intl`'s own, which was en-US on every
+    device: ICU knows no language on iOS. The error pages are written right to
+    left in Arabic, Persian and Hebrew.
+  - The time zone of pages is the device's. ICU, which finds it by the link
+    at /etc/localtime, does not look on iOS, and the link is
+    /var/db/timezone/localtime there: `Intl` had no zone, and dates none but
+    UTC's offset at the start. Where an old iOS has old rules for the
+    zone (Moscow is at UTC+4 to iOS 5 to 7, as it was until October 2014),
+    the zone is the one that agrees with the device's clock, `Etc/GMT-4`
+    (third_party/icu's putil.cpp, timezone.cpp).
+  - What the browser says it is (shell/vi_identity.h): Chrome's reduced user
+    agent for Android, a tablet's on an iPad, as venetium-w10m's, and what goes
+    with it: client hints of the same (Sec-CH-UA…, on a page's own request
+    too, which wants a ClientHintsControllerDelegate; the brand is
+    Chromium), navigator.platform, `chrome.loadTimes` and `chrome.csi`.
+    content_shell names itself in the hints, on a platform "Unknown", beside an
+    agent of Chrome's on an iPad, which no browser has: Google's sign-in said
+    that the browser may not be secure. It takes this one, as a phone and as
+    a tablet (iPad 2). YouTube asks a visitor who is not signed in to
+    prove that they are not a bot all the same (through a VPN: not known
+    whether that is why), and plays its videos once they are. `--user-agent=`
+    in the flags file goes before all of it, and the hints follow it.
   - Each tab is a content_shell window. Only two keep their page open on a
     device of 512 MB (three on one of more): the others close theirs, oldest
     first, and open it again when chosen.
@@ -682,6 +783,443 @@ The lite tarball lacks what an iOS checkout has: `//ios/web` (WebKit's iOS
 layer, which autofill reached; it now takes only its feature list),
 `third_party/test_fonts` (fetched from GCS, as DEPS does) and test data lists
 (stand-ins, see setup-tree.sh).
+
+## Speed and memory
+
+An iPad 2 (two Cortex-A9 of 1 GHz, 512 MB, iOS 6.1.3) is the measure: a
+stack sampler that runs beside the app there told what to change, YouTube's
+mobile site and a long article of Wikipedia's were the pages. What was
+measured on it is said so below; the rest is reasoned from the code.
+
+What it came to there (150.7871.222.8, from before this chapter, and .9): how
+long the processor is busy with a page, its time on both cores, the memory
+written at the end (what iOS cannot drop), and the least of the device's memory
+left meanwhile. "60" is when the measuring stopped.
+
+| Page | .8 | .9 |
+|---|---|---|
+| rutube.ru | 60 s, 87 s, 299 MB, 11% | 26 s, 36 s, 168 MB, 39% |
+| lenta.ru after it | 60 s, 72 s, 135 MB, 10% | 9 s, 10 s, 175 MB, 39% |
+| sports.ru, then vk.com | - | 11 s, 16 s, 180 MB, 43%; 15 s, 16 s, 202 MB, 28% |
+
+At rest rutube.ru takes 14 % of a core instead of both, sports.ru 0.5 %. Its
+first video plays. YouTube's of 360 and 480 lines take 65 to 75 % of one of
+the two cores, those of 1080 lines 130 %; clips of 480 and 720 lines (30
+frames a second) 46 to 60 % with no frame dropped, 105 to 147 % with something
+drawn over them all the time. Scrolling takes 16.7 ms a frame, none of them
+long.
+
+YouTube counts the frames a video lost and tells its server every 10 to 40 s
+(`df=` in `api/stats/qoe`, which the blocker stops, so the log has it): of 1080
+lines at 30 a second 1 to 20 % were lost, of 720 lines at 60 a second 1 to
+28 %. That was before the fences of iOS 6 and later were used (above, "The
+browser"); since, with 60 a second, 5 to 12 %.
+
+### The compiler
+
+- **A profile** (clang's PGO: `tools/pgo-profile.sh`). There is none for iOS
+  on 32-bit ARM. Google's for Chrome on 32-bit Android fits the code, but
+  half of its functions have other names there: `size_t` is `unsigned int`
+  on Android and `unsigned long` on Darwin, which C++ writes into every
+  name. The names are translated to those of our objects' functions; what ran
+  there and is in none of ours (being inlined into all its callers) gets each
+  name it can have here (`tools/pgo-merge.py`). What is still missing comes
+  from the profile of Chrome on Linux for the same revision. What runs is then
+  compiled for speed, what never does for size, and the cold parts of a
+  function are split off it.
+
+  Neither profile was taken where a page streams video, plays sound, draws
+  with WebGL, speaks QUIC or shows a server's certificate. On iOS all that
+  runs, and in software: the records that say it never does are left out
+  (`USED` in the script), so 49,000 functions are compiled as without a
+  profile, not for size. And of what does run, clang's code generator would
+  optimize only the busiest 95 % for speed, and nothing the profile does not
+  know (all that is iOS's own): it is told to save size in what never runs
+  only, at the price of 0.7 % more code.
+- **Our own counters** beside them. Of a function whose control flow is not
+  the one it had in the profile's build, by an `#ifdef` or a change of ours,
+  clang takes nothing: among them were V8's marking and copying of objects,
+  the allocator and the scheduler. Such files are compiled once with
+  `-fprofile-generate`, a program made of them is run, and its counters
+  (`tools/pgo-runtime.c` writes them, in the app upon a SIGWINCH) go into the
+  profile, scaled to what the same function had there (`tools/pgo-add.py`,
+  which also keeps them small, in `engine/venetium_ios/pgo`).
+  For V8 it was run on the build machine (see
+  [below](#without-a-device)): 10 to 12 % fewer instructions for a garbage
+  collection, 5 % for JSON, 1.4 % for a page's first scripts.
+- **V8's builtins** have V8's own profile (`v8_enable_builtins_optimization`),
+  which V8 keeps for 32-bit ARM too.
+- **ThinLTO** (`ios_thin_lto`): functions inlined from one file into another.
+  Apple's armv7 linker port has no LTO, and lld links no 32-bit ARM Mach-O.
+  But ThinLTO, done as distributed builds do it, needs a linker for one
+  decision only: which definition of each symbol counts, and which functions
+  each file should import from which others. `build/toolchain/apple/
+  thin_link.py` runs in the link's place:
+  1. it finds the objects ld64 would load from the archives, by ld64's
+     rules;
+  2. lld, as an ELF linker, reads their bitcode and writes an index for
+     each file (`--thinlto-index-only`; bitcode is bitcode: nothing in the
+     decision is ELF's or Mach-O's);
+  3. clang makes each file's machine code from the bitcode and the index,
+     with a ninja of its own, so only what changed is made again;
+  4. ld64 links that.
+
+  C, Objective-C, assembly and Rust are compiled as before. A third of the
+  size Chromium lets a function have to be imported, and as much where the
+  profile has the call as hot, runs the same instructions in 4 % less code.
+  And where the profile has a call as hot, clang puts functions of up to 600
+  instructions in its place: here of up to 160, which an A5's 32 KB of
+  instruction cache hold better (see [below](#without-a-device)).
+- **The order of the functions** (`tools/order-file.sh`): what runs lies
+  together, so fewer pages of the 115 MB of code are in memory: those that
+  samples taken on the iPad 2 were in lay on 13.4 MB of pages, and lie on 5.4.
+  Within that a caller lies beside what it calls (lld's cdsort by the
+  profile's calls, `tools/callorder.py`; ld64 has nothing like it), which takes
+  another 5 % off the pages in use at a time. A Thumb call reaches 16 MB, and
+  further by hops the linker puts between: 1.7 million of them before, 0.7 now,
+  4 MB less code. The app reads the first 12 MB ahead as it starts, in one go
+  (`ReadHotCodeAhead` in shell/vi_main.cc).
+- **A fixed address** (`ios_position_dependent`): the executable's constant
+  data need no relocation at start (3 MB of pages that stayed in memory,
+  dirty, for good), and the code finds its data without a register for it.
+  The executable's own address is then not random; the libraries', the
+  heap's and the stacks' are.
+- **Assembly**: BoringSSL's for 32-bit ARM, which it has for Linux only,
+  made for Mach-O by its own scripts (`tools/gen-boringssl-asm.sh`). On the
+  iPad 2: AES-128-GCM 31 MB a second (3.5 in C), ChaCha20-Poly1305 101 (34),
+  SHA-256 62 (28), a TLS key exchange's X25519 1745 a second (793).
+- **thread_local** without a call into the system's library for each access
+  (compat/emutls.c): 31 ns instead of 59.
+- **Matrices**: the compositor copies `gfx::Transform` for each layer in each
+  frame, 132 bytes, of which all but 20 mean nothing where the matrix is a
+  scale and a translation, as nearly all are. The compiler has memcpy copy
+  them all: 6 % of the compositor's thread on YouTube's page. Now a copy is
+  what is there, and other small structures are copied in place in cc and viz
+  (`inline_small_copies`; everywhere it would be 350 KB of code).
+
+### V8
+
+- What a page's scripts cost first is to be read and compiled. The scanner
+  takes the characters of names and strings by the run, eight at a time
+  (NEON). A Cortex-A8 or A9 has no instruction to divide with, and libc++'s
+  tables divide once for each access, as they grow by prime numbers: V8's
+  temporary ones begin with a power of two, and stay with them. The jumps in
+  a regular expression's bytecode are kept in an array, not a tree. The hash
+  of a string multiplies 64 by 64 bits with `UMAAL`. The assembler looks
+  first for what most operands are. With all that, the first run of six large
+  scripts (terser, svgo, babel, acorn, ajv, lodash) takes 3.6 % fewer
+  instructions, up to 8 % for one with many regular expressions.
+- V8's code of a page's scripts is kept on the disk when the page has come to
+  rest, with all the functions compiled by then (`V8LateCodeCache` in Blink's
+  bindings/core/v8). Chromium keeps a script's code as soon as the script has
+  run, from the second visit on; and what the bundles of today do as they run is
+  hand their functions over: of a script of 500 KB 27 KB of code were kept, and
+  some 7000 functions of rutube.ru's compiled at every visit, a sixth of the
+  work of the page's thread while the page loads. Now they are kept at the first
+  visit, if the server lets the script be kept for 12 hours or more: 5 s after
+  the page has loaded, script by script as the thread has nothing else to do,
+  and again when a quarter more have been compiled. (What Chromium keeps is kept
+  as well, for pages left before that.) Five libraries of 0.1 to 1 MB, each
+  loaded and used once, took a simulated Cortex-A9 21 % fewer cycles the second
+  time, with Chromium's way alone 4 %; to make the code to be kept took 8 % of
+  the first time's, the same either way. (`--v=1` tells how many functions, and
+  how long it took. Not run on a device yet.)
+- V8's collector asks for an object's memory some objects ahead: a third of
+  its marking was waits for it (`PrefetchingMarkingWorklist`).
+- V8's compilers take over later. By the instructions that run, its own
+  thresholds are the best here too; but an A5 loses half a cycle an
+  instruction to fetching code, and what each compiler makes is several times
+  larger than what the one before it made. With the processor's caches
+  modelled ([below](#without-a-device)), the first run of such scripts takes
+  7.5 % fewer cycles with the optimizing compilers after 1500 calls of a
+  function (V8 has 400, on Android 1000), and another 1 % with Sparkplug
+  after 60, not 8 (`kInvocationsBeforeSparkplug`); loads that do the same ten
+  or twenty times lose 2 %. The generated code takes a third to a half less
+  memory, V8's heap 5 to 12 % less.
+- Regular expressions are compiled at the 17th use, not at the second
+  (`--regexp-tier-up-ticks`). Compiling one takes the simulated Cortex-A9 70 to
+  150 thousand cycles, and the machine code saves 100 to 3000 of them a use: at
+  best it pays from the 20th use on, for a simple expression from the 600th. Of
+  the 1240 that nine sites used, a quarter was used two to nine times. A tenth
+  site, rutube.ru, makes 5700, one for every address it knows, and tries them all
+  when the address changes: half a second and 7 MB, the second time.
+- What has not run for three minutes is given back also where Sparkplug compiled
+  it (`--flush-baseline-code`); V8 by itself keeps such a function's machine code
+  and bytecode for good. rutube.ru had 3.3 MB less of both after four minutes.
+  Where the device is short of memory one minute is enough (`GCTracer::
+  NotifyMarkingStart`): most functions run while the page loads and never again.
+  In desktop Chrome, 100 s after rutube.ru and vk.com were opened, 5 MB of each
+  heap less than with three minutes, and scrolling on took 8 functions more to
+  be compiled again.
+
+### Locks and threads
+
+- `os_unfair_lock` (compat/libsystem.c), which iOS 5 to 9 have not and
+  every allocation takes: a waiter looks on for some 10 microseconds, then
+  sleeps on a semaphore, and a lock given up is handed to who has waited
+  longest. With `OSSpinLock` in its place a waiter slept a millisecond at a
+  time: two to four threads that fight over one waited 0.15 to 1.3 ms on
+  average on the iPad 2, and now 0.04 to 0.4.
+- The threads that only run tasks (all but the main one, and those that
+  listen to files or the system) sleep on a semaphore
+  (`base::MessagePumpSemaphore`), not in a CFRunLoop, which made one or two
+  system calls for each task: a sixth to a quarter of the processor's time
+  while a page drew frames.
+- The threads' classes (quality of service, from iOS 8 on) are the kernel's
+  importance of a thread before it (compat/libsystem.c): the pool's
+  background work took turns with the page as an equal. The page's thread,
+  the compositor's, the GPU's and the interface's keep the task's own
+  priority; what they wait for (a job's helper, V8's collector) gets it for
+  as long as they do.
+- The clock is asked for thousands of times a second: its 24 MHz are
+  converted by a constant, not by three 64-bit divisions in a library.
+
+### Memory
+
+- Nothing keeps what a page has left: no back-forward cache, no strong
+  references in the memory cache; a page left is collected before the next
+  one needs its room.
+- No reference counts for `raw_ptr` (`enable_backup_ref_ptr_support`): in
+  one process they protect nothing from the renderer. (The checks of bounds
+  and of the stack stay.)
+- No histograms (some two thousand, which nobody reads), none of the trace
+  events that Chromium counts as optional, no class names for heap snapshots
+  (every Persistent handle kept the place it was made at).
+- V8 saves memory when there is little of it, not always. Low-end mode's
+  `--optimize-for-size` has it collect and compact for every 8 MB a page
+  allocates, also while it loads: 27 % of the processor's time in the 35 s
+  an iPad 2 took for a long article. It gets a young generation of 2 MB (4
+  on 1 GB), and is told to save while less than 25 % of the device's memory
+  is left, by iOS's own count (`kern.memorystatus_level`: SysInfo's numbers
+  are made up in low-end mode, base/ios/device_memory.h has the real ones).
+- Memory pressure goes by the same count (see [the browser](#the-browser)):
+  moderate below 15 %, critical below 8 %. With a heavy page it comes every few
+  minutes, so what costs more to make again than it holds stays: the fonts, and
+  what the servers gave for the next connection to them (TLS sessions, QUIC's
+  configurations: some KB each, against a key exchange and a round trip).
+- What is decoded for the screen is dropped at 24 MB, and a picture of more than
+  8 megapixels goes to the GPU with half as many at most (where it is uploaded,
+  `GpuImageDecodeCache::set_most_pixels`: decoded smaller, as an Android phone
+  with little memory does it, it had the wrong size in WebGL, in
+  `createImageBitmap()` and in the crossfades of backgrounds). Two pages' last
+  frames are kept, not five.
+- A photograph of which a page shows a part is scaled down like a whole one.
+  Chromium uploads all pixels of a picture that is cut (`object-fit: cover`,
+  `background-size: cover`), because of what a part's edge would take from
+  beyond, where a sprite's next image begins; in a photograph, the picture goes
+  on there. Of the pictures on 15 front pages a quarter are cut; rutube.ru's
+  took 95 MB so, and take 11.
+- JPEGs shown at a quarter of their size or less are made small by their decoder.
+  Chromium decodes them whole, into planes of 1.5 bytes a pixel, and then scales
+  those. A front page of rutube.ru has some hundred avatars of 1 to 10 megapixels,
+  shown in 40x40: 200 megapixels in all. An A5 takes 50 million instructions for
+  one of 1920x1920 and 5.5 MB of memory, and for a progressive one 184 million and
+  11 MB more; by eighths of its size (libjpeg-turbo's averages of 8x8 pixels) 30
+  million, and 20 for a progressive one, of which the first scan is enough
+  (`jpeg_use_only_dc_scan`), with next to no memory. Chromium does not do so with
+  JPEGs that end within a block, whose rest may hold anything; here the last whole
+  pixels are repeated there (`RepeatLastWholePixels`). The color planes of other
+  pictures scaled down stay halved, as in those shown whole: half of the memory.
+- The scripts' text is compressed when the page is idle, not only in the
+  background.
+- PartitionAlloc gives empty pages back, and what the threads' caches hold,
+  every few seconds, but at first a minute after the start: a heavy first page
+  held twice what it needed until then (in desktop Chrome, rutube.ru 62 MB, then
+  33). Here it begins after 8 s.
+- When the app leaves the screen it gives back what it can have again, as iOS
+  ends the apps first that hold the most: the hidden page's textures, Skia's
+  caches, and then, 2 s later and in 5 s of a background task, the garbage of the
+  page's heaps and the allocators' empty pages (`giveMemoryBack:`, shell/
+  vi_application.mm). Not while a page plays sound.
+- Pictures are kept as they came (JPEG, WebP), on the disk: Blink writes them
+  there once they have been drawn, and those nothing has drawn after half a
+  minute. A front page of 226 of them, most out of sight, kept 14 MB in memory
+  for just the half minute in which it loads and an iPad 2 has the least left;
+  where those in memory are more than 1/128 of the device's, they wait 4 s
+  (`ParkableImageManager::much_waits`).
+- An SVG picture, most often an icon, is to Blink a document of its own, with a
+  page, a frame, styles and a scheduler's queues: 100 to 200 KB for a few
+  hundred bytes of SVG, and an article of Wikipedia's has 25 of them. One in
+  which nothing moves or loads lets its document go three seconds after
+  something new was drawn of it (feature `SvgImagesRest`): its size stays, and
+  what was drawn, for each size and colour scheme; for another one the document
+  is made anew (`SVGImage::RestIfUnused`, `EndRest`).
+- Blink's heap keeps the results of layout and the shaped text on pages of
+  their own (`LayoutResultSpace`, `InlineItemSpace`). Among the document's
+  other small objects they left, when the next layout replaced them, pages
+  with a few live objects each: 45 of the 110 MB that a long article's heap
+  took (desktop Chrome's memory-infra shows it: the same objects in the same
+  heap). The container of a line, 2 KB for every layout of every block of
+  text, is used again (`LogicalLineContainer::Take`). So are, instead of
+  becoming garbage, what a frame's paint knows of transforms and clips and the
+  list of its layers (`GeometryMapperTransformCache`, `OldPendingLayerMatcher`):
+  up to 9 MB while lenta.ru's main page loads. An element without a border
+  image or a mask no longer gets four copies of the description of none.
+- A collection leaves holes between what lives, and of the 28 MB that
+  rutube.ru's main page has in Blink's heap half were holes. Upstream fills the
+  largest first, which is quick and leaves every page a little in use; here the
+  smallest that is of any use (256 bytes) goes first, and the large ones stay
+  whole until their page is empty (`FreeList::Allocate` in v8/src/heap/cppgc).
+  By the allocations of nine sites, recorded in the 32-bit Linux build and
+  played back in either order, 3 to 9 % less memory stays in use (rutube.ru
+  22.9 to 20.7 MB), and a long article gains nothing.
+- While a collection's pages are still being swept, upstream gives an allocation
+  an empty page before it looks for holes in those of its own kind, and the heap
+  grows although half of it is holes. On 32-bit processors the holes come first
+  (`SweepForNormalAllocation` in v8/src/heap/cppgc/sweeper.cc): 247 to 218 pages
+  of 128 KB on rutube.ru, 239 to 203 on sports.ru, 147 to 123 on lenta.ru, 588
+  to 562 for the long article (the 32-bit Linux build, one to three visits each).
+  The page's own thread does more of the sweeping for it, up to a page for each
+  allocation that finds no room.
+- Where each letter of a text stands is worked out for the breaking of lines and
+  took 8 bytes a letter for as long as the text was there. It goes when a block
+  is laid out, and is worked out again for a selection or a click in it
+  (`ShapeResult::ForgetPositionData`): 2.4 MB of the long article's.
+- HarfBuzz reads a font's tables where CoreText has them, not in a copy for
+  every typeface.
+- The window has a color buffer and no other: Skia draws it without depth or
+  stencil. That is 4 bytes for each pixel of the screen, 3 MB on an iPad 2 and
+  12 MB on one with a Retina screen.
+
+### Pages
+
+- Animations that change nothing on the screen (a spinner scrolled out of
+  it, a progress bar at rest) are drawn 10 times a second, not 60, after half
+  a second of that (`LayerTreeHostImpl::SetNeedsFrameForAnimations`). On
+  YouTube at rest such frames were 70 % of the processor's time.
+- An animation without an end is an ornament (a spinner, a placeholder that
+  shimmers, the dot that pulsates in the menu of every article of
+  Wikipedia's), and runs while the page behind it loads. An A5 draws those the
+  compositor runs 30 times a second, and those the page's thread has to draw
+  10 times (an A4 20 and 5, an A6 60 and 25), unless something else needs the
+  frames too (`base/ios/old_processor.h`). Scrolls, transitions and animations
+  that end keep every frame. SVG's own animations (`<animate>`), with an end or
+  without, get some 20 a second on an A5 and 10 on an A4.
+- Animated images have a clock each, and a forum's page a dozen smileys in
+  sight: some frame of one of them is due at nearly every refresh of the screen,
+  and has its tile drawn and the layers composited again. Where there are more
+  than two, those due meanwhile go on together, some 10 times a second on an A5
+  and 5 on an A4 (`ImageAnimationController`); one or two, which the page may be
+  about, up to 30 and 20 times. Images behind the time catch up, and one with a
+  loop as short as the wait would come round to the same frame each time: such
+  go on by one frame at a time.
+- Many a page at rest asks for frames all the time, and nothing on the screen
+  changes in them: a script looks at every frame where the page is, a
+  carousel's timer measures its pictures fifty times a second, an animation
+  goes on far below what is in sight. Each such frame has style, layout, paint
+  and intersections gone through all the same. Of the time of the page's thread
+  at rest they were 94 % on vk.com, 88 % on rutube.ru, 56 % on lenta.ru and
+  54 % on ok.ru (in Chrome on a PC, the advertising blocked but for lenta's),
+  and one takes an A5 10 to 70 ms. After three close upon one another the next
+  wait four times as long as the last one took, within 80 and 160 ms on an A5
+  (`ProxyMain::HoldAnimateRequest`). The first that does change something ends
+  it, and so do the user's input and a canvas that sends the screen frames of
+  its own. What a page shows must not slow down by it, so there is more to it:
+  - Frames that scripts ask for by `requestAnimationFrame()`, by which some
+    also do their work in parts, and those of animations wait only after two
+    seconds filled with frames in vain. One that changes something makes up for
+    a third of a second: what takes three steps a second is left alone.
+  - What changes at regular times (a clock, a cursor, a slow game's steps by
+    the clock) comes in time: from a little before the next is due nothing
+    waits.
+  - A loop that counts its frames shows by as many in vain between two changes
+    as before, in a longer time: scripts' requests are not held for the next
+    five minutes then.
+
+  The rules were tried on a model of such loops, with frames of 5 to 50 ms.
+- In a frame of an animation most layers of the page stand still, and theirs
+  need not have their tiles put in order again
+  (`PictureLayerTilingSet::IsAtRest`): that, and looking through all of them
+  twice for one that is not ready, was some 15 % of the compositor's time on
+  YouTube.
+- While a page loads, each script and each piece of text that comes in asks
+  for a frame, and the style, layout and paint of one take an A5 a tenth of a
+  second to a whole one, for a sight that lasts until the next. After such a
+  frame the page's other tasks have twice its time to themselves, up to a
+  second (`kRestAfterLongFrames`; for 40 s after a navigation, and not while a
+  finger is on the screen or an answer to a tap is due).
+- The scripts a page loads from other sites with `async` (counters, widgets)
+  run when the page's own scripts and its text leave time for them, at the
+  latest 2 s after they have come, in a page's first 40 s
+  (`kLowPriorityAsyncScriptExecution`). Chromium has this only for devices of
+  3 GB and more, with 1 s and 3 s. In Chrome on a PC slowed down ten times two
+  news sites showed their main picture 1 to 1.5 s sooner for it (of 3).
+- AVIF pictures are shown, but not asked for (`ImageAcceptHeader`, and `<source>`
+  of that type is passed over): a video's thumbnail of 720x404 takes an A5 34 to
+  55 million cycles as AVIF, 14 to 16 as WebP and 7 as JPEG, and is as AVIF an
+  eighth smaller than as WebP.
+- Web fonts are unpacked (WOFF2) and checked (OTS) once, and kept so in files of
+  the app's caches, 8 MB at the most (`KeptWebFonts`; the name is the received
+  file's SHA-256, "Clear browsing data" removes them with the cache). Each visit
+  of a news site did it anew for its 6 to 14 fonts: 0.1 to 0.4 s of an A5's time
+  before text could be drawn with them. The fonts are mapped from there, the
+  first time too, so that iOS can take their 1 to 3 MB back; before, they lay in
+  a buffer that doubles when it is full, as long as the page did.
+- A file that a page fetched does not register for notices of low memory
+  (`kOneMemoryConsumerForResources`): that was a task on the app's main thread,
+  one more when the file went, and at every notice two for each file. The
+  memory cache tells them all.
+- While a finger moves what the compositor scrolls by itself, the page's
+  thread is less important than the compositor's and the GPU's
+  (`kLowerPriorityForCompositorGestures`, which Chromium has for Android).
+- A page behind the one shown stops its timers and tasks after five minutes
+  (Android's), and until then runs what the one shown leaves time for.
+- What CoreText said of a family or a fallback font is remembered (4 % of
+  the page's thread in an article with links in many scripts). So are a
+  letter's glyph and advance, for which every word went through HarfBuzz's
+  tables and Skia's locks (2 %), and the bounds of its outline come from the
+  font, not from an outline made to be measured (1 %).
+- Links are not hashed to see whether they were visited, of which nobody keeps
+  a record here (1 % of the page's thread in the same article), and nobody
+  waits for reports of long animation frames.
+- Pages aligned to 64 KB and more are asked for where the last ones were
+  found: the kernel's search from the start, and its misaligned answers,
+  were 1.5 % of the page's thread.
+- Skia's shaders, and ANGLE's translations of them, stay on disk for the next
+  start (`GrShaderCache` in the profile, up to 1 MB). content_shell names no
+  directory for them, so each start made them all again. Not in the database
+  Chromium 150 has for it (`GpuPersistentCache`): an error there ends the
+  GPU's process on purpose, and that is the app's here. What the driver
+  compiles them to is made anew each time still (see
+  [the browser](#the-browser) on its locks); with a file `drivercache` in
+  Venetium's directory it is kept too, and the driver's locks are let go of in
+  the background: to be tried on a device.
+- On devices of less than 1 GB pages have no service workers
+  (`base/ios/left_out.h`). Each is a thread with a V8 of its own: 3 to 5 MB and
+  0.3 to 0.4 s of an A4's time at each start, and its site's page cannot load
+  before it has started, nor any of its requests without it. Many sites have
+  one only for messages from their server, which do not reach this browser.
+  Sites get on without: of iOS's browsers only Safari has service workers.
+  `--vi-service-workers` in `flags` gives them back.
+- Google's interfaces for advertisers are off: Topics, the auctions of
+  Protected Audience (each bidder's script runs in a V8 of its own), Shared
+  Storage, Attribution Reporting, Private Aggregation and fenced frames, with
+  them the databases they open at the start. So is the record of sites that
+  only bounce the visitor on (DIPS), by which Chromium clears their cookies
+  where third-party cookies are blocked: here they are not, and it would only
+  write. Nor are there the two shader caches of Dawn, which is not built.
+- An A4 and an A5 load everything over TCP, nothing over QUIC (HTTP/3), which
+  Google's and Cloudflare's servers offer. There the browser is the transport
+  itself: a system call, a decryption and a search for the stream for each
+  packet of some 1300 bytes, and the acknowledgements to send. Over TCP the
+  kernel does that, and TLS hands on 16 KB at a time. QUIC saves a round trip
+  for each new connection, and some networks let none of it through.
+  `--enable-quic` in the file `flags` brings it back. (Reasoned, not measured.)
+- A build of Chromium that is not Google's takes the state of its features from
+  a list of the experiments Google runs
+  (testing/variations/fieldtrial_testing_config.json), one for each system. That
+  for iOS has hardly any of the engine's, as Chrome there is WebKit: 164 that are
+  on on Android and the desktops alike were off here. Those that save such a
+  device something are on now (`VI_ENABLED_FEATURES` in shell/vi_main.cc says
+  what each does): a request that goes with the first packet to a server known
+  from before (TLS 1.3's early data, which Google's, Cloudflare's and VK's
+  servers take: in the Linux shell such a connection was ready after 0 to 1 ms,
+  not 47 to 56), the cookies and the cache opened as the app starts, a page's
+  request sent before anything is made to show the page in, scripts before
+  pictures on the network's thread too, HTML parsed as it comes, a second tap on
+  a link that does not start its page again. Those meant for more processors and
+  more memory are not (pictures decoded before they are in sight, layers that are
+  kept in the GPU's process as well).
 
 ## Status
 
@@ -802,6 +1340,38 @@ layer, which autofill reached; it now takes only its feature list),
   mapped, 203 MB of it files, the largest gap 16 MB or more.
 - [ ] arm64
 
+## Without a device
+
+- `tools/test-v8.sh`: V8's shell (d8) for the build machine, whose generated
+  code V8's own ARM simulator runs, through `tools/v8-tests`: a graph of
+  objects of every kind that a collection must leave as it was, with the
+  collector pressed in 15 ways, and a little of all that V8 does (numbers,
+  regular expressions, ICU, WebAssembly, workers), with each compiler. After
+  every change to V8.
+- `tools/test-v8.sh device`: the same with the machine code a device runs, as
+  the compiler and ThinLTO made it. `tools/machorun` loads a command line
+  program for 32-bit iOS on Linux, under qemu-arm: it maps the Mach-O file
+  where it was linked to be and binds what it imports from iOS's libraries
+  to glibc's functions, or to its own where these differ (malloc's zones,
+  Mach's semaphores and clock, `sysctl`, which tells of an iPad 2, and
+  Darwin's stack, which is aligned to 4 bytes). Programs without a window
+  only; how long something takes there says little of an A5.
+- How many instructions run says more, and what the processor waits for
+  besides, more still: `tools/machorun/caches.py` has qemu record every block
+  of code that runs, and takes it through caches as a Cortex-A9 has them
+  (32 KB of instructions, the two TLBs, half of the second level for code).
+
+- `args/linux32.gn`: the same tree as a 32-bit Linux program, with all of
+  Chromium's own checks (DCHECKs) on, which a device's build has not. Its
+  `content_shell` runs `--headless` in one process, as on iOS, and DevTools'
+  protocol drives it: whether pages, made up or real, trip a check, whether
+  they are laid out as in a build without the changes, what Blink's heap and
+  the allocator hold, by class and by stack. Chromium's unit tests
+  (`cc_unittests`, `blink_unittests`, `blink_platform_unittests`…) are built and
+  run there too. It links to the system's 32-bit NSS, GLib and Expat. What is
+  compiled for iOS only is not in it: the features that are on only there have
+  to be named with `--enable-features`.
+
 ## On the device
 
 - `tools/idevice.py` (Python's standard library, Windows' Apple Mobile
@@ -823,7 +1393,9 @@ layer, which autofill reached; it now takes only its feature list),
   base's message pump; `vi_probe`: base, threads (an IO thread's tasks too),
   thread_local, Rust; `vt_probe.c`: VideoToolbox's functions, a session of an
   avcC atom and what its callback is given, a frame's time (as root and
-  unsandboxed it decodes; in an app's sandbox it is refused).
+  unsandboxed it decodes; in an app's sandbox it is refused); `ca_probe.m`:
+  whether a thread that commits a transaction of Core Animation's lays out what
+  the main thread has changed.
 - The engine logs its warnings and errors to `venetium.log` in Venetium's
   files (`--enable-logging --log-file`, shell/vi_main.cc): a failed CHECK's
   message is its last line. With a file `debug` there, all of it (the pages'
