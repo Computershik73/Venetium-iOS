@@ -83,6 +83,12 @@ class Shell;
 // "Open in new tab": a tab after the selected one, its page loaded when it
 // is chosen.
 - (void)openInNewTab:(const GURL&)url;
+// The page's menu (VIContextMenu) at |point| of |view|, the page's.
+- (void)showContextMenuAt:(CGPoint)point
+                   ofView:(UIView*)view
+                    title:(NSString*)title
+                 commands:(NSArray*)commands
+                   chosen:(void (^)(NSUInteger index))chosen;
 - (void)didEnterBackground;
 - (void)didBecomeActive;
 // Whether a tab's page plays sound.

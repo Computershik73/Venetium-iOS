@@ -1,0 +1,476 @@
+diff --git a/components/input/web_input_event_builders_ios.h b/components/input/web_input_event_builders_ios.h
+index 850fae80..54dc7fa3 100644
+--- a/components/input/web_input_event_builders_ios.h
++++ b/components/input/web_input_event_builders_ios.h
+@@ -5,6 +5,9 @@
+ #ifndef COMPONENTS_INPUT_WEB_INPUT_EVENT_BUILDERS_IOS_H_
+ #define COMPONENTS_INPUT_WEB_INPUT_EVENT_BUILDERS_IOS_H_
+ 
++#include <optional>
++#include <vector>
++
+ #include "base/component_export.h"
+ #include "third_party/blink/public/common/input/web_gesture_event.h"
+ #include "third_party/blink/public/common/input/web_input_event.h"
+@@ -13,6 +16,7 @@
+ #include "third_party/blink/public/common/input/web_touch_event.h"
+ #include "ui/gfx/native_ui_types.h"
+ 
++@class NSSet;
+ @class UIEvent;
+ @class UITouch;
+ @class UIView;
+@@ -29,9 +33,22 @@ class COMPONENT_EXPORT(INPUT) WebGestureEventBuilder {
+   static blink::WebGestureEvent Build(UIEvent*, UIView*);
+ };
+ 
++// Venetium: UIKit may lose a touch on the way: a menu or an alert that comes up
++// under the finger, a view that leaves the window. Its end is then never told,
++// or told twice, and the next touch may come as the same UITouch. None of that
++// may end the browser, which the checks here did.
+ class COMPONENT_EXPORT(INPUT) WebTouchEventBuilder {
+  public:
+-  static blink::WebTouchEvent Build(
++  // The touches |view| still has down for its page that no finger makes any more
++  // as |began| begin with |event|: the page is to be told that they are
++  // cancelled. (Those of other views are forgotten.)
++  static std::vector<UITouch*> LostTouches(NSSet* began,
++                                           UIEvent* event,
++                                           UIView* view);
++
++  // Nothing where there is nothing to tell the page: a touch that begins with
++  // no room for one more, or one that moves or ends and is not down for it.
++  static std::optional<blink::WebTouchEvent> Build(
+       blink::WebInputEvent::Type type,
+       UITouch* touch,
+       UIEvent* event,
+diff --git a/components/input/web_input_event_builders_ios.mm b/components/input/web_input_event_builders_ios.mm
+index bf479f90..2c893338 100644
+--- a/components/input/web_input_event_builders_ios.mm
++++ b/components/input/web_input_event_builders_ios.mm
+@@ -31,6 +31,8 @@ namespace {
+ 
+ constexpr size_t MAX_POINTERS = blink::WebTouchEvent::kTouchesLengthCap;
+ static UITouch* g_active_touches[MAX_POINTERS] = {};
++// The view each began in: only compared.
++static const void* g_active_views[MAX_POINTERS] = {};
+ 
+ size_t GetTouchPointerId(UITouch* touch) {
+   for (size_t i = 0; i < MAX_POINTERS; ++i) {
+@@ -41,24 +43,29 @@ size_t GetTouchPointerId(UITouch* touch) {
+   return 0;
+ }
+ 
+-void AddUITouch(UITouch* touch) {
+-  CHECK(GetTouchPointerId(touch) == 0);
++// False if there is no room for one more.
++bool AddUITouch(UITouch* touch, UIView* view) {
++  if (GetTouchPointerId(touch) != 0) {
++    return true;
++  }
+   for (size_t i = 0; i < MAX_POINTERS; ++i) {
+     if (!UNSAFE_TODO(g_active_touches[i])) {
+       UNSAFE_TODO(g_active_touches[i]) = touch;
+-      return;
++      UNSAFE_TODO(g_active_views[i]) = (__bridge const void*)view;
++      return true;
+     }
+   }
++  return false;
+ }
+ 
+ void RemoveUITouch(UITouch* touch) {
+   for (size_t i = 0; i < MAX_POINTERS; ++i) {
+     if (UNSAFE_TODO(g_active_touches[i]) == touch) {
+       UNSAFE_TODO(g_active_touches[i]) = nil;
++      UNSAFE_TODO(g_active_views[i]) = nullptr;
+       return;
+     }
+   }
+-  NOTREACHED();
+ }
+ 
+ int ModifiersFromEvent(UIKeyModifierFlags modifier_flags) {
+@@ -83,29 +90,24 @@ int ModifiersFromEvent(UIKeyModifierFlags modifier_flags) {
+   return modifiers;
+ }
+ 
+-blink::WebTouchPoint::State ToWebTouchPointState(UITouch* event,
+-                                                 bool was_changed) {
+-  // We will get an event for each actual changed phase.
+-  if (!was_changed) {
+-    return blink::WebTouchPoint::State::kStateStationary;
+-  }
+-
+-  switch ([event phase]) {
+-    case UITouchPhaseBegan:
+-    case UITouchPhaseRegionEntered:
++// Venetium: by what the page is told of the touch, not by [UITouch phase]: that
++// of a touch that is cancelled after it was lost is another, and an event whose
++// touch has not changed as its type says is counted wrong on its way to the page
++// (RenderWidgetHostInputEventRouter's active touches).
++blink::WebTouchPoint::State ToWebTouchPointState(
++    blink::WebInputEvent::Type type) {
++  switch (type) {
++    case blink::WebInputEvent::Type::kTouchStart:
+       return blink::WebTouchPoint::State::kStatePressed;
+-    case UITouchPhaseMoved:
+-    case UITouchPhaseRegionMoved:
++    case blink::WebInputEvent::Type::kTouchMove:
+       return blink::WebTouchPoint::State::kStateMoved;
+-    case UITouchPhaseEnded:
+-    case UITouchPhaseRegionExited:
++    case blink::WebInputEvent::Type::kTouchEnd:
+       return blink::WebTouchPoint::State::kStateReleased;
+-    case UITouchPhaseCancelled:
++    case blink::WebInputEvent::Type::kTouchCancel:
+       return blink::WebTouchPoint::State::kStateCancelled;
+-    case UITouchPhaseStationary:
++    default:
+       return blink::WebTouchPoint::State::kStateStationary;
+   }
+-  NOTREACHED() << "Invalid MotionEvent::Action.";
+ }
+ 
+ void SetWebPointerPropertiesFromMotionEventData(
+@@ -153,17 +155,14 @@ gfx::PointF GetLocationOnScreen(UITouch* event, UIView* view) {
+ blink::WebTouchPoint CreateWebTouchPoint(
+     UIView* view,
+     UITouch* event,
+-    bool was_changed,
++    blink::WebTouchPoint::State state,
+     const std::optional<gfx::Vector2dF>& view_offset) {
+   blink::WebTouchPoint touch;
+ 
+-  size_t pointer_index = GetTouchPointerId(event);
+-  CHECK(pointer_index != 0);
+-
+-  SetWebPointerPropertiesFromMotionEventData(touch, pointer_index,
++  SetWebPointerPropertiesFromMotionEventData(touch, GetTouchPointerId(event),
+                                              [event force]);
+ 
+-  touch.state = ToWebTouchPointState(event, was_changed);
++  touch.state = state;
+   gfx::PointF window_location = GetLocationOnScreen(event, view);
+   touch.SetPositionInScreen(window_location);
+ 
+@@ -342,18 +341,47 @@ blink::WebGestureEvent WebGestureEventBuilder::Build(UIEvent*, UIView*) {
+   return blink::WebGestureEvent();
+ }
+ 
+-blink::WebTouchEvent WebTouchEventBuilder::Build(
++std::vector<UITouch*> WebTouchEventBuilder::LostTouches(NSSet* began,
++                                                        UIEvent* event,
++                                                        UIView* view) {
++  std::vector<UITouch*> lost;
++  NSSet* now = [event allTouches];
++  for (size_t i = 0; i < MAX_POINTERS; ++i) {
++    UITouch* touch = UNSAFE_TODO(g_active_touches[i]);
++    // (One that ends with this event is still among its touches, and its end is
++    // told after the others' beginning.)
++    if (!touch || ([now containsObject:touch] && ![began containsObject:touch])) {
++      continue;
++    }
++    if (UNSAFE_TODO(g_active_views[i]) == (__bridge const void*)view) {
++      lost.push_back(touch);
++    } else {
++      RemoveUITouch(touch);
++    }
++  }
++  return lost;
++}
++
++std::optional<blink::WebTouchEvent> WebTouchEventBuilder::Build(
+     blink::WebInputEvent::Type type,
+     UITouch* touch,
+     UIEvent* event,
+     UIView* view,
+     const std::optional<gfx::Vector2dF>& view_offset) {
++  if (type == blink::WebInputEvent::Type::kTouchStart
++          ? !AddUITouch(touch, view)
++          : GetTouchPointerId(touch) == 0) {
++    return std::nullopt;
++  }
++
+   UIKeyModifierFlags modifier_flags = 0;
+   if (@available(iOS 13.4, *)) {
+     modifier_flags = event.modifierFlags;
+   }
+-  blink::WebTouchEvent result(type, ModifiersFromEvent(modifier_flags),
+-                              ui::EventTimeStampFromSeconds([event timestamp]));
++  blink::WebTouchEvent result(
++      type, ModifiersFromEvent(modifier_flags),
++      ui::EventTimeStampFromSeconds(event ? [event timestamp]
++                                          : [touch timestamp]));
+   // TODO(dtapuska): Enable
+   //   ui::ComputeEventLatencyOS(event);
+   result.dispatch_type =
+@@ -364,11 +392,8 @@ blink::WebTouchEvent WebTouchEventBuilder::Build(
+   result.unique_touch_event_id = ui::GetNextTouchEventId();
+ 
+   size_t touch_index = 0;
+-  if (type == blink::WebInputEvent::Type::kTouchStart) {
+-    AddUITouch(touch);
+-  }
+   UNSAFE_TODO(result.touches[touch_index]) =
+-      CreateWebTouchPoint(view, touch, /*was_changed=*/true, view_offset);
++      CreateWebTouchPoint(view, touch, ToWebTouchPointState(type), view_offset);
+   ++touch_index;
+   if (type == blink::WebInputEvent::Type::kTouchCancel ||
+       type == blink::WebInputEvent::Type::kTouchEnd) {
+@@ -380,12 +405,14 @@ blink::WebTouchEvent WebTouchEventBuilder::Build(
+   // it all already.
+   for (size_t i = 0; i < MAX_POINTERS; ++i) {
+     if (!UNSAFE_TODO(g_active_touches[i]) ||
+-        UNSAFE_TODO(g_active_touches[i]) == touch) {
++        UNSAFE_TODO(g_active_touches[i]) == touch ||
++        UNSAFE_TODO(g_active_views[i]) != (__bridge const void*)view) {
+       continue;
+     }
+     UNSAFE_TODO(result.touches[touch_index]) =
+         CreateWebTouchPoint(view, UNSAFE_TODO(g_active_touches[i]),
+-                            /*was_changed=*/false, view_offset);
++                            blink::WebTouchPoint::State::kStateStationary,
++                            view_offset);
+     ++touch_index;
+   }
+   result.touches_length = touch_index;
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index 19a870b6..7014b80c 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -161,8 +161,12 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+     });
+     return;
+   }
+-  CHECK(_view);
++  // (Here and below: UIKit may still speak to a view whose page is gone, a
++  // finger's end or a keyboard's move, and that is no reason to end the app.)
+   [super layoutSubviews];
++  if (!_view) {
++    return;
++  }
+   _view->UpdateScreenInfo();
+ 
+   // TODO(dtapuska): This isn't correct, we need to figure out when the window
+@@ -260,9 +264,11 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (BOOL)becomeFirstResponder {
+-  CHECK(_view);
++  if (!_view) {
++    return NO;
++  }
+   BOOL result = [super becomeFirstResponder];
+-  if (result || _view->CanBecomeFirstResponderForTesting()) {
++  if (_view && (result || _view->CanBecomeFirstResponderForTesting())) {
+     _view->OnFirstResponderChanged();
+   }
+   return result;
+@@ -276,27 +282,49 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+   return result;
+ }
+ 
++// Tells the page what became of |touch|.
++- (void)sendTouch:(UITouch*)touch
++             type:(blink::WebInputEvent::Type)type
++            event:(UIEvent*)event {
++  std::optional<blink::WebTouchEvent> webTouchEvent =
++      input::WebTouchEventBuilder::Build(type, touch, event, self,
++                                         _viewOffsetDuringTouchSequence);
++  // (The touch is counted off also where there is no page to tell.)
++  if (!webTouchEvent || !_view) {
++    return;
++  }
++  if (type == blink::WebInputEvent::Type::kTouchStart &&
++      !_viewOffsetDuringTouchSequence) {
++    _viewOffsetDuringTouchSequence =
++        webTouchEvent->touches[0].PositionInWidget() -
++        webTouchEvent->touches[0].PositionInScreen();
++  }
++  _view->OnTouchEvent(std::move(*webTouchEvent));
++}
++
+ - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+-  CHECK(_view);
++  const std::vector<UITouch*> lost =
++      input::WebTouchEventBuilder::LostTouches(touches, event, self);
++  for (UITouch* touch : lost) {
++    [self sendTouch:touch
++               type:blink::WebInputEvent::Type::kTouchCancel
++              event:event];
++  }
++  if (!lost.empty() && event.allTouches.count == touches.count) {
++    _viewOffsetDuringTouchSequence.reset();
++  }
+   for (UITouch* touch in touches) {
+-    blink::WebTouchEvent webTouchEvent = input::WebTouchEventBuilder::Build(
+-        blink::WebInputEvent::Type::kTouchStart, touch, event, self,
+-        _viewOffsetDuringTouchSequence);
+-    if (!_viewOffsetDuringTouchSequence) {
+-      _viewOffsetDuringTouchSequence =
+-          webTouchEvent.touches[0].PositionInWidget() -
+-          webTouchEvent.touches[0].PositionInScreen();
+-    }
+-    _view->OnTouchEvent(std::move(webTouchEvent));
++    [self sendTouch:touch
++               type:blink::WebInputEvent::Type::kTouchStart
++              event:event];
+   }
+ }
+ 
+ - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+-  CHECK(_view);
+   for (UITouch* touch in touches) {
+-    _view->OnTouchEvent(input::WebTouchEventBuilder::Build(
+-        blink::WebInputEvent::Type::kTouchEnd, touch, event, self,
+-        _viewOffsetDuringTouchSequence));
++    [self sendTouch:touch
++               type:blink::WebInputEvent::Type::kTouchEnd
++              event:event];
+   }
+   if (event.allTouches.count == 1) {
+     _viewOffsetDuringTouchSequence.reset();
+@@ -304,20 +332,18 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+-  CHECK(_view);
+   for (UITouch* touch in touches) {
+-    _view->OnTouchEvent(input::WebTouchEventBuilder::Build(
+-        blink::WebInputEvent::Type::kTouchMove, touch, event, self,
+-        _viewOffsetDuringTouchSequence));
++    [self sendTouch:touch
++               type:blink::WebInputEvent::Type::kTouchMove
++              event:event];
+   }
+ }
+ 
+ - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+-  CHECK(_view);
+   for (UITouch* touch in touches) {
+-    _view->OnTouchEvent(input::WebTouchEventBuilder::Build(
+-        blink::WebInputEvent::Type::kTouchCancel, touch, event, self,
+-        _viewOffsetDuringTouchSequence));
++    [self sendTouch:touch
++               type:blink::WebInputEvent::Type::kTouchCancel
++              event:event];
+   }
+   _viewOffsetDuringTouchSequence.reset();
+ }
+@@ -326,9 +352,10 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+                       ofObject:(id)object
+                         change:(NSDictionary*)change
+                        context:(void*)context {
+-  CHECK(_view);
+   if (context == kObservingContext) {
+-    _view->ContentInsetChanged();
++    if (_view) {
++      _view->ContentInsetChanged();
++    }
+   } else {
+     [super observeValueForKeyPath:keyPath
+                          ofObject:object
+@@ -353,7 +380,9 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)keyboardWillChangeFrame:(NSNotification*)notification {
+-  CHECK(_view);
++  if (!_view) {
++    return;
++  }
+   UIWindow* window = self.window;
+   if (!window) {
+     _keyboardHeight = 0;
+@@ -517,8 +546,9 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+     return;
+   }
+ 
+-  CHECK(_view);
+-  _view->ImeFinishComposingText(false);
++  if (_view) {
++    _view->ImeFinishComposingText(false);
++  }
+   _markedText.clear();
+ }
+ 
+@@ -537,7 +567,9 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)handleEditCommands:(const std::vector<std::string>&)commands {
+-  CHECK(_view);
++  if (!_view) {
++    return;
++  }
+   // If there's a pending key down event, forward it along with the edit
+   // commands to the renderer. This allows the renderer to associate the
+   // commands with the keyboard event that triggered them.
+@@ -1146,7 +1178,9 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)insertText:(NSString*)text {
+-  CHECK(_view);
++  if (!_view) {
++    return;
++  }
+   if (auto event = std::exchange(_currentKeyDownEvent, std::nullopt)) {
+     // If this insert was triggered by a key down event, forward it to the
+     // renderer as kKeyDown. This ensures both keydown and keypress events
+@@ -1176,6 +1210,13 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (UITextRange*)selectedTextRange {
++  // Venetium: before BrowserEngineKit (iOS 17.4) UIKit asks for this as of a
++  // text field that is being edited, and goes on to ask for the text and the
++  // positions around it, which there are none of here. Text selected on a page
++  // is nothing it could edit.
++  if (!_isEditable && !text_interaction_) {
++    return nil;
++  }
+   auto* region = [self selectionRegion];
+   if (region) {
+     return [[BETextRange alloc] initWithRegion:region];
+@@ -1202,7 +1243,9 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+     imeTextSpans.push_back(span);
+   }
+ 
+-  CHECK(_view);
++  if (!_view) {
++    return;
++  }
+   if (auto event = std::exchange(_currentKeyDownEvent, std::nullopt)) {
+     // If an Input Method Editor is processing key input and the event is
+     // keydown, keyCode should return 229, see:
+@@ -1402,13 +1445,15 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ 
+ - (void)handlePreviousAccessoryAction {
+-  CHECK(_view);
+-  _view->AdvanceFocusForIME(blink::mojom::FocusType::kBackward);
++  if (_view) {
++    _view->AdvanceFocusForIME(blink::mojom::FocusType::kBackward);
++  }
+ }
+ 
+ - (void)handleNextAccessoryAction {
+-  CHECK(_view);
+-  _view->AdvanceFocusForIME(blink::mojom::FocusType::kForward);
++  if (_view) {
++    _view->AdvanceFocusForIME(blink::mojom::FocusType::kForward);
++  }
+ }
+ 
+ - (void)showKeyboard:(bool)has_text withBounds:(CGRect)bounds {
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 15d2cea3..e8b242ab 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -339,6 +339,8 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_browser_lists.mm",
+         "$content_shell_ios_ui_dir/vi_browser_menu.mm",
+         "$content_shell_ios_ui_dir/vi_browser_parts.h",
++        "$content_shell_ios_ui_dir/vi_crash_log.h",
++        "$content_shell_ios_ui_dir/vi_crash_log.mm",
+         "$content_shell_ios_ui_dir/vi_icons.h",
+         "$content_shell_ios_ui_dir/vi_identity.cc",
+         "$content_shell_ios_ui_dir/vi_identity.h",

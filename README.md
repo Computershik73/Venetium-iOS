@@ -13,7 +13,7 @@ Android's interface drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.12, was released for testing before it ran on a device: how
+> 150.7871.222.13, was released for testing before it ran on a device: how
 > it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -69,7 +69,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.12_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.13_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
@@ -137,12 +137,16 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 
 Venetium keeps its files in `/var/mobile/Library/Venetium`:
 `venetium.log` (this run) and `venetium.previous.log`, `-previous-2.log`,
-`-previous-3.log` (the three before), `tabs.plist`, `history.plist`. iOS
-keeps crash reports in `/var/mobile/Library/Logs/CrashReporter`
+`-previous-3.log` (the three before), `crash.log` (the last crash),
+`tabs.plist`, `history.plist`. Settings → *Log* shows the log and copies it.
+After a crash, open Venetium again and wait half a minute: the log then begins
+with what crashed, and that log, with the device and its iOS, is what helps
+most.
+
+iOS keeps crash reports of its own in `/var/mobile/Library/Logs/CrashReporter`
 (`Venetium_*.ips` or `Venetium-*.plist`, and `LowMemory-*.plist` when iOS
-closed it for memory; on iOS 5 and 6 sometimes `/Library/Logs/CrashReporter`).
-Settings → *Log* shows the log and copies it. The log and the crash report
-of the same minute, with the device and its iOS, are what helps.
+closed it for memory; on iOS 5 and 6 sometimes `/Library/Logs/CrashReporter`),
+until that folder is full: then none is written.
 
 `killall -USR1 Venetium` over SSH writes every thread's stack, the memory and
 the address space into the log, and saves the screen as `snapshot-101.png`.

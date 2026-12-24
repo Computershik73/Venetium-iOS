@@ -342,30 +342,42 @@ NSString* HostOf(NSString* url) {
 }
 
 - (NSString*)logTail:(NSUInteger)bytes {
+  constexpr NSUInteger kBeginning = 8 * 1024;
   NSFileHandle* file =
       [NSFileHandle fileHandleForReadingAtPath:[self logPath]];
   if (!file) {
     return @"";
   }
-  unsigned long long size = [file seekToEndOfFile];
-  [file seekToFileOffset:size > bytes ? size - bytes : 0];
-  NSData* data = [file readDataToEndOfFile];
-  [file closeFile];
-  NSString* text =
-      [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-  if (!text) {
-    // (Cut in a letter: Latin-1 reads any bytes.)
-    text = [[NSString alloc] initWithData:data
-                                 encoding:NSISOLatin1StringEncoding];
+  // (Cut in a letter: Latin-1 reads any bytes.)
+  NSString* (^textOf)(NSData*) = ^NSString*(NSData* data) {
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+               ?: [[NSString alloc] initWithData:data
+                                        encoding:NSISOLatin1StringEncoding]
+               ?: @"";
+  };
+  const unsigned long long size = [file seekToEndOfFile];
+  const BOOL cut = size > bytes + kBeginning;
+  NSString* beginning = @"";
+  if (cut) {
+    // (Whole lines of both.)
+    [file seekToFileOffset:0];
+    beginning = textOf([file readDataOfLength:kBeginning]);
+    NSRange line = [beginning rangeOfString:@"\n" options:NSBackwardsSearch];
+    if (line.location != NSNotFound) {
+      beginning = [beginning substringToIndex:line.location];
+    }
+    beginning = [beginning stringByAppendingString:@"\n...\n"];
   }
-  if (size > bytes) {
-    // (From the first whole line.)
+  [file seekToFileOffset:cut ? size - bytes : 0];
+  NSString* text = textOf([file readDataToEndOfFile]);
+  [file closeFile];
+  if (cut) {
     NSRange line = [text rangeOfString:@"\n"];
     if (line.location != NSNotFound) {
       text = [text substringFromIndex:line.location + 1];
     }
   }
-  return text ?: @"";
+  return [beginning stringByAppendingString:text];
 }
 
 - (BOOL)hasEngineFile:(NSString*)name {

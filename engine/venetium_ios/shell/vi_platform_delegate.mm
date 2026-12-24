@@ -56,6 +56,7 @@
 #include "url/gurl.h"
 #include "venetium_ios/shell/vi_ad_block.h"
 #import "venetium_ios/shell/vi_browser.h"
+#include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
 #include "venetium_ios/shell/vi_strings.h"
 
@@ -989,6 +990,7 @@ class OrientationDelegate : public content::ScreenOrientationDelegate {
 }  // namespace
 
 void ShellPlatformDelegate::Initialize(const gfx::Size& default_window_size) {
+  VIReportLastRun();
   screen_ = std::make_unique<display::ScopedNativeScreen>();
   // The language of dates and numbers where a page names none (Intl,
   // toLocaleString()): the interface's, the first of the requests'

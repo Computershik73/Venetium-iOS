@@ -266,6 +266,22 @@ jump under a finger when the toolbar leaves), and that stays as in portrait.
 In landscape a page scrolled when the finger went across it, not along, up to
 .11; a user's film of a touch test showed it.
 
+Upstream keeps a list of the fingers on a page and checks it: a finger that
+ends without being in it, or begins while it is, ends the browser. UIKit does
+not promise either to be told once and in order, with a menu or an alert that
+comes up under a finger still down on the page, which is what a long press is.
+A finger UIKit has lost is now cancelled for the page as the next one begins,
+and one that is not in the list is passed over (patch 0126). For the same
+reason UIKit may speak to a page's view whose page is gone, and asks for the
+selected text as of a text field only where a field is edited.
+
+The menu of a long press was a UIActionSheet up to .12, on an iPad a popover of
+UIKit's. A user reported that a long press on text ended the browser and left
+no report of it (iOS writes none once their folder is full, see [On the
+device](#on-the-device)); the engine's part of it, with checks on, did not fail
+on a PC. The menu is the interface's own now (VIContextMenu), as the toolbar's
+is. Which of these it was is not known.
+
 The same holds for a button inside a view with a tap recognizer: UIKit
 lets the button have the tap from iOS 6 on, but only for an app linked
 for iOS 6 or later. The tab switcher's cards (a tap selects the tab)
@@ -617,8 +633,8 @@ the content layer) as one executable, `Venetium`:
   upstream base, `BELayerHierarchyHostingView`, is BrowserEngineKit's;
 - content_shell's three iOS files need iOS 8 to 13 (UIStackView, constraint
   anchors, UIAlertController, UIScene, UIContextMenuInteraction); shell/ has
-  them for iOS 5 (frames and autoresizing, UIActionSheet), put in their place
-  by `content_shell_ios_ui_dir`;
+  them for iOS 5 (frames and autoresizing, menus of its own), put in their
+  place by `content_shell_ios_ui_dir`;
 - Venetium's interface (shell/vi_browser.h) is Chrome for Android's on a
   phone, as venetium-w10m lays Chrome out, drawn natively in UIKit for iOS 5.
   Chrome's own interface is its browser layer (//chrome, Views), which
@@ -709,7 +725,8 @@ the content layer) as one executable, `Venetium`:
     content_shell. The tabs, history and bookmarks are kept in Venetium's
     files (`tabs.plist`, `history.plist`, `bookmarks.plist`);
   - a page's popup opens as a tab (one opened without a tap is blocked, as
-    Chrome blocks it); a link's long press has Open in new tab;
+    Chrome blocks it); a long press on a link has Open in new tab, Open and
+    Copy link, and one on text Copy;
   - A page's element gone fullscreen has the window to itself: the
     toolbar and the status bar hide. Where UIKit keeps the view out from
     under the status bar (before iOS 7, and for an app of an older SDK
@@ -1549,6 +1566,17 @@ and `-file=` writes Chromium's own trace of a video's frames.
 - When the device has stored too many crash reports, ReportCrash saves no
   more. The report is then only in the system log (`idevice.py syslog`
   during the crash).
+- So Venetium writes down its own crashes (shell/vi_crash_log.mm): the signal
+  or the exception, the thread, its registers and frames as `image+0xoffset`,
+  at the end of the run's log and in `crash.new`. The next start begins its
+  log with that and keeps it as `crash.log`, and some seconds later the log has
+  the names of iOS's own functions in it, which the Objective-C runtime of that
+  very device knows (its libraries have no symbols for them). A frame of
+  Venetium's is `Venetium+0xoffset`: with 0x4000 added, the address in the
+  unstripped link of that version (below). iOS's own report is made as before.
+  A file `running` is there while the app is in front: found at a start with no
+  crash written down, it says that iOS ended the app, for its memory or because
+  it did not answer.
 - A crash report's frames: the binary is stripped; the same link without
   `-Wcrl,strip,-x,-S` (the link is deterministic: the same UUID) has the
   symbols, and a frame's address is the report's minus the slide (the

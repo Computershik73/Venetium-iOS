@@ -2056,6 +2056,29 @@ CGFloat VIStatusBarInset(UIView* view) {
              browser:self];
 }
 
+- (void)showContextMenuAt:(CGPoint)point
+                   ofView:(UIView*)view
+                    title:(NSString*)title
+                 commands:(NSArray*)commands
+                   chosen:(void (^)(NSUInteger index))chosen {
+  // (A page of a tab that is not shown, or under a list, has nowhere to show
+  // one.)
+  UIView* root = self.view;
+  if (!root.window || ![view isDescendantOfView:root] || !commands.count) {
+    return;
+  }
+  CGRect area = root.bounds;
+  const CGFloat top = VIStatusBarInset(root);
+  area.origin.y += top;
+  area.size.height -= top + _keyboardHeight;
+  [VIContextMenu showInView:root
+                      point:[root convertPoint:point fromView:view]
+                       area:area
+                      title:title
+                   commands:commands
+                     chosen:chosen];
+}
+
 - (BOOL)isBookmarked {
   VITab* tab = _selected;
   return !tab.ntp && [[VIStore sharedStore] isBookmarked:tab.url];

@@ -35,6 +35,7 @@
 #include "services/viz/privileged/mojom/gl/gpu_service.mojom.h"
 #include "url/gurl.h"
 #import "venetium_ios/shell/vi_browser.h"
+#include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
 
 static int g_argc = 0;
@@ -144,6 +145,7 @@ static int ResidentMB() {
 // for memory anyway. The tabs open again at the next start.
 - (void)applicationDidEnterBackground:(UIApplication*)application {
   LOG(WARNING) << "vi: the app goes to the background";
+  VISetInFront(false);
   [[VIBrowserController sharedController] didEnterBackground];
   if ([NSProcessInfo processInfo].physicalMemory <= 384ull * 1024 * 1024) {
     LOG(WARNING) << "vi: 256 MB: the app ends in the background";
@@ -227,6 +229,7 @@ static int ResidentMB() {
 // engine whose threads still ran, and every close left a crash report.
 - (void)applicationWillTerminate:(UIApplication*)application {
   LOG(WARNING) << "vi: iOS closes the app";
+  VISetInFront(false);
   [[VIBrowserController sharedController] didEnterBackground];
   _exit(0);
 }
@@ -234,6 +237,7 @@ static int ResidentMB() {
 // (Once the GPU thread is back too, after
 // UIApplicationWillEnterForegroundNotification.)
 - (void)applicationDidBecomeActive:(UIApplication*)application {
+  VISetInFront(true);
   ++_leavings;
   [self endExtraTime];
   if (_toldGPU) {

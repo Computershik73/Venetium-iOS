@@ -41,6 +41,58 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   return image;
 }
 
+// A menu's card, not placed yet.
+UIView* Card(VIPalette* palette) {
+  UIView* card = [[UIView alloc] init];
+  card.backgroundColor = palette.menu;
+  card.layer.cornerRadius = 8;
+  card.layer.shadowColor = [UIColor blackColor].CGColor;
+  card.layer.shadowOpacity = palette.dark ? 0.6 : 0.3;
+  card.layer.shadowRadius = 8;
+  card.layer.shadowOffset = CGSizeMake(0, 2);
+  return card;
+}
+
+// A command's row, |y| from the top of what holds it.
+UIButton* Row(CGFloat y, VIPalette* palette) {
+  UIButton* row = [UIButton buttonWithType:UIButtonTypeCustom];
+  row.frame = CGRectMake(0, y, kWidth, kItemHeight);
+  [row setBackgroundImage:ColorImage(palette.highlight)
+                 forState:UIControlStateHighlighted];
+  return row;
+}
+
+UILabel* RowTitle(NSString* text, CGFloat left, CGFloat right,
+                  VIPalette* palette) {
+  UILabel* title = [[UILabel alloc]
+      initWithFrame:CGRectMake(left, 0, kWidth - left - right, kItemHeight)];
+  title.text = text;
+  title.font = [UIFont systemFontOfSize:16];
+  // (One size for every command; a long one on two lines.)
+  title.numberOfLines = 2;
+  title.textColor = palette.text;
+  title.backgroundColor = [UIColor clearColor];
+  return title;
+}
+
+// With its shadow drawn along its edge, which is known.
+void PlaceCard(UIView* card, CGRect frame) {
+  card.frame = frame;
+  card.layer.shadowPath =
+      [UIBezierPath bezierPathWithRoundedRect:card.bounds cornerRadius:8]
+          .CGPath;
+}
+
+void ShowCard(UIView* card) {
+  card.alpha = 0;
+  card.transform = CGAffineTransformMakeScale(0.92, 0.92);
+  [UIView animateWithDuration:0.15
+                   animations:^{
+                     card.alpha = 1;
+                     card.transform = CGAffineTransformIdentity;
+                   }];
+}
+
 }  // namespace
 
 @implementation VIMenu {
@@ -55,13 +107,7 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
                                        browser:browser
                                         anchor:anchor];
   [view addSubview:menu];
-  menu->_card.alpha = 0;
-  menu->_card.transform = CGAffineTransformMakeScale(0.92, 0.92);
-  [UIView animateWithDuration:0.15
-                   animations:^{
-                     menu->_card.alpha = 1;
-                     menu->_card.transform = CGAffineTransformIdentity;
-                   }];
+  ShowCard(menu->_card);
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -82,13 +128,7 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   VITab* tab = _browser.selectedTab;
   BOOL page = tab && !tab.ntp && tab.shell;
 
-  _card = [[UIView alloc] init];
-  _card.backgroundColor = palette.menu;
-  _card.layer.cornerRadius = 8;
-  _card.layer.shadowColor = [UIColor blackColor].CGColor;
-  _card.layer.shadowOpacity = palette.dark ? 0.6 : 0.3;
-  _card.layer.shadowRadius = 8;
-  _card.layer.shadowOffset = CGSizeMake(0, 2);
+  _card = Card(palette);
   [self addSubview:_card];
 
   // The first row: Forward, the bookmark star, Share, Reload.
@@ -159,10 +199,7 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   [_card addSubview:list];
   CGFloat y = 4;
   for (const Item& item : items) {
-    UIButton* row = [UIButton buttonWithType:UIButtonTypeCustom];
-    row.frame = CGRectMake(0, y, kWidth, kItemHeight);
-    [row setBackgroundImage:ColorImage(palette.highlight)
-                   forState:UIControlStateHighlighted];
+    UIButton* row = Row(y, palette);
     [row addTarget:self
                   action:item.action
         forControlEvents:UIControlEventTouchUpInside];
@@ -171,17 +208,8 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
         initWithImage:VIIconImage(item.icon, 22, palette.icon)];
     icon.frame = CGRectMake(16, 13, 22, 22);
     [row addSubview:icon];
-    UILabel* title = [[UILabel alloc]
-        initWithFrame:CGRectMake(56, 0,
-                                 kWidth - 56 - (item.check >= 0 ? 48 : 12),
-                                 kItemHeight)];
-    title.text = item.title;
-    title.font = [UIFont systemFontOfSize:16];
-    // (One size for every command; a long one on two lines.)
-    title.numberOfLines = 2;
-    title.textColor = palette.text;
-    title.backgroundColor = [UIColor clearColor];
-    [row addSubview:title];
+    [row addSubview:RowTitle(item.title, 56, item.check >= 0 ? 48 : 12,
+                             palette)];
     if (item.check >= 0) {
       UIView* box =
           [[UIView alloc] initWithFrame:CGRectMake(kWidth - 38, 15, 18, 18)];
@@ -226,10 +254,7 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   CGFloat right = MIN(CGRectGetMaxX(anchor), self.bounds.size.width - 6);
   CGFloat top = up ? CGRectGetMaxY(anchor) - 4 - height
                    : CGRectGetMinY(anchor) + 4;
-  _card.frame = CGRectMake(right - kWidth, top, kWidth, height);
-  _card.layer.shadowPath =
-      [UIBezierPath bezierPathWithRoundedRect:_card.bounds cornerRadius:8]
-          .CGPath;
+  PlaceCard(_card, CGRectMake(right - kWidth, top, kWidth, height));
   // (Scaled from its corner by the menu button.)
   _card.layer.anchorPoint = CGPointMake(1, up ? 1 : 0);
   _card.frame = CGRectMake(right - kWidth, top, kWidth, height);
@@ -348,6 +373,128 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   [self dismissThen:^{
     [browser showAbout];
   }];
+}
+
+@end
+
+// The one shown.
+static __weak VIContextMenu* g_context_menu = nil;
+
+@implementation VIContextMenu {
+  UIView* _card;
+  void (^_chosen)(NSUInteger);
+  // The size it was placed for.
+  CGSize _size;
+}
+
++ (void)showInView:(UIView*)view
+             point:(CGPoint)point
+              area:(CGRect)area
+             title:(NSString*)title
+          commands:(NSArray*)commands
+            chosen:(void (^)(NSUInteger))chosen {
+  [g_context_menu removeFromSuperview];
+  VIContextMenu* menu = [[VIContextMenu alloc] initWithFrame:view.bounds];
+  menu->_chosen = [chosen copy];
+  menu->_size = view.bounds.size;
+  menu.autoresizingMask =
+      UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  menu.backgroundColor = [UIColor clearColor];
+  [menu buildCardWithTitle:title commands:commands];
+  [menu placeCardAt:point area:area];
+  [view addSubview:menu];
+  g_context_menu = menu;
+  ShowCard(menu->_card);
+}
+
+- (void)buildCardWithTitle:(NSString*)title commands:(NSArray*)commands {
+  VIPalette* palette = [VIPalette current];
+  _card = Card(palette);
+  [self addSubview:_card];
+  CGFloat y = 4;
+  if (title.length) {
+    UILabel* label =
+        [[UILabel alloc] initWithFrame:CGRectMake(16, 8, kWidth - 32, 36)];
+    label.text = title;
+    label.font = [UIFont systemFontOfSize:13];
+    label.numberOfLines = 2;
+    label.textColor = palette.secondaryText;
+    label.backgroundColor = [UIColor clearColor];
+    [_card addSubview:label];
+    UIView* divider = [[UIView alloc]
+        initWithFrame:CGRectMake(0, 51, kWidth,
+                                 1 / [UIScreen mainScreen].scale)];
+    divider.backgroundColor = palette.divider;
+    [_card addSubview:divider];
+    y = 56;
+  }
+  for (NSUInteger i = 0; i < commands.count; ++i) {
+    UIButton* row = Row(y, palette);
+    row.tag = i;
+    [row addTarget:self
+                  action:@selector(tapped:)
+        forControlEvents:UIControlEventTouchUpInside];
+    [row addSubview:RowTitle([commands objectAtIndex:i], 16, 16, palette)];
+    [_card addSubview:row];
+    y += kItemHeight;
+  }
+  _card.frame = CGRectMake(0, 0, kWidth, y + 4);
+}
+
+// Under the finger, or over it where there is no room under it: what was
+// pressed stays in sight.
+- (void)placeCardAt:(CGPoint)point area:(CGRect)area {
+  constexpr CGFloat kFromFinger = 24;
+  const CGFloat height = _card.bounds.size.height;
+  const CGFloat bottom = CGRectGetMaxY(area) - kMargin - height;
+  CGFloat top = point.y + kFromFinger;
+  if (top > bottom) {
+    top = point.y - kFromFinger - height;
+  }
+  top = MAX(CGRectGetMinY(area) + kMargin, MIN(top, bottom));
+  const CGFloat left =
+      MAX(CGRectGetMinX(area) + kMargin,
+          MIN(point.x - kWidth / 2, CGRectGetMaxX(area) - kMargin - kWidth));
+  PlaceCard(_card, CGRectMake(floor(left), floor(top), kWidth, height));
+}
+
+// (The interface has turned: the card is where it no longer belongs. Not
+// closed in here, where the views' sizes are being set.)
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  if (!CGSizeEqualToSize(self.bounds.size, _size)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self removeFromSuperview];
+    });
+  }
+}
+
+- (void)touchesEnded:(NSSet*)touches withEvent:(UIEvent*)event {
+  // (Beside the card, or on its title.)
+  if (!CGRectContainsPoint(_card.frame,
+                           [[touches anyObject] locationInView:self])) {
+    [self close];
+  }
+}
+
+- (void)close {
+  // (No second tap while it goes.)
+  self.userInteractionEnabled = NO;
+  [UIView animateWithDuration:0.1
+      animations:^{
+        self.alpha = 0;
+      }
+      completion:^(BOOL) {
+        [self removeFromSuperview];
+      }];
+}
+
+- (void)tapped:(UIButton*)row {
+  void (^chosen)(NSUInteger) = _chosen;
+  [self close];
+  if (chosen) {
+    chosen(row.tag);
+  }
 }
 
 @end

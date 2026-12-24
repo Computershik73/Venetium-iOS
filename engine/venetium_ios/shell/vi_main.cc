@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "base/ios/old_processor.h"
+#include "venetium_ios/shell/vi_crash_log.h"
 
 extern "C" int ContentAppMain(int argc, const char** argv);
 
@@ -1046,6 +1047,8 @@ int main(int argc, char** argv) {
            (documents + "/venetium.previous.log").c_str());
     log_file = "--log-file=" + documents + "/venetium.log";
     args.push_back(log_file.c_str());
+    // (A crash is written into it.)
+    VICatchCrashes(documents.c_str());
   }
 #if !defined(__LP64__)
   // The graphics libraries' zones, before any of them makes one.

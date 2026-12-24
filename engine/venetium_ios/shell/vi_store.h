@@ -79,7 +79,8 @@
 @property(nonatomic, assign) BOOL imagesEnabled;
 @property(nonatomic, assign) BOOL blockPopups;
 
-// Venetium's log (venetium.log): its path, and its last |bytes|.
+// Venetium's log (venetium.log): its path, and its last |bytes|, after the
+// beginning of a longer one (how the last run ended is there).
 - (NSString*)logPath;
 - (NSString*)logTail:(NSUInteger)bytes;
 

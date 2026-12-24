@@ -20,6 +20,25 @@
            browser:(VIBrowserController*)browser;
 @end
 
+// The page's own menu, of a long press on a link or on text (Chrome for
+// Android's, vi_browser_menu.mm): a card beside the finger, with a title (the
+// link's address) over the commands, or none. One at a time; a tap beside it
+// closes it, and so does the interface turning.
+//
+// (Not a UIActionSheet, as it was: on an iPad that is a popover, whose views
+// UIKit lays out when it likes, with the finger that called it still down on
+// the page.)
+@interface VIContextMenu : UIView
+// |point| is in |view|, and the card keeps to |area| of it. |chosen| gets the
+// index of the command tapped.
++ (void)showInView:(UIView*)view
+             point:(CGPoint)point
+              area:(CGRect)area
+             title:(NSString*)title
+          commands:(NSArray*)commands
+            chosen:(void (^)(NSUInteger index))chosen;
+@end
+
 // The tab switcher (vi_tab_grid.mm): the tabs as a grid of cards, each its
 // page's picture, title and a close button, under a bar with a new tab
 // button and the number of tabs. Over the whole window.
