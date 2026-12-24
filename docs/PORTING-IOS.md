@@ -851,9 +851,10 @@ next buffer; it asks again and again, which costs the processor too.
 retained backing, each frame drawn whole), to see whether the keeping is why.
 
 The page's own drawing is the larger part of a video's cost: of 1080 lines the
-GPU's thread takes 59 % of a core, 20 ms a frame. `--vi-video-layer` (off until
-a device has shown it right) leaves the video out of it: the decoder's surface
-is the contents of a layer of its own, which iOS puts on the screen
+GPU's thread takes 59 % of a core, 20 ms a frame. Since .11 (in .10 with
+`--vi-video-layer`) iOS 6 leaves the video out of it, others with that switch,
+none with `--vi-video-layer=off`: the decoder's surface is the contents of a
+layer of its own, which iOS puts on the screen
 (`viz::OverlayProcessorVideoLayer` chooses the video, `SkiaOutputDeviceGL` and
 `VideoLayerIOS` show it). With nothing over the video the layer is above the
 page's, otherwise beneath it, and the page has a hole there with the controls
@@ -869,11 +870,45 @@ and what is over it. `--vi-video-layer=above` and `=beneath` allow only one of
 the two places; `--vi-wrapped-surfaces` gives the layer QuartzCore's own object
 for a surface, should an old iOS not take the surface itself.
 
-The decoder is next: its thread takes 48 % of a core with 1080 lines and 43 %
-with 720 lines at 60 a second, so by the picture's size, though the hardware
-decodes. Half of it and more is in one call into the kernel's driver. Perhaps
-that is the processor's caches being emptied for a surface that no processor
-reads: `--vi-video-cache=1024` asks for surfaces they do not hold.
+With it the iPad 2's user saw 720 lines at 60 a second without a fault. Of 1080
+lines at 60 every few seconds the video stopped for a moment; then, with
+`--vi-video-cache=1024`, it did not stop any more, and every fifth frame was
+lost. The decoder is at its limit there: its thread took 48 % of a core with 1080
+lines at 30, 16 ms a picture, though the hardware decodes, and what is slower
+than the clock only by a little falls behind all the same. .11 has against that:
+
+- **Surfaces that the processors' caches do not hold** (`IOSurfaceCacheMode`,
+  on A4 and A5). More than half of the thread's time was in two calls into the
+  driver, which had to empty the caches of a surface's 3 MB, it seems: a surface
+  that no processor ever reads. `--vi-video-cache=0` leaves the choice to the
+  system.
+- **VideoToolbox on a thread of its own.** On iOS 6 its call returns with the
+  finished picture, whatever it is asked for, and all the rest that a picture
+  takes (parsing, messages, its image: 4 ms) was done on the same thread: the
+  hardware waited for that, and that for the hardware. `--vi-decoder-thread=0`
+  is as before.
+- **Priorities.** Before iOS 8 the kernel lowers a thread by how much it ran
+  lately, by 10 or more for one that has a third of a core, so the 4 that a
+  video's threads were above a page's said little: they are 12 above now, the
+  decoder 6, and its priority stays.
+- **Two frames on their way to viz** instead of one. Viz tells of a frame when
+  it has drawn it; if that came after the next beat of the screen, that beat's
+  frame was not even sent. `--vi-video-acks=1` is as before.
+- **Pictures that nobody needs are left out** when the decoder is behind
+  (`media::LateVideo`). H.264 says of each picture whether others refer to it;
+  none does to those between the others, often half of all. A decoder too slow by
+  a twentieth used to decode everything, late, until the player had nothing to
+  show and stopped for a fifth of a second to gather some. Now a few pictures
+  are not decoded, and most others are in time. In a test that plays a video
+  in simulated time, with the engine's own renderer and decoders of all speeds,
+  one at 95 % of the video's speed shows 90 % of the pictures and never stops;
+  before it was 86 % and a stop every few seconds. At 80 % it is 76 % instead of
+  64 %. The same holds for FFmpeg on iOS 5. `--vi-late-video=0` decodes them all.
+
+Nothing of that has been measured on a device yet. The log tells what became of
+the frames, if more than one of a hundred were lost: how many the decoder left
+out, how many came late, for how many beats of the screen there was none, how
+long pictures take to decode, and why a video stopped.
 
 `--trace-startup=viz,media,gpu` with `--trace-startup-duration=`, `-format=json`
 and `-file=` writes Chromium's own trace of a video's frames.

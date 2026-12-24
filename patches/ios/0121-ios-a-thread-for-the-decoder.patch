@@ -1,0 +1,488 @@
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index 924a690a..b72ad3d1 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -22,6 +22,7 @@
+ #include "base/logging.h"
+ #include "base/mac/mac_util.h"
+ #include "base/metrics/histogram_functions.h"
++#include "base/system/sys_info.h"
+ #include "base/threading/thread_id_name_manager.h"
+ #include "base/threading/threading_features.h"
+ #include "build/blink_buildflags.h"
+@@ -320,6 +321,23 @@ constinit thread_local int g_less_urgent_by = 0;
+ BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps) {
+   g_less_urgent_by = steps;
+ }
++
++// Venetium: before iOS 8 a thread's priority falls with the time it has had the
++// processor, by most of it for one that is always at work: what decodes a video
++// would come after the scripts it is to go before. The current thread's stays
++// as it is, where there is another core for the others. (Declared by its
++// caller.)
++BASE_EXPORT void SetCurrentThreadTireless() {
++  if (kCFCoreFoundationVersionNumber >= 1129 ||
++      SysInfo::NumberOfProcessors() < 2) {
++    return;
++  }
++  thread_extended_policy_data_t policy = {/*timeshare=*/0};
++  thread_policy_set(
++      pthread_mach_thread_np(PlatformThread::CurrentHandle().platform_handle()),
++      THREAD_EXTENDED_POLICY, reinterpret_cast<thread_policy_t>(&policy),
++      THREAD_EXTENDED_POLICY_COUNT);
++}
+ #endif
+ 
+ namespace internal {
+diff --git a/media/gpu/mac/video_toolbox_decompression_session.cc b/media/gpu/mac/video_toolbox_decompression_session.cc
+index 6a3c8a1f..b3960e6f 100644
+--- a/media/gpu/mac/video_toolbox_decompression_session.cc
++++ b/media/gpu/mac/video_toolbox_decompression_session.cc
+@@ -5,10 +5,185 @@
+ #include "media/gpu/mac/video_toolbox_decompression_session.h"
+ 
+ #include "base/logging.h"
++#include "build/build_config.h"
+ #include "media/base/media_log.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include <algorithm>
++#include <atomic>
++#include <utility>
++
++#include "base/command_line.h"
++#include "base/functional/bind.h"
++#include "base/memory/ref_counted.h"
++#include "base/synchronization/waitable_event.h"
++#include "base/task/bind_post_task.h"
++#include "base/task/single_thread_task_runner.h"
++#include "base/task/thread_pool.h"
++#include "base/threading/platform_thread.h"
++#include "base/time/time.h"
++#endif
++
++#if BUILDFLAG(IS_IOS)
++namespace base {
++// Venetium: base/threading/platform_thread_apple.mm.
++BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps);
++BASE_EXPORT void SetCurrentThreadTireless();
++}  // namespace base
++#endif
++
+ namespace media {
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: a session of VideoToolbox's, on a thread of its own.
++//
++// VTDecompressionSessionDecodeFrame() comes back with the picture on an iPad 2
++// (iOS 6), whatever its flags say. While it was called where all the rest is
++// done that a picture takes (parsing, messages, its image: 4 ms), the hardware
++// waited for that and that for the hardware, and the two in turn were too slow
++// for 60 pictures of 1080 lines a second.
++class VideoToolboxDecompressionSessionImpl::Session
++    : public base::RefCountedThreadSafe<Session> {
++ public:
++  // |output_cb| is run on any thread.
++  explicit Session(OutputCB output_cb) : output_cb_(std::move(output_cb)) {}
++  Session(const Session&) = delete;
++  Session& operator=(const Session&) = delete;
++
++  // On any thread. A picture is of the round it was given in.
++  uint32_t round() const { return round_; }
++  void SkipWaiting() { ++round_; }
++
++  // The rest on the session's own.
++
++  void Create(base::apple::ScopedCFTypeRef<CMFormatDescriptionRef> format,
++              base::apple::ScopedCFTypeRef<CFDictionaryRef> decoder_config,
++              base::apple::ScopedCFTypeRef<CFDictionaryRef> image_config) {
++    // A picture that is late is not shown: this is more urgent than a page's
++    // scripts, and less than what shows the pictures, some of which are ready.
++    base::SetCurrentThreadLessUrgentBy(2);
++    base::PlatformThread::SetCurrentThreadType(base::ThreadType::kPresentation);
++    base::SetCurrentThreadTireless();
++
++    VTDecompressionOutputCallbackRecord callback = {
++        &OnOutput, static_cast<void*>(this)};
++    status_ = VTDecompressionSessionCreate(
++        /*allocator=*/kCFAllocatorDefault,
++        /*videoFormatDescription=*/format.get(),
++        /*videoDecoderSpecification=*/decoder_config.get(),
++        /*destinationImageBufferAttributes=*/image_config.get(),
++        /*outputCallback=*/&callback, session_.InitializeInto());
++    if (status_ != noErr) {
++      LOG(WARNING) << "vi: no session of VideoToolbox's: " << status_;
++      session_.reset();
++    }
++  }
++
++  void Invalidate() {
++    if (session_) {
++      VTDecompressionSessionInvalidate(session_.get());
++      session_.reset();
++    }
++  }
++
++  void CanAcceptFormat(CMFormatDescriptionRef format,
++                       bool* can,
++                       base::WaitableEvent* done) {
++    *can = session_ && VTDecompressionSessionCanAcceptFormatDescription(
++                           session_.get(), format);
++    done->Signal();
++  }
++
++  void Decode(base::apple::ScopedCFTypeRef<CMSampleBufferRef> sample,
++              uintptr_t context,
++              uint32_t round) {
++    if (round != round_) {
++      NoPicture(context, noErr, kVTDecodeInfo_FrameDropped);
++      return;
++    }
++    if (!session_) {
++      // (Create() could not tell.)
++      NoPicture(context, status_);
++      return;
++    }
++    const base::TimeTicks start = base::TimeTicks::Now();
++    const OSStatus status = VTDecompressionSessionDecodeFrame(
++        session_.get(), sample.get(),
++        kVTDecodeFrame_EnableAsynchronousDecompression,
++        reinterpret_cast<void*>(context), nullptr);
++    if (status != noErr) {
++      NoPicture(context, status);
++      return;
++    }
++    Count(sample.get(), start, base::TimeTicks::Now());
++  }
++
++ private:
++  friend class base::RefCountedThreadSafe<Session>;
++  // (A thread that is let go may end before it comes to its last task.)
++  ~Session() { Invalidate(); }
++
++  void NoPicture(uintptr_t context,
++                 OSStatus status,
++                 VTDecodeInfoFlags flags = 0) {
++    output_cb_.Run(context, status, flags,
++                   base::apple::ScopedCFTypeRef<CVImageBufferRef>());
++  }
++
++  static void OnOutput(void* self,
++                       void* context,
++                       OSStatus status,
++                       VTDecodeInfoFlags flags,
++                       CVImageBufferRef image,
++                       CMTime presentation_time_stamp,
++                       CMTime presentation_duration) {
++    static_cast<Session*>(self)->output_cb_.Run(
++        reinterpret_cast<uintptr_t>(context), status, flags,
++        base::apple::ScopedCFTypeRef<CVImageBufferRef>(
++            image, base::scoped_policy::RETAIN));
++  }
++
++  // How long the pictures take, for the log: after ten seconds of 60 a second,
++  // then about once a minute.
++  void Count(CMSampleBufferRef sample,
++             base::TimeTicks start,
++             base::TimeTicks end) {
++    if (pictures_ == 0) {
++      since_ = start;
++    }
++    ++pictures_;
++    busy_ += end - start;
++    longest_ = std::max(longest_, end - start);
++    if (pictures_ < pictures_to_tell_) {
++      return;
++    }
++    const CMVideoDimensions size = CMVideoFormatDescriptionGetDimensions(
++        CMSampleBufferGetFormatDescription(sample));
++    LOG(WARNING) << "vi: " << pictures_ << " pictures of " << size.width << "x"
++                 << size.height << " decoded in "
++                 << (end - since_).InMilliseconds() / 100 / 10.0 << " s, "
++                 << (busy_ / pictures_).InMicroseconds() / 100 / 10.0
++                 << " ms each, the longest " << longest_.InMilliseconds();
++    pictures_ = 0;
++    busy_ = longest_ = base::TimeDelta();
++    pictures_to_tell_ = 3600;
++  }
++
++  const OutputCB output_cb_;
++  std::atomic<uint32_t> round_ = 0;
++
++  // The thread's.
++  base::apple::ScopedCFTypeRef<VTDecompressionSessionRef> session_;
++  OSStatus status_ = noErr;
++  int pictures_ = 0;
++  int pictures_to_tell_ = 600;
++  base::TimeTicks since_;
++  base::TimeDelta busy_;
++  base::TimeDelta longest_;
++};
++#endif  // BUILDFLAG(IS_IOS)
++
++#if !BUILDFLAG(IS_IOS)
+ namespace {
+ 
+ void OnOutputThunk(void* decompression_output_refcon,
+@@ -28,6 +203,7 @@ void OnOutputThunk(void* decompression_output_refcon,
+ }
+ 
+ }  // namespace
++#endif  // !BUILDFLAG(IS_IOS)
+ 
+ VideoToolboxDecompressionSessionImpl::VideoToolboxDecompressionSessionImpl(
+     scoped_refptr<base::SequencedTaskRunner> task_runner,
+@@ -54,6 +230,34 @@ bool VideoToolboxDecompressionSessionImpl::Create(
+   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+   DCHECK(!IsValid());
+ 
++#if BUILDFLAG(IS_IOS)
++  if (!session_runner_) {
++    // (--vi-decoder-thread=0, to compare on a device: all in one place.)
++    if (base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++            "vi-decoder-thread") == "0") {
++      session_runner_ = task_runner_;
++    } else {
++      session_runner_ = base::ThreadPool::CreateSingleThreadTaskRunner(
++          {base::TaskPriority::USER_BLOCKING, base::MayBlock()},
++          base::SingleThreadTaskRunnerThreadMode::DEDICATED);
++    }
++  }
++  session_ = base::MakeRefCounted<Session>(base::BindPostTask(
++      task_runner_,
++      base::BindRepeating(&VideoToolboxDecompressionSessionImpl::OnOutput,
++                          weak_this_)));
++  // (If there is no session to be had, the first picture says so.)
++  session_runner_->PostTask(
++      FROM_HERE,
++      base::BindOnce(&Session::Create, session_,
++                     base::apple::ScopedCFTypeRef<CMFormatDescriptionRef>(
++                         format, base::scoped_policy::RETAIN),
++                     base::apple::ScopedCFTypeRef<CFDictionaryRef>(
++                         decoder_config, base::scoped_policy::RETAIN),
++                     base::apple::ScopedCFTypeRef<CFDictionaryRef>(
++                         image_config, base::scoped_policy::RETAIN)));
++  return true;
++#else
+   VTDecompressionOutputCallbackRecord callback = {&OnOutputThunk,
+                                                   static_cast<void*>(this)};
+ 
+@@ -72,6 +276,7 @@ bool VideoToolboxDecompressionSessionImpl::Create(
+ 
+   DCHECK(session_);
+   return true;
++#endif  // BUILDFLAG(IS_IOS)
+ }
+ 
+ void VideoToolboxDecompressionSessionImpl::Invalidate() {
+@@ -82,8 +287,15 @@ void VideoToolboxDecompressionSessionImpl::Invalidate() {
+     return;
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  session_->SkipWaiting();
++  session_runner_->PostTask(
++      FROM_HERE,
++      base::BindOnce(&Session::Invalidate, std::exchange(session_, nullptr)));
++#else
+   VTDecompressionSessionInvalidate(session_.get());
+   session_.reset();
++#endif
+ 
+   // Drop in-flight OnOutput() tasks. Reassignment of |weak_this_| is safe
+   // because OnOutputOnAnyThread() will not be called again until we create a
+@@ -95,7 +307,7 @@ void VideoToolboxDecompressionSessionImpl::Invalidate() {
+ bool VideoToolboxDecompressionSessionImpl::IsValid() {
+   DVLOG(4) << __func__;
+   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+-  return session_.get();
++  return !!session_;
+ }
+ 
+ bool VideoToolboxDecompressionSessionImpl::CanAcceptFormat(
+@@ -103,8 +315,25 @@ bool VideoToolboxDecompressionSessionImpl::CanAcceptFormat(
+   DVLOG(4) << __func__;
+   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+   CHECK(session_);
++#if BUILDFLAG(IS_IOS)
++  // (After the pictures that wait, as it would be without the thread.)
++  bool can = false;
++  base::WaitableEvent done;
++  if (session_runner_ == task_runner_) {
++    session_->CanAcceptFormat(format, &can, &done);
++  } else if (session_runner_->PostTask(
++                 FROM_HERE,
++                 base::BindOnce(&Session::CanAcceptFormat, session_,
++                                base::Unretained(format),
++                                base::Unretained(&can),
++                                base::Unretained(&done)))) {
++    done.Wait();
++  }
++  return can;
++#else
+   return VTDecompressionSessionCanAcceptFormatDescription(session_.get(),
+                                                           format);
++#endif
+ }
+ 
+ bool VideoToolboxDecompressionSessionImpl::DecodeFrame(CMSampleBufferRef sample,
+@@ -113,6 +342,14 @@ bool VideoToolboxDecompressionSessionImpl::DecodeFrame(CMSampleBufferRef sample,
+   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+   CHECK(session_);
+ 
++#if BUILDFLAG(IS_IOS)
++  session_runner_->PostTask(
++      FROM_HERE, base::BindOnce(&Session::Decode, session_,
++                                base::apple::ScopedCFTypeRef<CMSampleBufferRef>(
++                                    sample, base::scoped_policy::RETAIN),
++                                context, session_->round()));
++  return true;
++#else
+   VTDecodeFrameFlags decode_flags =
+       kVTDecodeFrame_EnableAsynchronousDecompression;
+ 
+@@ -126,7 +363,17 @@ bool VideoToolboxDecompressionSessionImpl::DecodeFrame(CMSampleBufferRef sample,
+   }
+ 
+   return true;
++#endif  // BUILDFLAG(IS_IOS)
++}
++
++#if BUILDFLAG(IS_IOS)
++void VideoToolboxDecompressionSessionImpl::SkipWaitingFrames() {
++  DCHECK(task_runner_->RunsTasksInCurrentSequence());
++  if (session_) {
++    session_->SkipWaiting();
++  }
+ }
++#endif
+ 
+ void VideoToolboxDecompressionSessionImpl::OnOutputOnAnyThread(
+     uintptr_t context,
+diff --git a/media/gpu/mac/video_toolbox_decompression_session.h b/media/gpu/mac/video_toolbox_decompression_session.h
+index 03a05374..6a275b32 100644
+--- a/media/gpu/mac/video_toolbox_decompression_session.h
++++ b/media/gpu/mac/video_toolbox_decompression_session.h
+@@ -16,6 +16,7 @@
+ #include "base/memory/scoped_refptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/task/sequenced_task_runner.h"
++#include "build/build_config.h"
+ #include "media/gpu/media_gpu_export.h"
+ 
+ namespace media {
+@@ -38,6 +39,9 @@ class MEDIA_GPU_EXPORT VideoToolboxDecompressionSession {
+   virtual bool IsValid() = 0;
+   virtual bool CanAcceptFormat(CMFormatDescriptionRef format) = 0;
+   virtual bool DecodeFrame(CMSampleBufferRef sample, uintptr_t context) = 0;
++  // Venetium: the pictures given so far are not wanted any more. Those not yet
++  // begun may come back as dropped.
++  virtual void SkipWaitingFrames() {}
+ };
+ 
+ // Standard implementation of VideoToolboxDecompressionSession. It's not quite
+@@ -66,6 +70,9 @@ class MEDIA_GPU_EXPORT VideoToolboxDecompressionSessionImpl
+   bool IsValid() override;
+   bool CanAcceptFormat(CMFormatDescriptionRef format) override;
+   bool DecodeFrame(CMSampleBufferRef sample, uintptr_t context) override;
++#if BUILDFLAG(IS_IOS)
++  void SkipWaitingFrames() override;
++#endif
+ 
+   // Called by OnOutputThunk().
+   void OnOutputOnAnyThread(
+@@ -75,6 +82,10 @@ class MEDIA_GPU_EXPORT VideoToolboxDecompressionSessionImpl
+       base::apple::ScopedCFTypeRef<CVImageBufferRef> image);
+ 
+  private:
++#if BUILDFLAG(IS_IOS)
++  class Session;
++#endif
++
+   void OnOutput(uintptr_t context,
+                 OSStatus status,
+                 VTDecodeInfoFlags flags,
+@@ -84,7 +95,13 @@ class MEDIA_GPU_EXPORT VideoToolboxDecompressionSessionImpl
+   std::unique_ptr<MediaLog> media_log_;
+   OutputCB output_cb_;
+ 
++#if BUILDFLAG(IS_IOS)
++  // Venetium: VideoToolbox's session, and the thread that it is used on.
++  scoped_refptr<Session> session_;
++  scoped_refptr<base::SequencedTaskRunner> session_runner_;
++#else
+   base::apple::ScopedCFTypeRef<VTDecompressionSessionRef> session_;
++#endif
+ 
+   // Used in OnOutputOnAnyThread() to hop to |task_runner_|.
+   base::WeakPtr<VideoToolboxDecompressionSessionImpl> weak_this_;
+diff --git a/media/gpu/mac/video_toolbox_decompression_session_manager.mm b/media/gpu/mac/video_toolbox_decompression_session_manager.mm
+index 5c6b4a2b..3e368130 100644
+--- a/media/gpu/mac/video_toolbox_decompression_session_manager.mm
++++ b/media/gpu/mac/video_toolbox_decompression_session_manager.mm
+@@ -18,6 +18,10 @@
+ #include "media/gpu/mac/video_toolbox_decompression_metadata.h"
+ #include "media/gpu/mac/video_toolbox_decompression_session.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
++
+ using base::apple::CFToNSPtrCast;
+ using base::apple::NSToCFPtrCast;
+ 
+@@ -82,6 +86,7 @@ void VideoToolboxDecompressionSessionManager::Reset() {
+   for (auto& it : active_decodes_) {
+     it.second->discard = true;
+   }
++  decompression_session_->SkipWaitingFrames();
+ 
+   // If we are draining, it means that there was a pending decode with a
+   // different format. Since that was erased, there is no need to drain.
+@@ -255,14 +260,24 @@ bool VideoToolboxDecompressionSessionManager::CreateSession(
+ #if BUILDFLAG(IS_IOS)
+   // (Before iOS 8 a frame is an IOSurface only when asked for one.)
+   NSDictionary* surface_config = @{};
+-  // Venetium: (--vi-video-cache=N, to compare on a device: how the processor's
+-  // caches treat the surfaces, kIOSurfaceCacheMode. 1024: they do not hold
+-  // them, writes are combined.)
++  // Venetium: the hardware writes the surfaces, and reads those it refers to; no
++  // processor does. Yet most of what a picture of 1080 lines costs an iPad 2's,
++  // 9 ms of 16, is in two calls into the driver, which seems to empty the caches
++  // of all the surface's lines. These are not to be held there, then
++  // (kIOSurfaceCacheMode, kIOMapWriteCombineCache).
++  // --vi-video-cache=N has another mode, 0 the system's own choice.
+   int cache_mode = 0;
+-  if (base::StringToInt(
++  if (!base::StringToInt(
+           base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+               "vi-video-cache"),
+           &cache_mode)) {
++    const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
++    cache_mode = processor == base::ios::OldProcessor::kA4 ||
++                         processor == base::ios::OldProcessor::kA5
++                     ? 1024
++                     : 0;
++  }
++  if (cache_mode > 0) {
+     surface_config = @{@"IOSurfaceCacheMode" : @(cache_mode)};
+   }
+   image_config = @{
+diff --git a/media/gpu/mac/video_toolbox_frame_converter.cc b/media/gpu/mac/video_toolbox_frame_converter.cc
+index 16561975..94ffa044 100644
+--- a/media/gpu/mac/video_toolbox_frame_converter.cc
++++ b/media/gpu/mac/video_toolbox_frame_converter.cc
+@@ -100,9 +100,10 @@ BASE_FEATURE(kVideoToolboxFrameConverterSpecifyWebGpuUsage,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ #if BUILDFLAG(IS_IOS)
+-// More surfaces than any decoder goes round (those it refers to and those on
+-// their way to the screen).
+-constexpr size_t kMostKeptImages = 16;
++// More surfaces than any decoder goes round: those it refers to, up to 16 that
++// wait for their time (VideoRendererAlgorithm, DecoderStream), and those on
++// their way to the screen.
++constexpr size_t kMostKeptImages = 32;
+ // A surface that had no picture for so many is not among the decoder's now.
+ constexpr uint32_t kPicturesToKeepFor = 60;
+ #endif

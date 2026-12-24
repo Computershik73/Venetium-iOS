@@ -13,7 +13,7 @@ Android's interface drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.10, was released for testing before it ran on a device: how
+> 150.7871.222.11, was released for testing before it ran on a device: how
 > it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -69,7 +69,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.10_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.11_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
@@ -122,12 +122,12 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   pages without a network, and a few web apps (Telegram's, say) play a video
   only once all of it is there. A line `--vi-service-workers` in a file `flags`
   in `/var/mobile/Library/Venetium` turns them on.
-- **Videos of 1080 lines** lose frames on an iPad 2: about every tenth of
-  YouTube's did before 150.7871.222.10, which lets them go before a page's
-  scripts and makes each one cheaper. How much that gives is not measured
-  yet. Settings → *Engine switches*, `--vi-video-layer` gives the video a
-  layer of its own, which should give more; it is off until it is seen to
-  work on a device.
+- **Videos of 1080 lines at 60 frames a second** lose frames on an iPad 2:
+  about every fifth of YouTube's with .10. 720 lines at 60 play without a
+  fault with the video's own layer, which .11 has on iOS 6 without being asked
+  (Settings → *Engine switches*, `--vi-video-layer=off`, should a video not
+  show; `--vi-video-layer` turns it on elsewhere). .11 also decodes 1080 lines
+  in a better way; how much that gives is not measured yet.
 - YouTube's fullscreen player had a reported problem on an iPhone 4S. A
   fullscreen page is laid out anew since 150.7871.222.2; whether that
   mended it is not confirmed.

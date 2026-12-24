@@ -1,0 +1,35 @@
+diff --git a/components/viz/service/display_embedder/video_layer_ios.h b/components/viz/service/display_embedder/video_layer_ios.h
+index fa0af3d0..001fcb9b 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.h
++++ b/components/viz/service/display_embedder/video_layer_ios.h
+@@ -27,7 +27,8 @@ namespace viz {
+ // up: their scripts and layout have a thread of their own.)
+ class VIZ_SERVICE_EXPORT VideoLayerIOS {
+  public:
+-  // --vi-video-layer (OverlayProcessorInterface has its values).
++  // On iOS 6, or with --vi-video-layer; not with --vi-video-layer=off.
++  // (OverlayProcessorInterface has its other values.)
+   static bool IsEnabled();
+ 
+   explicit VideoLayerIOS(gpu::SurfaceHandle view);
+diff --git a/components/viz/service/display_embedder/video_layer_ios.mm b/components/viz/service/display_embedder/video_layer_ios.mm
+index 0883310e..95fce35b 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.mm
++++ b/components/viz/service/display_embedder/video_layer_ios.mm
+@@ -206,7 +206,15 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+ 
+ // static
+ bool VideoLayerIOS::IsEnabled() {
+-  return base::CommandLine::ForCurrentProcess()->HasSwitch("vi-video-layer");
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  if (command_line->HasSwitch("vi-video-layer")) {
++    return command_line->GetSwitchValueASCII("vi-video-layer") != "off";
++  }
++  // By itself where a device has shown it right: an iPad 2 with iOS 6.
++  constexpr double kIOS6 = 793.00;
++  constexpr double kIOS7 = 847.20;
++  return kCFCoreFoundationVersionNumber >= kIOS6 &&
++         kCFCoreFoundationVersionNumber < kIOS7;
+ }
+ 
+ VideoLayerIOS::VideoLayerIOS(gpu::SurfaceHandle view)

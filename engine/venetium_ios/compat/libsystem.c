@@ -402,25 +402,29 @@ VI_HIDDEN int CCRandomGenerateBytes(void* bytes, size_t count) {
 // GPU's the highest, those of base's pool the class of the task they run.
 // Before iOS 8 there are none, and what was meant for the background took
 // turns with the page as its equal. What the kernel has there is a thread's
-// importance, a number it adds to the priority. The highest class has a little
-// more than any thread is made with: what decodes, composes and shows a frame
-// works for a few milliseconds and has to get them at once, with a site's
-// scripts at work on both cores or not. The page's own thread, of the same class
-// but less urgent by 4 (base's SetCurrentThreadLessUrgentBy()), is at 0, and
-// the other classes are below. The kernel lowers a thread that has had the
-// processor for long as well, so the least important get their turns.
+// importance, a number it adds to the priority. The highest class has more than
+// any thread is made with: what composes and shows a frame works for a few
+// milliseconds and has to get them at once, with a site's scripts at work on
+// both cores or not. Of the same class but less urgent by some steps (base's
+// SetCurrentThreadLessUrgentBy()) are what decodes a video, by 2, and the page's
+// own thread, by 4: that is at 0. The other classes are below. The kernel lowers
+// a thread that has had the processor for long as well (by 10 or more while it
+// has a third of one and others wait), so the least important get their turns,
+// and a few steps between two threads say little.
 
 // What user-initiated, utility and background are less by, and user-interactive
 // is more (vi_main.cc has others from the flags file, for trying them on a
-// device; the last as 0: the page is the frames' equal).
-VI_HIDDEN int vi_thread_importance[4] = {-4, -12, -20, 4};
+// device; the last as 0: the page is the frames' equal). The interface's thread
+// has 16.
+VI_HIDDEN int vi_thread_importance[4] = {-4, -12, -20, 12};
 
 static integer_t ImportanceOf(unsigned int qos, int priority) {
   if (qos < QOS_CLASS_BACKGROUND) {
     return 0;
   }
   if (qos >= QOS_CLASS_USER_INTERACTIVE) {
-    const integer_t importance = vi_thread_importance[3] + priority;
+    // (|priority|: 0 to -15.)
+    const integer_t importance = vi_thread_importance[3] + 3 * priority;
     return importance > 0 ? importance : 0;
   }
   return vi_thread_importance[qos >= QOS_CLASS_DEFAULT   ? 0

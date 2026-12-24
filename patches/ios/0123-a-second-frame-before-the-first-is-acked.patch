@@ -1,0 +1,113 @@
+diff --git a/third_party/blink/renderer/platform/graphics/video_frame_submitter.cc b/third_party/blink/renderer/platform/graphics/video_frame_submitter.cc
+index 023a3639..f0c10ccb 100644
+--- a/third_party/blink/renderer/platform/graphics/video_frame_submitter.cc
++++ b/third_party/blink/renderer/platform/graphics/video_frame_submitter.cc
+@@ -6,12 +6,16 @@
+ 
+ #include <cmath>
+ #include <optional>
++#include <string>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/histogram_functions.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/threading/platform_thread.h"
+@@ -383,6 +387,42 @@ void VideoFrameSubmitter::DidReceiveCompositorFrameAck(
+   --waiting_for_compositor_ack_;
+ }
+ 
++// static
++int VideoFrameSubmitter::GetMostWaiting() {
++  // (--vi-video-acks=1, to compare on a device: as everywhere else.)
++  int most = 0;
++  const std::string value =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "vi-video-acks");
++  return base::StringToInt(value, &most) && most > 0 ? most : 2;
++}
++
++void VideoFrameSubmitter::NoteBeat(const viz::BeginFrameArgs& args) {
++  if (!is_rendering_ || args.type == viz::BeginFrameArgs::MISSED ||
++      !args.interval.is_positive()) {
++    return;
++  }
++  const double steps =
++      (args.frame_time - last_begin_frame_args_.frame_time) / args.interval;
++  // (After a pause the last one is long ago.)
++  if (steps > 1.5 && steps < 60) {
++    const int missed = static_cast<int>(steps + 0.5) - 1;
++    beats_.missed += missed;
++    beats_.all += missed;
++  }
++  if (++beats_.all < beats_to_tell_) {
++    return;
++  }
++  if ((beats_.missed + beats_.refused) * 50 > beats_.all) {
++    LOG(WARNING) << "vi: of " << beats_.all << " beats of "
++                 << args.interval.InMicroseconds() / 100 / 10.0
++                 << " ms for a video " << beats_.missed << " were missed, for "
++                 << beats_.refused << " the frames before were not drawn yet";
++  }
++  beats_ = Beats();
++  beats_to_tell_ = 3600;
++}
++
+ void VideoFrameSubmitter::OnBeginFrame(
+     const viz::BeginFrameArgs& args,
+     const HashMap<uint32_t, viz::FrameTimingDetails>& timing_details,
+@@ -394,6 +434,7 @@ void VideoFrameSubmitter::OnBeginFrame(
+   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+   TRACE_EVENT0("media", "VideoFrameSubmitter::OnBeginFrame");
+ 
++  NoteBeat(args);
+   last_begin_frame_args_ = args;
+ 
+   Vector<uint32_t> frame_tokens;
+@@ -811,7 +852,12 @@ bool VideoFrameSubmitter::SubmitFrame(
+ 
+   // We can't delay frame size changes even if we have a pending compositor ACK
+   // because a relayout signal is already in flight on the main thread.
+-  if (waiting_for_compositor_ack_ > 0 && !frame_size_changed) {
++  //
++  // Venetium: with the processors busy, viz draws a frame, and tells of it, when
++  // the next beat has begun: that one's frame was lost then. Viz has it now, and
++  // may draw it yet.
++  if (waiting_for_compositor_ack_ >= most_waiting_ && !frame_size_changed) {
++    ++beats_.refused;
+     return false;
+   }
+ 
+diff --git a/third_party/blink/renderer/platform/graphics/video_frame_submitter.h b/third_party/blink/renderer/platform/graphics/video_frame_submitter.h
+index 01ccb315..27939183 100644
+--- a/third_party/blink/renderer/platform/graphics/video_frame_submitter.h
++++ b/third_party/blink/renderer/platform/graphics/video_frame_submitter.h
+@@ -198,6 +198,22 @@ class PLATFORM_EXPORT VideoFrameSubmitter
+   std::unique_ptr<VideoFrameResourceProvider> resource_provider_;
+   int waiting_for_compositor_ack_ = 0;
+ 
++  // Venetium: with so many frames waiting for that, no other is submitted.
++  static int GetMostWaiting();
++  const int most_waiting_ = GetMostWaiting();
++
++  // Venetium: of the screen's beats while a video plays, for the log.
++  struct Beats {
++    int all = 0;
++    // That never got here, or for which there was no frame as the one before
++    // had not been drawn.
++    int missed = 0;
++    int refused = 0;
++  };
++  void NoteBeat(const viz::BeginFrameArgs& args);
++  Beats beats_;
++  int beats_to_tell_ = 600;
++
+   // When UseVideoFrameSinkBundle is enabled, this is initialized to a local
+   // implementation which batches outgoing Viz requests with those from other
+   // related VideoFrameSubmitters, rather than having each VideoFrameSubmitter

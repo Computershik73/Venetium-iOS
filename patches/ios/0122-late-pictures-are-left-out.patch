@@ -1,0 +1,535 @@
+diff --git a/media/filters/BUILD.gn b/media/filters/BUILD.gn
+index 92c6404f..78677f44 100644
+--- a/media/filters/BUILD.gn
++++ b/media/filters/BUILD.gn
+@@ -57,6 +57,8 @@ source_set("filters") {
+     "file_data_source.cc",
+     "file_data_source.h",
+     "frame_processor.cc",
++    "late_video.cc",
++    "late_video.h",
+     "frame_processor.h",
+     "h26x_annex_b_bitstream_builder.cc",
+     "h26x_annex_b_bitstream_builder.h",
+diff --git a/media/filters/decoder_stream.cc b/media/filters/decoder_stream.cc
+index 738c726d..89d177fd 100644
+--- a/media/filters/decoder_stream.cc
++++ b/media/filters/decoder_stream.cc
+@@ -236,6 +236,7 @@ void DecoderStream<StreamType>::Reset(base::OnceClosure closure) {
+ 
+   ClearOutputs();
+   traits_->OnStreamReset(stream_);
++  late_video_.Reset();
+ 
+   // It's possible to have received a DECODE_ERROR and entered kStateError right
+   // before a Reset() is executed. If we are still waiting for a demuxer read,
+@@ -486,6 +487,35 @@ void DecoderStream<StreamType>::SatisfyRead(ReadResult result) {
+   std::move(read_cb_).Run(std::move(result));
+ }
+ 
++template <>
++bool DecoderStream<DemuxerStream::VIDEO>::LeaveOut(
++    const DecoderBuffer& buffer) {
++  // (Of a decoder that has yet to give a picture, |pending_buffers_| are kept
++  // for another.)
++  if (state_ != State::kStateNormal || !decoder_produced_a_frame_ ||
++      !fallback_buffers_.empty() ||
++      traits_->GetDecoderConfig(stream_).codec() != VideoCodec::kH264 ||
++      !late_video_.LeaveOut(buffer,
++                            ready_outputs_.size() + unprepared_outputs_.size(),
++                            GetMaxDecodeRequests())) {
++    return false;
++  }
++  ++number_left_out_;
++  // For the page, one that came and was not shown.
++  PipelineStatistics statistics;
++  statistics.video_bytes_decoded = buffer.size();
++  statistics.video_frames_decoded = 1;
++  statistics.video_frames_dropped = 1;
++  statistics_cb_.Run(statistics);
++  return true;
++}
++
++template <>
++bool DecoderStream<DemuxerStream::AUDIO>::LeaveOut(
++    const DecoderBuffer& buffer) {
++  return false;
++}
++
+ template <DemuxerStream::Type StreamType>
+ void DecoderStream<StreamType>::Decode(scoped_refptr<DecoderBuffer> buffer) {
+   FUNCTION_DVLOG(3);
+@@ -940,6 +970,9 @@ void DecoderStream<StreamType>::OnBuffersReady(
+   }
+ 
+   for (const auto& buffer : buffers) {
++    if (LeaveOut(*buffer)) {
++      continue;
++    }
+     Decode(std::move(buffer));
+   }
+   buffers.clear();
+diff --git a/media/filters/decoder_stream.h b/media/filters/decoder_stream.h
+index bb6c5667..dcc53c94 100644
+--- a/media/filters/decoder_stream.h
++++ b/media/filters/decoder_stream.h
+@@ -6,6 +6,8 @@
+ #define MEDIA_FILTERS_DECODER_STREAM_H_
+ 
+ #include <memory>
++#include <optional>
++#include <utility>
+ #include <vector>
+ 
+ #include "base/compiler_specific.h"
+@@ -28,6 +30,7 @@
+ #include "media/base/waiting.h"
+ #include "media/filters/decoder_selector.h"
+ #include "media/filters/decoder_stream_traits.h"
++#include "media/filters/late_video.h"
+ 
+ namespace base {
+ class SequencedTaskRunner;
+@@ -149,6 +152,14 @@ class MEDIA_EXPORT DecoderStream {
+ 
+   bool is_demuxer_read_pending() const { return pending_demuxer_read_; }
+ 
++  // Venetium: how early the output of |timestamp| came, in durations of one; not
++  // known unless the stream plays. Of video only.
++  void SetHowEarly(base::TimeDelta timestamp, std::optional<double> early) {
++    late_video_.OnPicture(timestamp, early);
++  }
++  // How many were left out because others were late, since this was last asked.
++  int TakeNumberLeftOut() { return std::exchange(number_left_out_, 0); }
++
+   DecoderSelector<StreamType>& GetDecoderSelectorForTesting(
+       base::PassKey<class VideoDecoderStreamTest>) {
+     return decoder_selector_;
+@@ -168,6 +179,10 @@ class MEDIA_EXPORT DecoderStream {
+   // Returns the string representation of the StreamType for logging purpose.
+   std::string GetStreamTypeString();
+ 
++  // Venetium: whether |buffer| is left out instead of decoded, as the decoder is
++  // behind (LateVideo).
++  bool LeaveOut(const DecoderBuffer& buffer);
++
+   // Returns maximum concurrent decode requests for the current |decoder_|.
+   int GetMaxDecodeRequests() const;
+ 
+@@ -311,6 +326,10 @@ class MEDIA_EXPORT DecoderStream {
+   // explicit duration information is missing.
+   base::TimeDelta last_buffer_timestamp_ = kNoTimestamp;
+ 
++  // Venetium: (of video only)
++  LateVideo late_video_;
++  int number_left_out_ = 0;
++
+   // NOTE: Weak pointers must be invalidated before all other member variables.
+   base::WeakPtrFactory<DecoderStream<StreamType>> weak_factory_{this};
+ 
+diff --git a/media/filters/late_video.cc b/media/filters/late_video.cc
+new file mode 100644
+index 00000000..7f35e730
+--- /dev/null
++++ b/media/filters/late_video.cc
+@@ -0,0 +1,145 @@
++// Copyright 2026 The Venetium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "media/filters/late_video.h"
++
++#include <algorithm>
++
++#include "base/command_line.h"
++#include "base/logging.h"
++#include "base/numerics/byte_conversions.h"
++#include "media/base/decoder_buffer.h"
++
++namespace media {
++
++namespace {
++
++// What a NAL unit's first byte says of its picture.
++enum class Unit {
++  // It is no part of a picture, and nothing later pictures need.
++  kOther,
++  // A slice of one no other refers to, or of one some do; or parameters.
++  kNeededByNone,
++  kNeeded,
++};
++
++Unit GetUnit(uint8_t header) {
++  const int type = header & 0x1f;
++  if (type >= 1 && type <= 5) {
++    // (nal_ref_idc)
++    return (header >> 5 & 3) == 0 ? Unit::kNeededByNone : Unit::kNeeded;
++  }
++  // The delimiter, supplemental information, ends, filler.
++  return type == 6 || (type >= 9 && type <= 12) ? Unit::kOther : Unit::kNeeded;
++}
++
++// (--vi-late-video=0, to compare on a device: all are decoded.)
++bool IsOff() {
++  static const bool off =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "vi-late-video") == "0";
++  return off;
++}
++
++}  // namespace
++
++// static
++double LateVideo::GetEarlyEnough(int requests) {
++  return std::clamp(0.75 * requests, 1.5, 3.0);
++}
++
++LateVideo::LateVideo() = default;
++LateVideo::~LateVideo() = default;
++
++void LateVideo::OnPicture(base::TimeDelta timestamp,
++                          std::optional<double> early) {
++  if (!early) {
++    Reset();
++    return;
++  }
++  // (Pictures come in the order they are shown in, not that in which they are
++  // decoded.)
++  const auto is_past = [&](base::TimeDelta other) {
++    return other <= timestamp;
++  };
++  std::erase_if(decoding_, is_past);
++  const size_t left_out = std::erase_if(left_out_, is_past);
++  if (early_) {
++    const double took = 1 + left_out + *early_ - *early;
++    pace_ += (std::clamp(took, 0.0, 8.0) - pace_) / 8;
++  }
++  early_ = early;
++  DVLOG(1) << timestamp << " came " << *early << " early, a picture takes "
++           << pace_ << "; " << decoding_.size() << " with the decoder, "
++           << left_out_.size() << " left out";
++}
++
++void LateVideo::Reset() {
++  early_.reset();
++  pace_ = 1;
++  decoding_.clear();
++  left_out_.clear();
++}
++
++double LateVideo::GetExpected(size_t ready) const {
++  // Each one before it that the decoder has yet to do, and itself, comes later
++  // than the one before by what it takes beyond a duration. Each left out
++  // spares that: those after it are earlier by one.
++  const size_t to_decode =
++      decoding_.size() - std::min(ready, decoding_.size()) + 1;
++  return *early_ + ready + left_out_.size() -
++         to_decode * (std::max(pace_, 1.0) - 1);
++}
++
++bool LateVideo::LeaveOut(const DecoderBuffer& buffer,
++                         size_t ready,
++                         int requests) {
++  if (!early_ || buffer.end_of_stream() || IsOff()) {
++    return false;
++  }
++  if (GetExpected(ready) < GetEarlyEnough(requests) && !buffer.is_encrypted() &&
++      !buffer.is_key_frame() && IsNeededByNone(base::span(buffer))) {
++    left_out_.push_back(buffer.timestamp());
++    return true;
++  }
++  decoding_.push_back(buffer.timestamp());
++  return false;
++}
++
++// static
++bool LateVideo::IsNeededByNone(base::span<const uint8_t> data) {
++  // With lengths these come out even at the end. (One of 256 to 511 bytes looks
++  // like a start code.)
++  bool found = false;
++  bool needed = false;
++  base::span<const uint8_t> rest = data;
++  while (rest.size() > 4) {
++    const uint32_t length = base::U32FromBigEndian(rest.first<4>());
++    rest = rest.subspan<4>();
++    if (length == 0 || length > rest.size()) {
++      break;
++    }
++    const Unit unit = GetUnit(rest[0]);
++    found |= unit == Unit::kNeededByNone;
++    needed |= unit == Unit::kNeeded;
++    rest = rest.subspan(length);
++    if (rest.empty()) {
++      return found && !needed;
++    }
++  }
++
++  // Parameters come before the first slice, and the slices of a picture are all
++  // alike.
++  for (rest = data; rest.size() > 3; rest = rest.subspan<1>()) {
++    if (rest[0] == 0 && rest[1] == 0 && rest[2] == 1) {
++      const Unit unit = GetUnit(rest[3]);
++      if (unit != Unit::kOther) {
++        return unit == Unit::kNeededByNone;
++      }
++    }
++  }
++  return false;
++}
++
++}  // namespace media
+diff --git a/media/filters/late_video.h b/media/filters/late_video.h
+new file mode 100644
+index 00000000..8d07842d
+--- /dev/null
++++ b/media/filters/late_video.h
+@@ -0,0 +1,79 @@
++// Copyright 2026 The Venetium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef MEDIA_FILTERS_LATE_VIDEO_H_
++#define MEDIA_FILTERS_LATE_VIDEO_H_
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include <optional>
++#include <vector>
++
++#include "base/containers/span.h"
++#include "base/time/time.h"
++#include "media/base/media_export.h"
++
++namespace media {
++
++class DecoderBuffer;
++
++// Venetium: which pictures of a video to leave undecoded when the decoder does
++// not keep up with the clock.
++//
++// A decoder a little too slow for a video (an iPad 2's for 60 pictures of 1080
++// lines a second) is later with each. All are decoded still, and come too late
++// to be shown, until the player has none and stops the sound to gather some:
++// every few seconds. But H.264 says of each picture whether others refer to it,
++// and none does to those between the others (often half of all). One of these
++// left out now and then is no more of a loss than one that is late, and gives
++// the decoder the time for the next.
++class MEDIA_EXPORT LateVideo {
++ public:
++  // Pictures that come so many durations before their time are in time, also if
++  // one takes the decoder longer than most.
++  //
++  // One that is fast enough has the renderer's queue full, of about three, and
++  // as many ready as it may be given |requests| at once: less than that, or it
++  // would seem behind.
++  static double GetEarlyEnough(int requests);
++
++  LateVideo();
++  LateVideo(const LateVideo&) = delete;
++  LateVideo& operator=(const LateVideo&) = delete;
++  ~LateVideo();
++
++  // The renderer took the picture of |timestamp|, |early| before its time, in
++  // pictures' durations; negative if after it. Not known if the video does not
++  // play now, or out of sight.
++  void OnPicture(base::TimeDelta timestamp, std::optional<double> early);
++
++  // A seek: what is known is of other pictures.
++  void Reset();
++
++  // Whether to leave out |buffer|, of H.264, instead of giving it to the decoder
++  // now, which may be given |requests| at once. |ready| pictures wait for the
++  // renderer to take them.
++  bool LeaveOut(const DecoderBuffer& buffer, size_t ready, int requests);
++
++  // Whether no other picture needs the one in |data|, nor anything with it.
++  // (NAL units with their lengths before them, or with start codes.)
++  static bool IsNeededByNone(base::span<const uint8_t> data);
++
++ private:
++  // How early a picture would come that the decoder were given now.
++  double GetExpected(size_t ready) const;
++
++  // Of the last picture that was taken.
++  std::optional<double> early_;
++  // How long a picture takes, in durations, lately.
++  double pace_ = 1;
++  // Those after it that the decoder was given, and those left out.
++  std::vector<base::TimeDelta> decoding_;
++  std::vector<base::TimeDelta> left_out_;
++};
++
++}  // namespace media
++
++#endif  // MEDIA_FILTERS_LATE_VIDEO_H_
+diff --git a/media/renderers/renderer_impl.cc b/media/renderers/renderer_impl.cc
+index 5b98bfd9..0e6c3f6e 100644
+--- a/media/renderers/renderer_impl.cc
++++ b/media/renderers/renderer_impl.cc
+@@ -13,6 +13,7 @@
+ #include "base/functional/callback.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/location.h"
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/task/bind_post_task.h"
+@@ -796,6 +797,17 @@ void RendererImpl::OnBufferingStateChange(DemuxerStream::Type type,
+   // Renderer underflowed.
+   if (!was_waiting_for_enough_data && WaitingForEnoughData()) {
+     PausePlayback();
++    // Venetium: (what a user's log is to tell of a video that stops)
++    static int told = 0;
++    if (told < 100) {
++      ++told;
++      LOG(WARNING) << "vi: a video stops at " << GetMediaTime().InSeconds()
++                   << " s for want of "
++                   << (type == DemuxerStream::AUDIO ? "sound" : "pictures")
++                   << (reason == DECODER_UNDERFLOW  ? ": the decoder is behind"
++                       : reason == DEMUXER_UNDERFLOW ? ": no data"
++                                                     : "");
++    }
+     client_->OnBufferingStateChange(BUFFERING_HAVE_NOTHING, reason);
+     return;
+   }
+diff --git a/media/renderers/video_renderer_impl.cc b/media/renderers/video_renderer_impl.cc
+index b2fe3d73..77c04dba 100644
+--- a/media/renderers/video_renderer_impl.cc
++++ b/media/renderers/video_renderer_impl.cc
+@@ -6,13 +6,16 @@
+ 
+ #include <algorithm>
+ #include <memory>
++#include <optional>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/location.h"
++#include "base/logging.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/task/bind_post_task.h"
+@@ -624,6 +627,9 @@ void VideoRendererImpl::FrameReady(VideoDecoderStream::ReadResult result) {
+   last_decoder_stream_avg_duration_ = video_decoder_stream_->AverageDuration();
+ 
+   const bool is_eos = frame->metadata().end_of_stream;
++  if (!is_eos) {
++    NoteHowEarly_Locked(*frame);
++  }
+   const bool is_before_start_time = !is_eos && IsBeforeStartTime(*frame);
+   const bool cant_read = !video_decoder_stream_->CanReadWithoutStalling();
+   const bool has_best_first_frame = !is_eos && HasBestFirstFrame(*frame);
+@@ -730,6 +736,60 @@ void VideoRendererImpl::FrameReady(VideoDecoderStream::ReadResult result) {
+   AttemptRead_Locked();
+ }
+ 
++void VideoRendererImpl::NoteHowEarly_Locked(const VideoFrame& frame) {
++  lock_.AssertAcquired();
++
++  // Out of sight frames are asked for late, and with a hint to keep few of them
++  // none comes early.
++  std::optional<double> early;
++  const base::TimeDelta duration = video_decoder_stream_->AverageDuration();
++  if (time_progressing_ && sink_started_ && !was_background_rendering_ &&
++      !low_delay_ && !latency_hint_ && drop_frames_ && duration.is_positive()) {
++    std::vector<base::TimeTicks> due;
++    if (wall_clock_time_cb_.Run(
++            {frame.timestamp(), frame.timestamp() + duration}, &due) &&
++        due[1] > due[0]) {
++      early = (due[0] - last_frame_ready_time_) / (due[1] - due[0]);
++    }
++  }
++  video_decoder_stream_->SetHowEarly(frame.timestamp(), early);
++
++  if (!early) {
++    losses_ = Losses();
++    video_decoder_stream_->TakeNumberLeftOut();
++    return;
++  }
++  if (losses_.since.is_null()) {
++    losses_.since = last_frame_ready_time_;
++  }
++  if (*early < 0) {
++    ++losses_.late;
++  }
++  NoteLosses_Locked();
++}
++
++void VideoRendererImpl::NoteLosses_Locked() {
++  // After ten seconds, then once a minute, while there is something to tell.
++  constexpr int kMostTold = 100;
++  const base::TimeDelta time = last_frame_ready_time_ - losses_.since;
++  if (time < (losses_told_ ? base::Seconds(60) : base::Seconds(10))) {
++    return;
++  }
++  losses_.left_out = video_decoder_stream_->TakeNumberLeftOut();
++  losses_.frames += losses_.left_out;
++  losses_.not_shown += losses_.left_out;
++  if (losses_.not_shown * 100 > losses_.frames && losses_told_ < kMostTold) {
++    ++losses_told_;
++    LOG(WARNING) << "vi: of " << losses_.frames << " frames of a video "
++                 << current_decoder_config_.natural_size().ToString() << " in "
++                 << time.InSeconds() << " s " << losses_.not_shown
++                 << " were not shown: " << losses_.left_out
++                 << " left out, " << losses_.late << " came late";
++  }
++  losses_ = Losses();
++  losses_.since = last_frame_ready_time_;
++}
++
+ bool VideoRendererImpl::HaveEnoughData_Locked() const {
+   DCHECK_EQ(state_, kPlaying);
+   lock_.AssertAcquired();
+@@ -858,6 +918,9 @@ void VideoRendererImpl::UpdateStats_Locked(bool force_update) {
+                         stats_.video_frames_dropped, "id", player_id_);
+   }
+ 
++  losses_.frames += stats_.video_frames_decoded;
++  losses_.not_shown += stats_.video_frames_dropped;
++
+   const size_t memory_usage = algorithm_->GetMemoryUsage();
+   stats_.video_memory_usage = memory_usage - stats_.video_memory_usage;
+   stats_.video_frame_duration_average = algorithm_->average_frame_duration();
+diff --git a/media/renderers/video_renderer_impl.h b/media/renderers/video_renderer_impl.h
+index 8ad33110..66f21707 100644
+--- a/media/renderers/video_renderer_impl.h
++++ b/media/renderers/video_renderer_impl.h
+@@ -133,6 +133,13 @@ class MEDIA_EXPORT VideoRendererImpl
+   // capacity.
+   void AttemptRead_Locked();
+ 
++  // Venetium: tells |video_decoder_stream_| how early |frame|, which it just
++  // gave, came: LateVideo has it leave some out if they come late.
++  void NoteHowEarly_Locked(const VideoFrame& frame);
++
++  // Venetium: what became of the frames, for the log, if some were lost.
++  void NoteLosses_Locked();
++
+   // Called when VideoDecoderStream::Reset() completes.
+   void OnVideoDecoderStreamResetDone();
+ 
+@@ -325,6 +332,19 @@ class MEDIA_EXPORT VideoRendererImpl
+   // counted.  Must be accessed under |lock_| once |sink_| is started.
+   bool was_background_rendering_;
+ 
++  // Venetium: of a while that the video played (NoteLosses_Locked()).
++  struct Losses {
++    base::TimeTicks since;
++    int64_t frames = 0;
++    // Not shown, for whatever reason; those that came after their time; those
++    // not decoded because others were late.
++    int64_t not_shown = 0;
++    int late = 0;
++    int left_out = 0;
++  };
++  Losses losses_;
++  int losses_told_ = 0;
++
+   // Indicates whether or not media time is currently progressing or not.  Must
+   // only be accessed from |task_runner_|.
+   bool time_progressing_;
