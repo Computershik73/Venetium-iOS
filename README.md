@@ -12,7 +12,9 @@ Android's interface drawn natively in UIKit.
 > **Status: early, usable on 512 MB devices.** An iPhone 4 (iOS 7.1.2) runs
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
-> light pages work, heavy ones run out of memory. See
+> light pages work, heavy ones run out of memory. The newest build,
+> 150.7871.222.10, was released for testing before it ran on a device: how
+> it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
 ## What it does
@@ -67,7 +69,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.1_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.10_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
@@ -81,15 +83,19 @@ VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs the
 As venetium-w10m's: Chromium's numbers, then Venetium's build.
 **150.7871.222.1** is the first build on Chromium 150.0.7871.222 (its
 major, build and patch numbers; the minor is always 0). Venetium's own
-builds on the same Chromium change only the last number.
+builds on the same Chromium change only the last number; what each one
+changes is told with its [release](https://github.com/Computershik73/Venetium-iOS/releases).
+(.2 to .9 were test builds.)
 
 ## Tested devices
 
 | Device | iOS | RAM | State |
 |---|---|---|---|
 | iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash (0.14) |
-| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT |
+| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another |
 | iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
+| iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
+| iPad 4 (iPad3,6) | 6.1.3 | 1 GB | a user's, with .2: sites work; a page asking for a gamepad ended it (mended in .3) |
 | iPad 1 (iPad1,1) | 5.1.1 | 256 MB | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
 
 ## Known problems
@@ -108,15 +114,23 @@ builds on the same Chromium change only the last number.
 - **iOS 8 and later** (a user's iPhone 4S on iOS 8.4.1): the kernel runs
   generated code only in one MAP_JIT region, so V8 puts all its code
   there; WebAssembly is off on such devices. This is new and not yet run
-  on a device. The log's line "the kernel runs code the process writes
-  only in one MAP_JIT region" (or "does not run code") says which way
-  was taken.
+  on a device: should Venetium end there, turn *JavaScript JIT* off in the
+  settings (or put an empty file `jitless` into Venetium's folder) and send
+  the log. The log's line "the kernel runs code the process writes only in
+  one MAP_JIT region" (or "does not run code") says which way was taken.
 - **No service workers** on devices of 256 and 512 MB, for want of memory: no
   pages without a network, and a few web apps (Telegram's, say) play a video
   only once all of it is there. A line `--vi-service-workers` in a file `flags`
   in `/var/mobile/Library/Venetium` turns them on.
-- YouTube's fullscreen player has a reported problem on an iPhone 4S, not
-  reproduced yet.
+- **Videos of 1080 lines** lose frames on an iPad 2: about every tenth of
+  YouTube's did before 150.7871.222.10, which lets them go before a page's
+  scripts and makes each one cheaper. How much that gives is not measured
+  yet. Settings → *Engine switches*, `--vi-video-layer` gives the video a
+  layer of its own, which should give more; it is off until it is seen to
+  work on a device.
+- YouTube's fullscreen player had a reported problem on an iPhone 4S. A
+  fullscreen page is laid out anew since 150.7871.222.2; whether that
+  mended it is not confirmed.
 
 ## Reporting a problem
 
