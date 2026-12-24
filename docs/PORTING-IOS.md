@@ -650,6 +650,11 @@ the content layer) as one executable, `Venetium`:
     as tabs), Find in page, Desktop site (remembered per site, as on Chrome
     for Android), Block ads, Settings and About Venetium. It scrolls where
     the screen is short (a phone on its side).
+  - A site is its registrable domain to "Desktop site", not a host. YouTube
+    sends a desktop's browser from m.youtube.com to www.youtube.com: a choice
+    kept for the host could be turned on on the one and not off on the other,
+    and a phone was left with the desktop's page. Turned off, the site is
+    asked for by its phones' address again (`PhonesAddress` in vi_browser.mm).
   - The toolbar can be at the bottom ("Address bar at the bottom", as
     venetium-w10m's): it rises over the keyboard while one types in it,
     with the suggestions above it, and the menu opens upwards.
@@ -703,8 +708,10 @@ the content layer) as one executable, `Venetium`:
     /var/db/timezone/localtime there: `Intl` had no zone, and dates none but
     UTC's offset at the start. Where an old iOS has old rules for the
     zone (Moscow is at UTC+4 to iOS 5 to 7, as it was until October 2014),
-    the zone is the one that agrees with the device's clock, `Etc/GMT-4`
-    (third_party/icu's putil.cpp, timezone.cpp).
+    the zone is one that agrees with the device's clock: one of the same
+    country if it has such (Europe/Samara for a clock set to Moscow by the old
+    rules, `createZoneOfCountry`), else `Etc/GMT-4`, which no phone or computer
+    names as its own (third_party/icu's putil.cpp, timezone.cpp).
   - What the browser says it is (shell/vi_identity.h): Chrome's reduced user
     agent for Android, a tablet's on an iPad, as venetium-w10m's, and what goes
     with it: client hints of the same (Sec-CH-UA…, on a page's own request
@@ -822,6 +829,20 @@ the content layer) as one executable, `Venetium`:
   - On lenta.ru it blocks 63 loads at the first visit (Rambler's ad server,
     Yandex's ads, counters). On a YouTube video it blocks 61 (doubleclick,
     pagead, stats), and the video plays.
+- a page that asks which videos the browser plays (`isTypeSupported` with a
+  size, `mediaCapabilities`) is told what the device's decoder keeps up with
+  (`media::IsVideoWithinDeviceLimits`, media/base/supported_types.cc): on an A4
+  H.264 up to 720p at 30 frames a second, on a telephone's A5 (800 MHz) up to
+  1080p at 30 and 720p at 60, on others up to 1080p at 60, which an iPad 2 plays
+  nearly without loss. YouTube leaves out of its menu what is answered with no.
+  An iPhone 4S had been given 1080p at 60, and half a minute later the process
+  ran out of address space.
+- on an A4 a picture's planes are textures of luminance, and of luminance with
+  alpha for the colours. Its graphics (an SGX 535) have no textures of two
+  channels (`GL_EXT_texture_rg`), which Chromium takes for the colours, with
+  nothing in their place: every video was a black rectangle there up to .13.
+  (RGB from VideoToolbox works too, but it is 2.7 times the memory: a video goes
+  round 14 or 15 surfaces.)
 - a `<select>` opens a context menu, as upstream, from iOS 14 (with the
   private `_presentMenuAtLocation:`); before, its options are a table
   presented modally (`VIWebMenuTableController` in web_menu_runner_ios.mm),
@@ -875,10 +896,10 @@ next buffer; it asks again and again, which costs the processor too.
 retained backing, each frame drawn whole), to see whether the keeping is why.
 
 The page's own drawing is the larger part of a video's cost: of 1080 lines the
-GPU's thread takes 59 % of a core, 20 ms a frame. Since .11 (in .10 with
-`--vi-video-layer`) iOS 6 leaves the video out of it, others with that switch,
-none with `--vi-video-layer=off`: the decoder's surface is the contents of a
-layer of its own, which iOS puts on the screen
+GPU's thread takes 59 % of a core, 20 ms a frame. iOS 6 since .11 and iOS 7
+since .14 leave the video out of it, others with `--vi-video-layer`, none with
+`--vi-video-layer=off`: the decoder's surface is the contents of a layer of its
+own, which iOS puts on the screen
 (`viz::OverlayProcessorVideoLayer` chooses the video, `SkiaOutputDeviceGL` and
 `VideoLayerIOS` show it). With nothing over the video the layer is above the
 page's, otherwise beneath it, and the page has a hole there with the controls
@@ -1107,6 +1128,31 @@ and `-file=` writes Chromium's own trace of a video's frames.
 - The clock is asked for thousands of times a second: its 24 MHz are
   converted by a constant, not by three 64-bit divisions in a library.
 
+- What the user waits for goes before a busy page's own tasks. All pages, of all
+  tabs and sites, share one thread here, and what the browser tells a page came
+  at the end of that thread's queue: behind 150 tasks of 20 ms, a new page began
+  2.5 s after its first bytes were there, and an element was fullscreen 3 s after
+  the tap (the 32-bit Linux build; on a telephone's A5 the same tasks take many
+  times as long). Chromium marks the messages that bring a new page as urgent
+  and puts the queue first while one is in it, but only in a process of a page's
+  own: here nothing listened (`SetUrgentMessageObserver`). Now it does, and the
+  page's new size, its end and a tab's start count as urgent too
+  (`IsUrgentInterface` in ipc/ipc_mojo_bootstrap.cc; the order of messages stays
+  as it was). Both take 0.03 s then. And the frame in which a page learns that it
+  is fullscreen does not rest after a long one (`DoNotRestAfterLongFrames`).
+- So does a video. It starts by a dozen small steps, a piece of it taken in, an
+  event that the player's script answers with the next request, and YouTube
+  starts it while it still makes the page around it: each step stood behind all
+  that was in the queue by then. A video's own tasks go before the page's other
+  ones now (`PrioritisationType::kMedia`), and for 10 s after a tap, or after a
+  video began to load, what the network brings and what the engine's own parts
+  answer (`PrioritizeLoading`, platform/scheduler/public/waited_for.h). Behind
+  tasks of 2 s it began after 2.05 s, and after 0.07 now (the 32-bit Linux
+  build, work as YouTube's player does it). On an iPhone 4 that was 2.6 to
+  3.2 s, and is 1.0 to 1.2 now, no longer than with nothing else to do; beside
+  an endless row of tasks of 100 ms 1.9 to 2.2 s, now 1.0 to 1.2, and the first
+  megabyte was in after 5.3 to 6.0 s, now 2.0 to 2.3.
+
 ### Memory
 
 - Nothing keeps what a page has left: no back-forward cache, no strong
@@ -1159,6 +1205,15 @@ and `-file=` writes Chromium's own trace of a video's frames.
   every few seconds, but at first a minute after the start: a heavy first page
   held twice what it needed until then (in desktop Chrome, rutube.ru 62 MB, then
   33). Here it begins after 8 s.
+- PartitionAlloc takes the address space by 2 MB and never gives it back, and a
+  run of pages once cut for one size of objects stays that size's (which is a
+  protection, and stays). Of the 1 GB that iOS leaves a process on a device of
+  512 MB that is the scarcer half. So the ends of the 2 MB that were too short
+  for the next run are kept and serve shorter ones, and objects of more than
+  32 KB come in two sizes for each power of two, not in four to eight. By the
+  32-bit Linux build, lenta.ru holds 114 MB of addresses instead of 122, habr.com
+  109 instead of 117; on a device it is not measured yet. SIGUSR1 logs what each
+  partition holds ("vi: partition ...").
 - When the app leaves the screen it gives back what it can have again, as iOS
   ends the apps first that hold the most: the hidden page's textures, Skia's
   caches, and then, 2 s later and in 5 s of a background task, the garbage of the
@@ -1537,6 +1592,12 @@ and `-file=` writes Chromium's own trace of a video's frames.
   logged) and the window is saved as `snapshot-4.png` and `-10.png`
   (shell/vi_platform_delegate.mm), which costs a playing video frames; a
   `flags` file with `--log-level=0` has the whole log without them.
+- The log says how long the user waited, as nothing but a log comes from most
+  devices: when a site answered and when its page began, was drawn and had
+  loaded; when an element went fullscreen after the last touch, and when the page
+  had its new size; when a video began to play, and in which size; and, where the
+  page's thread was the one that kept them waiting, the tasks of a second and
+  more and the touches that waited as long.
 - `killall -USR1 Venetium` (over SSH) logs every thread's stack and saves the
   window as `snapshot-101.png` (102, ...), with or without `debug`. It also
   logs the process's memory:
@@ -1554,6 +1615,10 @@ and `-file=` writes Chromium's own trace of a video's frames.
   At the start one line says where the address space ends, how much of it
   is free and the device's memory: what a log sent from another device
   tells of its iOS.
+- content_shell opens DevTools' protocol to its own device at every start, on a
+  port of 127.0.0.1 that chance picks, and so did Venetium up to .13: any app on
+  the device could have used the pages through it. It is closed unless asked for
+  (patch 0128).
 - `--remote-debugging-port=9222` in the flags file, with `idevice.py forward
   9222 9222`, opens DevTools' protocol to a computer: the layer tree
   (LayerTree.enable, and a change for it to be sent), Runtime.evaluate,

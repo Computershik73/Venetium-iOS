@@ -17,6 +17,8 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/logging.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
@@ -25,6 +27,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/media_player_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -40,13 +43,17 @@
 #include "venetium_ios/shell/vi_ad_block.h"
 #include "venetium_ios/shell/vi_error_page.h"
 #include "venetium_ios/shell/vi_identity.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/url_util.h"
 #include "net/cert/cert_status_flags.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "skia/ext/skia_utils_ios.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
@@ -99,13 +106,44 @@ NSString* SpecOf(const GURL& url) {
   return base::SysUTF8ToNSString(url.spec());
 }
 
-// A site of a URL, as "Desktop site" remembers it.
+// A site of a URL, as the ad blocker's choice remembers it.
 NSString* SiteOf(const GURL& url) {
   std::string host(url.host());
   if (host.rfind("www.", 0) == 0) {
     host = host.substr(4);
   }
   return base::SysUTF8ToNSString(host);
+}
+
+// A site of a URL, as "Desktop site" remembers it: the registrable domain, as
+// Chrome does. A choice made on m.youtube.com holds on www.youtube.com, where
+// it leads: remembered by hosts, the menu there said "off", and nothing but a
+// page of m.youtube.com, which never came again, could turn it off.
+NSString* DomainOf(const GURL& url) {
+  std::string domain = net::registry_controlled_domains::GetDomainAndRegistry(
+      url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+  return domain.empty() ? SiteOf(url) : base::SysUTF8ToNSString(domain);
+}
+
+// YouTube writes "app=desktop" into the address it sends a desktop's agent to,
+// and gives its desktop page to whoever comes with that address, a phone too:
+// the address without it, for a phone's page.
+GURL PhonesAddress(const GURL& url) {
+  std::string app;
+  if (!url.DomainIs("youtube.com") ||
+      !net::GetValueForKeyInQuery(url, "app", &app) || app != "desktop") {
+    return url;
+  }
+  GURL phones = net::AppendOrReplaceQueryParameter(url, "app", std::nullopt);
+  return net::AppendOrReplaceQueryParameter(phones, "persist_app",
+                                            std::nullopt);
+}
+
+// The address to load for one typed or kept (a tab's, a bookmark's).
+GURL AddressToLoad(const GURL& url) {
+  return [[VIStore sharedStore] desktopForSite:DomainOf(url)]
+             ? url
+             : PhonesAddress(url);
 }
 
 // What one reads in the address bar: no scheme, no "www.", no lone slash.
@@ -187,6 +225,10 @@ namespace {
 
 // A tab's page: its progress, navigations (into the history), title and
 // security; and which pages ask for a site's desktop pages.
+// (It also writes the log's times. "The video starts 5 s after the tap" is what
+// a user can tell, and a log sent with it shall say what the seconds went to:
+// the server's answer, a page's thread that was busy, or what the page did with
+// it. A touch is noted as the browser hears of it, not when the page does.)
 class TabObserver : public content::WebContentsObserver {
  public:
   TabObserver(content::WebContents* contents, VITab* tab)
@@ -201,14 +243,29 @@ class TabObserver : public content::WebContentsObserver {
     if (!handle->IsInPrimaryMainFrame() || handle->IsSameDocument()) {
       return;
     }
+    asked_ = handle->NavigationStart();
+    answered_ = base::TimeTicks();
     handle->SetIsOverridingUserAgent(
-        [[VIStore sharedStore] desktopForHost:SiteOf(handle->GetURL())]);
+        [[VIStore sharedStore] desktopForSite:DomainOf(handle->GetURL())]);
     if (VITab* tab = tab_) {
       [[VIBrowserController sharedController] tabStartedNavigation:tab];
     }
   }
 
+  void ReadyToCommitNavigation(content::NavigationHandle* handle) override {
+    if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument()) {
+      answered_ = base::TimeTicks::Now();
+    }
+  }
+
   void DidFinishNavigation(content::NavigationHandle* handle) override {
+    if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
+        !handle->IsSameDocument() && !answered_.is_null()) {
+      LOG(WARNING) << "vi: " << handle->GetURL().host() << ": answered after "
+                   << (answered_ - asked_).InMilliseconds() << " ms, begun "
+                   << SinceMs(answered_) << " ms later";
+      loading_ = asked_;
+    }
     if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
         !handle->IsErrorPage() && handle->GetURL().SchemeIsHTTPOrHTTPS()) {
       [[VIStore sharedStore]
@@ -272,9 +329,68 @@ class TabObserver : public content::WebContentsObserver {
     }
   }
   void DidStartLoading() override { Changed(); }
-  void DidStopLoading() override { Changed(); }
+  void DidStopLoading() override {
+    if (!loading_.is_null()) {
+      LOG(WARNING) << "vi: the page has loaded " << SinceMs(loading_)
+                   << " ms after it was asked for";
+      loading_ = base::TimeTicks();
+    }
+    Changed();
+  }
+
+  void DidFirstVisuallyNonEmptyPaint() override {
+    if (!loading_.is_null()) {
+      LOG(WARNING) << "vi: the page is first drawn " << SinceMs(loading_)
+                   << " ms after it was asked for";
+    }
+  }
+
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override {
+    if (event.GetType() == blink::WebInputEvent::Type::kTouchStart) {
+      touched_ = base::TimeTicks::Now();
+    }
+  }
+
+  void DidToggleFullscreenModeForTab(bool entered, bool will_resize) override {
+    LOG(WARNING) << "vi: fullscreen " << (entered ? "on" : "off")
+                 << SinceTouch();
+    turned_ = base::TimeTicks::Now();
+  }
+
+  void PrimaryMainFrameWasResized(bool width_changed) override {
+    if (!turned_.is_null()) {
+      LOG(WARNING) << "vi: the page has taken its new size "
+                   << SinceMs(turned_) << " ms later";
+      turned_ = base::TimeTicks();
+    }
+  }
+
+  void MediaStartedPlaying(const MediaPlayerInfo& info,
+                           const content::MediaPlayerId& id) override {
+    if (info.has_video) {
+      LOG(WARNING) << "vi: a video plays" << SinceTouch();
+    }
+  }
+
+  void MediaResized(const gfx::Size& size,
+                    const content::MediaPlayerId& id) override {
+    LOG(WARNING) << "vi: a video of " << size.ToString() << SinceTouch();
+  }
 
  private:
+  static int64_t SinceMs(base::TimeTicks time) {
+    return (base::TimeTicks::Now() - time).InMilliseconds();
+  }
+
+  std::string SinceTouch() const {
+    if (touched_.is_null() ||
+        base::TimeTicks::Now() - touched_ > base::Minutes(2)) {
+      return "";
+    }
+    return ", " + base::NumberToString(SinceMs(touched_)) +
+           " ms after the last touch";
+  }
+
   void Changed() {
     if (VITab* tab = tab_) {
       [[VIBrowserController sharedController] tabChanged:tab];
@@ -282,6 +398,14 @@ class TabObserver : public content::WebContentsObserver {
   }
 
   __weak VITab* tab_;
+  // The main frame's navigation under way (asked for, answered), the one whose
+  // page loads, the last touch, and a change of fullscreen that the page has
+  // not taken its size for yet.
+  base::TimeTicks asked_;
+  base::TimeTicks answered_;
+  base::TimeTicks loading_;
+  base::TimeTicks touched_;
+  base::TimeTicks turned_;
 };
 
 }  // namespace
@@ -1297,7 +1421,8 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   _adopting = tab;
-  content::Shell::CreateNewWindow(context, url, nullptr, gfx::Size());
+  content::Shell::CreateNewWindow(context, AddressToLoad(url), nullptr,
+                                  gfx::Size());
   _adopting = nil;
 }
 
@@ -1605,7 +1730,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   if (tab.shell) {
-    tab.shell->LoadURL(url);
+    tab.shell->LoadURL(AddressToLoad(url));
     tab.ntp = NO;
   } else {
     tab.fromNTP = tab.ntp;
@@ -2105,7 +2230,8 @@ CGFloat VIStatusBarInset(UIView* view) {
     return [VIStore sharedStore].desktopByDefault;
   }
   return [[VIStore sharedStore]
-      desktopForHost:SiteOf(tab.shell->web_contents()->GetLastCommittedURL())];
+      desktopForSite:DomainOf(
+                         tab.shell->web_contents()->GetLastCommittedURL())];
 }
 
 - (void)toggleDesktopSite {
@@ -2114,15 +2240,27 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   content::WebContents* contents = tab.shell->web_contents();
-  NSString* site = SiteOf(contents->GetLastCommittedURL());
-  BOOL desktop = ![[VIStore sharedStore] desktopForHost:site];
-  [[VIStore sharedStore] setDesktop:desktop forHost:site];
-  if (content::NavigationEntry* entry =
-          contents->GetController().GetLastCommittedEntry()) {
-    entry->SetIsOverridingUserAgent(desktop);
+  GURL url = contents->GetLastCommittedURL();
+  NSString* site = DomainOf(url);
+  BOOL desktop = ![[VIStore sharedStore] desktopForSite:site];
+  [[VIStore sharedStore] setDesktop:desktop forSite:site];
+  content::NavigationController& controller = contents->GetController();
+  content::NavigationEntry* entry = controller.GetLastCommittedEntry();
+  if (!entry || entry->IsInitialEntry()) {
+    return;
   }
-  contents->GetController().Reload(content::ReloadType::NORMAL,
-                                   true);
+  entry->SetIsOverridingUserAgent(desktop);
+  GURL phones = desktop ? url : PhonesAddress(url);
+  if (phones != url) {
+    content::NavigationController::LoadURLParams params(phones);
+    params.should_replace_current_entry = true;
+    params.transition_type = ui::PAGE_TRANSITION_RELOAD;
+    controller.LoadURLWithParams(params);
+    return;
+  }
+  // The address asked for at first, as Chrome for Android does: the one a site
+  // sent on from is where it chooses between its pages.
+  controller.LoadOriginalRequestURL();
 }
 
 - (void)applyAdBlockSettings {

@@ -1,0 +1,37 @@
+diff --git a/content/shell/browser/shell_devtools_manager_delegate.cc b/content/shell/browser/shell_devtools_manager_delegate.cc
+index 856b49d3..7e373d8f 100644
+--- a/content/shell/browser/shell_devtools_manager_delegate.cc
++++ b/content/shell/browser/shell_devtools_manager_delegate.cc
+@@ -11,10 +11,12 @@
+ 
+ #include "base/command_line.h"
+ #include "base/files/file_path.h"
++#include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
+ #include "build/build_config.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/devtools_agent_host.h"
+@@ -166,6 +168,19 @@ int ShellDevToolsManagerDelegate::GetHttpHandlerPort() {
+ // static
+ void ShellDevToolsManagerDelegate::StartHttpHandler(
+     BrowserContext* browser_context) {
++#if BUILDFLAG(IS_IOS)
++  // Only when asked for: a port anyone on the device may come to, and get the
++  // browser's pages from, is not for a browser in use (nor is its thread).
++  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
++          switches::kRemoteDebuggingPort)) {
++    // (Up to 150.7871.222.13 it was always open, and told of in a file.)
++    base::ThreadPool::PostTask(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++        base::GetDeleteFileCallback(
++            browser_context->GetPath().AppendASCII("DevToolsActivePort")));
++    return;
++  }
++#endif
+   std::string frontend_url;
+   DevToolsAgentHost::StartRemoteDebuggingServer(
+       CreateSocketFactory(), browser_context->GetPath(), base::FilePath());

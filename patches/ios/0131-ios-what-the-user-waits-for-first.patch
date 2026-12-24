@@ -1,0 +1,454 @@
+diff --git a/content/renderer/render_thread_impl.cc b/content/renderer/render_thread_impl.cc
+index 8d54ea32..a1996d2f 100644
+--- a/content/renderer/render_thread_impl.cc
++++ b/content/renderer/render_thread_impl.cc
+@@ -438,6 +438,9 @@ RenderThreadImpl::RenderThreadImpl(
+               .ConnectToBrowser(true)
+               .IPCTaskRunner(scheduler->DeprecatedDefaultTaskRunner())
+               .ExposesInterfacesToBrowser()
++              // (As in a process of its own: else what brings the next page
++              // waits behind all the tasks of a busy one.)
++              .SetUrgentMessageObserver(scheduler.get())
+               .Build()),
+       main_thread_scheduler_(std::move(scheduler)),
+       client_id_(client_id) {
+diff --git a/ipc/ipc_mojo_bootstrap.cc b/ipc/ipc_mojo_bootstrap.cc
+index 0241697b..b3042828 100644
+--- a/ipc/ipc_mojo_bootstrap.cc
++++ b/ipc/ipc_mojo_bootstrap.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <inttypes.h>
+ #include <stdint.h>
++#include <string.h>
+ 
+ #include <algorithm>
+ #include <map>
+@@ -16,6 +17,7 @@
+ #include <vector>
+ 
+ #include "base/check_op.h"
++#include "base/compiler_specific.h"
+ #include "base/containers/circular_deque.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+@@ -36,6 +38,7 @@
+ #include "base/trace_event/memory_dump_manager.h"
+ #include "base/trace_event/memory_dump_provider.h"
+ #include "base/trace_event/typed_macros.h"
++#include "build/build_config.h"
+ #include "ipc/ipc_channel.h"
+ #include "ipc/urgent_message_observer.h"
+ #include "mojo/public/c/system/types.h"
+@@ -161,6 +164,24 @@ class ScopedUrgentMessageNotification {
+   raw_ptr<UrgentMessageObserver> observer_;
+ };
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// Venetium for iOS: the pages of all tabs and sites share one thread, with one
++// or two slow cores, and a busy page has seconds of tasks in its queue. Behind
++// them waited the page's new size (so that fullscreen, or a turned device, came
++// seconds after the tap), and the end of a page that another one replaces,
++// which in a process of its own would not hold that one up. Chromium marks only
++// what commits a navigation as urgent. (The queue is prioritized as a whole
++// while such a message is in it: the messages keep their order.)
++bool IsUrgentInterface(const char* name) {
++  static constexpr const char* kUrgent[] = {
++      "blink.mojom.Widget", "blink.mojom.PageBroadcast", "content.mojom.Frame",
++      "content.mojom.AgentSchedulingGroup"};
++  return std::ranges::any_of(kUrgent, [name](const char* urgent) {
++    return UNSAFE_TODO(strcmp(name, urgent)) == 0;
++  });
++}
++#endif
++
+ }  // namespace
+ 
+ class ChannelAssociatedGroupController
+@@ -1102,6 +1123,9 @@ class ChannelAssociatedGroupController
+ 
+       ScopedUrgentMessageNotification scoped_urgent_message_notification(
+           message->has_flag(mojo::Message::kFlagIsUrgent)
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++                  || (client && IsUrgentInterface(client->interface_name()))
++#endif
+               ? urgent_message_observer_
+               : nullptr);
+ 
+diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
+index 5cd6b7f0..b1f66939 100644
+--- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
++++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
+@@ -160,6 +160,7 @@
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/non_main_thread.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
++#include "third_party/blink/renderer/platform/scheduler/public/waited_for.h"
+ #include "third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h"
+ #include "third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.h"
+ #include "third_party/blink/renderer/platform/widget/widget_base.h"
+@@ -1887,6 +1888,8 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
+     // which updates the current set of screen_infos from visual properties.
+     if (DidChangeFullscreenState(visual_properties)) {
+       is_fullscreen_granted_ = visual_properties.is_fullscreen_granted;
++      // (The page is told in the next frame.)
++      scheduler::DoNotRestAfterLongFrames();
+       if (is_fullscreen_granted_)
+         View()->DidEnterFullscreen();
+       else
+diff --git a/third_party/blink/renderer/core/html/media/html_media_element.cc b/third_party/blink/renderer/core/html/media/html_media_element.cc
+index 58b1c269..874e9cb7 100644
+--- a/third_party/blink/renderer/core/html/media/html_media_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_media_element.cc
+@@ -122,6 +122,7 @@
+ #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
++#include "third_party/blink/renderer/platform/scheduler/public/waited_for.h"
+ #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+ #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+ #include "third_party/blink/renderer/platform/wtf/casting.h"
+@@ -1707,6 +1708,8 @@ void HTMLMediaElement::StartPlayerLoad() {
+     source = WebMediaPlayerSource(WebURL(kurl));
+   }
+ 
++  // (What the video needs to start comes before the page's other tasks.)
++  scheduler::PrioritizeLoading();
+   web_media_player_ =
+       frame->Client()->CreateWebMediaPlayer(*this, source, this);
+ 
+diff --git a/third_party/blink/renderer/core/inspector/devtools_agent.cc b/third_party/blink/renderer/core/inspector/devtools_agent.cc
+index a63c17d3..d5a1d830 100644
+--- a/third_party/blink/renderer/core/inspector/devtools_agent.cc
++++ b/third_party/blink/renderer/core/inspector/devtools_agent.cc
+@@ -215,6 +215,12 @@ void DevToolsAgent::BindReceiver(
+     mojo::PendingAssociatedReceiver<mojom::blink::DevToolsAgent> receiver,
+     scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
+   DCHECK(!associated_receiver_.is_bound());
++  // As for the sessions below: the end of a connection must not come after the
++  // next one, which a message for the frame brings, on this task runner.
++  if (IsMainThread()) {
++    task_runner = Thread::MainThread()->GetTaskRunner(
++        MainThreadTaskRunnerRestricted{});
++  }
+   associated_receiver_.Bind(std::move(receiver), task_runner);
+   associated_host_remote_.Bind(std::move(host_remote), task_runner);
+   associated_host_remote_.set_disconnect_handler(
+diff --git a/third_party/blink/renderer/platform/scheduler/BUILD.gn b/third_party/blink/renderer/platform/scheduler/BUILD.gn
+index e1d5b97f..5da4abfd 100644
+--- a/third_party/blink/renderer/platform/scheduler/BUILD.gn
++++ b/third_party/blink/renderer/platform/scheduler/BUILD.gn
+@@ -143,6 +143,7 @@ blink_platform_sources("scheduler") {
+     "public/thread_scheduler.h",
+     "public/thread_type.h",
+     "public/virtual_time_controller.h",
++    "public/waited_for.h",
+     "public/web_scheduling_priority.h",
+     "public/web_scheduling_queue_type.h",
+     "public/web_scheduling_task_queue.h",
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+index 237c24a3..03335693 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+@@ -573,9 +573,15 @@ QueueTraits FrameSchedulerImpl::CreateQueueTraitsForTaskType(TaskType type) {
+     // Media events should not be deferred to ensure that media playback is
+     // smooth.
+     case TaskType::kMediaElementEvent:
+-    case TaskType::kInternalWebCrypto:
+     case TaskType::kInternalMedia:
+     case TaskType::kInternalMediaRealTime:
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++      return PausableTaskQueueTraits().SetPrioritisationType(
++          QueueTraits::PrioritisationType::kMedia);
++#else
++      return PausableTaskQueueTraits();
++#endif
++    case TaskType::kInternalWebCrypto:
+     case TaskType::kInternalUserInteraction:
+     case TaskType::kInternalIntersectionObserver:
+     case TaskType::kInternalAutofill:
+@@ -1191,6 +1197,23 @@ TaskPriority FrameSchedulerImpl::ComputePriority(
+     return TaskPriority::kHighPriority;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: a video starts, and goes on, by many small steps (a piece
++  // of it taken in, an event that the player's script answers with the next
++  // request), of which each stood behind all that a page still being made had
++  // to do: seconds of tasks on such a processor.
++  if (task_queue->GetPrioritisationType() ==
++      MainThreadTaskQueue::QueueTraits::PrioritisationType::kMedia) {
++    return TaskPriority::kHighPriority;
++  }
++  // What the network brings after a tap is what the user waits for.
++  if (task_queue->GetPrioritisationType() ==
++          MainThreadTaskQueue::QueueTraits::PrioritisationType::kLoading &&
++      main_thread_scheduler_->should_prioritize_loading()) {
++    return TaskPriority::kHighPriority;
++  }
++#endif
++
+   if (task_queue->GetPrioritisationType() ==
+       MainThreadTaskQueue::QueueTraits::PrioritisationType::kFindInPage) {
+     return main_thread_scheduler_->find_in_page_priority();
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+index 360a8887..7120f25b 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+@@ -14,6 +14,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/logging.h"
+ #include "base/message_loop/message_pump.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "base/metrics/histogram.h"
+@@ -66,6 +67,7 @@
+ #include "third_party/blink/renderer/platform/scheduler/main_thread/widget_scheduler_impl.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
++#include "third_party/blink/renderer/platform/scheduler/public/waited_for.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
+ #include "third_party/perfetto/include/perfetto/tracing/track.h"
+ #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
+@@ -102,6 +104,10 @@ constexpr base::TimeDelta kBusyLoopAggressiveTime = base::Milliseconds(500);
+ // this the page's other tasks get twice the time it took before that. (Only
+ // while it loads: later on frames may be all a page does, a game's.)
+ constexpr base::TimeDelta kRestAfterLongFramesFor = base::Seconds(40);
++constexpr base::TimeDelta kNoRestFor = base::Seconds(3);
++constexpr base::TimeDelta kPrioritizeLoadingFor = base::Seconds(10);
++base::TimeTicks g_no_rest_until;
++base::TimeTicks g_prioritize_loading_until;
+ BASE_FEATURE(kRestAfterLongFrames,
+ #if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+@@ -1640,6 +1646,10 @@ void MainThreadSchedulerImpl::UpdatePolicyLocked(UpdateType update_type) {
+   new_policy.should_prioritize_ipc_tasks =
+       num_pending_urgent_ipc_messages_.load(std::memory_order_relaxed) > 0;
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  new_policy.should_prioritize_loading = now < g_prioritize_loading_until;
++#endif
++
+   const bool are_all_pages_frozen = AllPagesFrozen();
+   new_policy.should_freeze_compositor_task_queue = are_all_pages_frozen;
+ 
+@@ -2145,6 +2155,7 @@ void MainThreadSchedulerImpl::Policy::WriteIntoTrace(
+   dict.Add("should_freeze_compositor_task_queue",
+            should_freeze_compositor_task_queue);
+   dict.Add("should_prioritize_ipc_tasks", should_prioritize_ipc_tasks);
++  dict.Add("should_prioritize_loading", should_prioritize_loading);
+ }
+ 
+ void MainThreadSchedulerImpl::OnPendingTasksChanged(bool has_tasks) {
+@@ -2611,6 +2622,18 @@ void MainThreadSchedulerImpl::OnTaskCompleted(
+          main_thread_only().running_queues.top().get() == queue.get());
+   if (task_timing->has_wall_time() && queue && queue->GetFrameScheduler())
+     queue->GetFrameScheduler()->AddTaskTime(task_timing->wall_duration());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: for a log sent from a device, on which a page did not
++  // answer for a while: what its thread was busy with.
++  if (task_timing->has_wall_time() &&
++      task_timing->wall_duration() >= base::Seconds(1)) {
++    LOG(WARNING) << "vi: the page's thread had one task for "
++                 << task_timing->wall_duration().InMilliseconds() << " ms: "
++                 << TaskTypeNames::TaskTypeToString(
++                        static_cast<TaskType>(task.task_type))
++                 << ", " << task.posted_from.ToString();
++  }
++#endif
+   main_thread_only().running_queues.pop();
+ 
+   // Note: Thread time is already subsampled in sequence manager by a factor of
+@@ -2663,8 +2686,13 @@ TaskPriority MainThreadSchedulerImpl::ComputePriority(
+   }
+ 
+   if (task_queue->queue_type() == MainThreadTaskQueue::QueueType::kDefault) {
+-    return main_thread_only().current_policy.should_prioritize_ipc_tasks
+-               ? TaskPriority::kVeryHighPriority
++    if (main_thread_only().current_policy.should_prioritize_ipc_tasks) {
++      return TaskPriority::kVeryHighPriority;
++    }
++    // (After a tap, or when a video starts: the parts of a media player answer
++    // here, and the browser.)
++    return main_thread_only().current_policy.should_prioritize_loading
++               ? TaskPriority::kHighPriority
+                : TaskPriority::kNormalPriority;
+   }
+ 
+@@ -2722,6 +2750,8 @@ bool MainThreadSchedulerImpl::ShouldUpdateTaskQueuePriorities(
+   return old_policy.use_case != main_thread_only().current_policy.use_case ||
+          old_policy.find_in_page_priority !=
+              main_thread_only().current_policy.find_in_page_priority ||
++         old_policy.should_prioritize_loading !=
++             main_thread_only().current_policy.should_prioritize_loading ||
+          old_policy.should_prioritize_ipc_tasks !=
+              main_thread_only().current_policy.should_prioritize_ipc_tasks;
+ }
+@@ -2810,6 +2840,18 @@ void MainThreadSchedulerImpl::MaybeUpdatePolicyOnTaskCompleted(
+     needs_policy_update = true;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: what the network brings after a tap or a key is what the
++  // user waits for (FrameSchedulerImpl::ComputePriority).
++  if (main_thread_only().is_current_task_discrete_input) {
++    PrioritizeLoading();
++  }
++  if ((task_timing.end_time() < g_prioritize_loading_until) !=
++      main_thread_only().current_policy.should_prioritize_loading) {
++    needs_policy_update = true;
++  }
++#endif
++
+   if (base::FeatureList::IsEnabled(features::kDeferRendererTasksAfterInput) &&
+       queue) {
+     base::AutoLock lock(any_thread_lock_);
+@@ -2897,9 +2939,18 @@ void MainThreadSchedulerImpl::UpdateRenderingPrioritizationStateOnTaskCompleted(
+   }
+ }
+ 
++void DoNotRestAfterLongFrames() {
++  g_no_rest_until = base::TimeTicks::Now() + kNoRestFor;
++}
++
++void PrioritizeLoading() {
++  g_prioritize_loading_until = base::TimeTicks::Now() + kPrioritizeLoadingFor;
++}
++
+ base::TimeDelta MainThreadSchedulerImpl::RenderingStarvationThreshold() const {
+   static const bool rest = base::FeatureList::IsEnabled(kRestAfterLongFrames);
+-  if (rest && main_thread_only().last_frame_time -
++  if (rest && main_thread_only().last_frame_time >= g_no_rest_until &&
++      main_thread_only().last_frame_time -
+                       main_thread_only().last_navigation_time <
+                   kRestAfterLongFramesFor) {
+     switch (current_use_case()) {
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
+index 809f9803..1acf068b 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.h
+@@ -395,6 +395,10 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
+     return main_thread_only().current_policy.find_in_page_priority;
+   }
+ 
++  bool should_prioritize_loading() const {
++    return main_thread_only().current_policy.should_prioritize_loading;
++  }
++
+   base::TimeTicks CurrentTaskStartTime() const {
+     return main_thread_only().current_task_start_time;
+   }
+@@ -482,6 +486,7 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
+     bool should_pause_task_queues = false;
+     bool should_pause_task_queues_for_android_webview = false;
+     bool should_prioritize_ipc_tasks = false;
++    bool should_prioritize_loading = false;
+     TaskPriority find_in_page_priority =
+         FindInPageBudgetPoolController::kFindInPageBudgetNotExhaustedPriority;
+     UseCase use_case = UseCase::kNone;
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_task_queue.h b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_task_queue.h
+index 47500c8a..a19ad66d 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_task_queue.h
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_task_queue.h
+@@ -162,8 +162,9 @@ class PLATFORM_EXPORT MainThreadTaskQueue
+       kInternalNavigationCancellation = 11,
+       kRenderBlocking = 12,
+       kLow = 13,
++      kMedia = 14,
+ 
+-      kMaxValue = kLow
++      kMaxValue = kMedia
+     };
+ 
+     // Bit width required for the PrioritisationType enumeration
+diff --git a/third_party/blink/renderer/platform/scheduler/public/waited_for.h b/third_party/blink/renderer/platform/scheduler/public/waited_for.h
+new file mode 100644
+index 00000000..eac0f9af
+--- /dev/null
++++ b/third_party/blink/renderer/platform/scheduler/public/waited_for.h
+@@ -0,0 +1,24 @@
++// Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_SCHEDULER_PUBLIC_WAITED_FOR_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_SCHEDULER_PUBLIC_WAITED_FOR_H_
++
++#include "third_party/blink/renderer/platform/platform_export.h"
++
++namespace blink::scheduler {
++
++// What the user of a slow device waits for goes before the other tasks of a
++// page for some seconds. (On 32-bit iOS; main_thread_scheduler_impl.cc.) To be
++// called on the page's thread.
++
++// The page's next frames: fullscreen, or a turned device. While a page loads,
++// its frames otherwise wait until its other tasks have had their time
++// (kRestAfterLongFrames).
++PLATFORM_EXPORT void DoNotRestAfterLongFrames();
++
++// What the network and the browser bring: a video starts.
++PLATFORM_EXPORT void PrioritizeLoading();
++
++}  // namespace blink::scheduler
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_SCHEDULER_PUBLIC_WAITED_FOR_H_
+diff --git a/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc b/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
+index f94c271d..1705d8d1 100644
+--- a/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
++++ b/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
+@@ -9,6 +9,7 @@
+ 
+ #include <utility>
+ 
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/task/common/task_annotator.h"
+@@ -304,6 +305,21 @@ void WidgetBaseInputHandler::HandleInputEvent(
+       weak_ptr_factory_.GetWeakPtr();
+   HandlingState handling_state(weak_self, IsTouchStartOrMove(input_event));
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: for a log sent from a device: a touch that the page got
++  // late, as its thread was busy.
++  if (input_event.GetType() == WebInputEvent::Type::kTouchStart ||
++      input_event.GetType() == WebInputEvent::Type::kGestureTap) {
++    const base::TimeDelta waited =
++        base::TimeTicks::Now() - input_event.TimeStamp();
++    if (waited >= base::Seconds(1) && waited < base::Minutes(5)) {
++      LOG(WARNING) << "vi: " << WebInputEvent::GetName(input_event.GetType())
++                   << " waited " << waited.InMilliseconds()
++                   << " ms for the page's thread";
++    }
++  }
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+   ImeEventGuard guard(widget_->GetWeakPtr());
+ #endif
+diff --git a/third_party/blink/renderer/platform/widget/widget_base.cc b/third_party/blink/renderer/platform/widget/widget_base.cc
+index f672ccef..7f938e65 100644
+--- a/third_party/blink/renderer/platform/widget/widget_base.cc
++++ b/third_party/blink/renderer/platform/widget/widget_base.cc
+@@ -49,6 +49,7 @@
+ #include "third_party/blink/renderer/platform/scheduler/public/compositor_thread_scheduler.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
++#include "third_party/blink/renderer/platform/scheduler/public/waited_for.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/widget_scheduler.h"
+ #include "third_party/blink/renderer/platform/widget/compositing/blink_categorized_worker_pool_delegate.h"
+ #include "third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.h"
+@@ -1796,6 +1797,13 @@ void WidgetBase::UpdateSurfaceAndScreenInfo(
+   local_surface_id_from_parent_ = new_local_surface_id;
+   screen_infos_ = new_screen_infos;
+ 
++  // (A page in its new size, in fullscreen or on a turned device, is what the
++  // user waits for.)
++  if (const gfx::Rect rect = CompositorViewportRect();
++      !rect.IsEmpty() && rect != compositor_viewport_pixel_rect) {
++    scheduler::DoNotRestAfterLongFrames();
++  }
++
+   // Note carefully that the DSF specified in |new_screen_info| is not the
+   // DSF used by the compositor during device emulation!
+   LayerTreeHost()->SetViewportRectAndScale(compositor_viewport_pixel_rect,

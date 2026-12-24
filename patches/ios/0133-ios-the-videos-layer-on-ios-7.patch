@@ -1,0 +1,33 @@
+diff --git a/components/viz/service/display_embedder/video_layer_ios.h b/components/viz/service/display_embedder/video_layer_ios.h
+index 001fcb9b..ff1a9d40 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.h
++++ b/components/viz/service/display_embedder/video_layer_ios.h
+@@ -27,7 +27,7 @@ namespace viz {
+ // up: their scripts and layout have a thread of their own.)
+ class VIZ_SERVICE_EXPORT VideoLayerIOS {
+  public:
+-  // On iOS 6, or with --vi-video-layer; not with --vi-video-layer=off.
++  // On iOS 6 and 7, or with --vi-video-layer; not with --vi-video-layer=off.
+   // (OverlayProcessorInterface has its other values.)
+   static bool IsEnabled();
+ 
+diff --git a/components/viz/service/display_embedder/video_layer_ios.mm b/components/viz/service/display_embedder/video_layer_ios.mm
+index 95fce35b..3d96d984 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.mm
++++ b/components/viz/service/display_embedder/video_layer_ios.mm
+@@ -210,11 +210,12 @@ bool VideoLayerIOS::IsEnabled() {
+   if (command_line->HasSwitch("vi-video-layer")) {
+     return command_line->GetSwitchValueASCII("vi-video-layer") != "off";
+   }
+-  // By itself where a device has shown it right: an iPad 2 with iOS 6.
++  // By itself where a device has shown it right: an iPad 2 with iOS 6, an
++  // iPhone 4 with iOS 7.
+   constexpr double kIOS6 = 793.00;
+-  constexpr double kIOS7 = 847.20;
++  constexpr double kIOS8 = 1129.15;
+   return kCFCoreFoundationVersionNumber >= kIOS6 &&
+-         kCFCoreFoundationVersionNumber < kIOS7;
++         kCFCoreFoundationVersionNumber < kIOS8;
+ }
+ 
+ VideoLayerIOS::VideoLayerIOS(gpu::SurfaceHandle view)

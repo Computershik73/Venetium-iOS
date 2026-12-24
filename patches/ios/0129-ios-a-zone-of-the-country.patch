@@ -1,0 +1,83 @@
+diff --git a/third_party/icu/source/i18n/timezone.cpp b/third_party/icu/source/i18n/timezone.cpp
+index 3de55e93..5f267831 100644
+--- a/third_party/icu/source/i18n/timezone.cpp
++++ b/third_party/icu/source/i18n/timezone.cpp
+@@ -457,6 +457,52 @@ TimeZone::createTimeZone(const UnicodeString& ID)
+ 
+ // -------------------------------------
+ 
++#if U_PLATFORM == U_PF_IPHONE
++// The zone of |id|'s country that is at |offset| from UTC at |now|, or null.
++static TimeZone*
++createZoneOfCountry(const UnicodeString& id, int32_t offset, UDate now)
++{
++    UErrorCode status = U_ZERO_ERROR;
++    char region[8] = {};
++    TimeZone::getRegion(id, region, sizeof(region), status);
++    if (U_FAILURE(status) || region[0] == 0) {
++        return nullptr;
++    }
++    if (uprv_strcmp(region, "RU") == 0 && offset % U_MILLIS_PER_HOUR == 0) {
++        // (Russia has several of each: the one with the most people.)
++        static const char* const kZones[] = {
++            "Europe/Kaliningrad", "Europe/Moscow",    "Europe/Samara",
++            "Asia/Yekaterinburg", "Asia/Omsk",        "Asia/Krasnoyarsk",
++            "Asia/Irkutsk",       "Asia/Yakutsk",     "Asia/Vladivostok",
++            "Asia/Magadan",       "Asia/Kamchatka"};
++        const int32_t hours = offset / U_MILLIS_PER_HOUR;
++        if (hours >= 2 && hours <= 12) {
++            return createSystemTimeZone(UnicodeString(kZones[hours - 2], -1, US_INV));
++        }
++    }
++    LocalPointer<StringEnumeration> ids(
++        TimeZone::createTimeZoneIDEnumeration(UCAL_ZONE_TYPE_CANONICAL_LOCATION, region, nullptr, status), status);
++    while (U_SUCCESS(status)) {
++        const UnicodeString* other = ids->snext(status);
++        if (other == nullptr || U_FAILURE(status)) {
++            break;
++        }
++        LocalPointer<TimeZone> zone(createSystemTimeZone(*other));
++        if (zone.isNull()) {
++            continue;
++        }
++        int32_t raw = 0;
++        int32_t dst = 0;
++        UErrorCode ignored = U_ZERO_ERROR;
++        zone->getOffset(now, false, raw, dst, ignored);
++        if (U_SUCCESS(ignored) && raw + dst == offset) {
++            return zone.orphan();
++        }
++    }
++    return nullptr;
++}
++#endif
++
+ TimeZone* U_EXPORT2
+ TimeZone::detectHostTimeZone()
+ {
+@@ -512,8 +558,8 @@ TimeZone::detectHostTimeZone()
+ #if U_PLATFORM == U_PF_IPHONE
+     // An old iOS's rules of the zone may be out of date (to iOS 5 to 7 Moscow is
+     // at UTC+4, as it was until October 2014), and the device's clock, which its
+-    // user goes by, follows them: then the zone that is always what the system
+-    // says now, by the name for that.
++    // user goes by, follows them: then a zone that is what the system says now,
++    // of the same country if there is one, else by the name for that.
+     if (hostZone != nullptr) {
+         const time_t now = time(nullptr);
+         struct tm local;
+@@ -524,10 +570,12 @@ TimeZone::detectHostTimeZone()
+         if (U_SUCCESS(status) && localtime_r(&now, &local) != nullptr) {
+             const int32_t offset = static_cast<int32_t>(local.tm_gmtoff) * U_MILLIS_PER_SECOND;
+             if (raw + dst != offset) {
++                UnicodeString hostName;
++                hostZone->getID(hostName);
+                 delete hostZone;
+-                hostZone = nullptr;
+                 rawOffset = offset;
+-                if (offset % U_MILLIS_PER_HOUR == 0) {
++                hostZone = createZoneOfCountry(hostName, offset, static_cast<UDate>(now) * U_MILLIS_PER_SECOND);
++                if (hostZone == nullptr && offset % U_MILLIS_PER_HOUR == 0) {
+                     // (Its sign is the other way round: UTC+4 is Etc/GMT-4.)
+                     char id[16];
+                     snprintf(id, sizeof(id), "Etc/GMT%+d", static_cast<int>(-offset / U_MILLIS_PER_HOUR));

@@ -14,8 +14,8 @@ constexpr NSUInteger kRecentlyClosedLimit = 10;
 
 NSString* const kSearchEngineKey = @"VISearchEngine";
 NSString* const kDesktopByDefaultKey = @"VIDesktopByDefault";
-NSString* const kDesktopHostsKey = @"VIDesktopHosts";
-NSString* const kPhoneHostsKey = @"VIPhoneHosts";
+NSString* const kDesktopSitesKey = @"VIDesktopSites";
+NSString* const kPhoneSitesKey = @"VIPhoneSites";
 NSString* const kDarkThemeKey = @"VIDarkTheme";
 NSString* const kAdBlockOffKey = @"VIAdBlockOff";
 NSString* const kAdsAllowedHostsKey = @"VIAdsAllowedHosts";
@@ -174,29 +174,33 @@ NSString* HostOf(NSString* url) {
 
 // A site's own choice is kept in one of two lists, the desktop's or the
 // phone's: whichever the default is not.
-- (BOOL)desktopForHost:(NSString*)host {
+- (BOOL)desktopForSite:(NSString*)site {
   NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
   if (self.desktopByDefault) {
-    return ![[defaults arrayForKey:kPhoneHostsKey] containsObject:host];
+    return ![[defaults arrayForKey:kPhoneSitesKey] containsObject:site];
   }
-  return [[defaults arrayForKey:kDesktopHostsKey] containsObject:host];
+  return [[defaults arrayForKey:kDesktopSitesKey] containsObject:site];
 }
 
-- (void)setDesktop:(BOOL)desktop forHost:(NSString*)host {
-  if (!host.length) {
+- (void)setDesktop:(BOOL)desktop forSite:(NSString*)site {
+  if (!site.length) {
     return;
   }
   NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-  for (NSString* key in @[ kDesktopHostsKey, kPhoneHostsKey ]) {
-    NSMutableArray* hosts =
+  for (NSString* key in @[ kDesktopSitesKey, kPhoneSitesKey ]) {
+    NSMutableArray* sites =
         [[defaults arrayForKey:key] mutableCopy] ?: [NSMutableArray array];
-    [hosts removeObject:host];
-    BOOL listed = [key isEqualToString:kDesktopHostsKey] ? desktop : !desktop;
+    [sites removeObject:site];
+    BOOL listed = [key isEqualToString:kDesktopSitesKey] ? desktop : !desktop;
     if (listed) {
-      [hosts addObject:host];
+      [sites addObject:site];
     }
-    [defaults setObject:hosts forKey:key];
+    [defaults setObject:sites forKey:key];
   }
+  // (Up to .13 by hosts, where one of m.youtube.com could not be turned off:
+  // none of those is carried over.)
+  [defaults removeObjectForKey:@"VIDesktopHosts"];
+  [defaults removeObjectForKey:@"VIPhoneHosts"];
 }
 
 - (BOOL)adBlock {

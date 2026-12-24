@@ -35,10 +35,10 @@
 
 // Desktop pages for every site ("Desktop site by default").
 @property(nonatomic, assign) BOOL desktopByDefault;
-// Whether a site (by its host) gets its desktop pages: the menu's "Desktop
-// site", remembered per site, else the default.
-- (BOOL)desktopForHost:(NSString*)host;
-- (void)setDesktop:(BOOL)desktop forHost:(NSString*)host;
+// Whether a site (by its registrable domain) gets its desktop pages: the
+// menu's "Desktop site", remembered per site, else the default.
+- (BOOL)desktopForSite:(NSString*)site;
+- (void)setDesktop:(BOOL)desktop forSite:(NSString*)site;
 
 // The ad blocker (vi_ad_block.h): on for every site unless turned off for
 // all ("Block ads" in the settings) or for one (the menu's).

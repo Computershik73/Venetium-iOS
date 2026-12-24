@@ -1,0 +1,197 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/internal/partition_root_internal.h b/base/allocator/partition_allocator/src/partition_alloc/internal/partition_root_internal.h
+index e192d5fa..99f079d9 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/internal/partition_root_internal.h
++++ b/base/allocator/partition_allocator/src/partition_alloc/internal/partition_root_internal.h
+@@ -55,6 +55,12 @@ namespace partition_alloc {
+ 
+ namespace internal {
+ 
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++// Forgets the ends of super pages kept for a root's spans to come, as the root
++// goes. (partition_bucket.cc)
++void ForgetSuperPageTails(PartitionRoot* root);
++#endif
++
+ // We want this size to be big enough that we have time to start up other
+ // scripts _before_ we wrap around.
+ static constexpr size_t kAllocInfoSize = 1 << 24;
+@@ -1201,6 +1207,27 @@ PartitionRoot::InSlotMetadataPointerFromObjectForTesting(void* object) const {
+ PA_ALWAYS_INLINE uint16_t
+ PartitionRoot::SizeToBucketIndex(size_t size,
+                                  BucketDistribution bucket_distribution) {
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++  // A slot larger than this has its slot span to itself: the pages of it that
++  // are never touched cost address space alone. And a span stays its bucket's:
++  // with 4 or 8 buckets for each power of two, scripts, pictures and video
++  // frames, each of another size, left more of a 32-bit process's address space
++  // behind in empty spans than they were using. So there are two for each power
++  // of two (every fourth of the denser ones), and the largest of all.
++  constexpr size_t kMaxSizeOfAllBuckets = 32768;
++  if (size > kMaxSizeOfAllBuckets) {
++    constexpr size_t kFirst =
++        BucketIndexLookup::GetIndexForDenserBuckets(kMaxSizeOfAllBuckets);
++    const size_t index = BucketIndexLookup::GetIndexForDenserBuckets(size);
++    if (index >= BucketIndexLookup::kNumBuckets) {
++      return static_cast<uint16_t>(index);  // (Mapped directly.)
++    }
++    const size_t large = kFirst + (index - kFirst + 3) / 4 * 4;
++    return static_cast<uint16_t>(large < BucketIndexLookup::kNumBuckets
++                                     ? large
++                                     : BucketIndexLookup::kNumBuckets - 1);
++  }
++#endif
+   switch (bucket_distribution) {
+     case BucketDistribution::kNeutral:
+       return BucketIndexLookup::GetIndexForNeutralBuckets(size);
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+index ac5ee87d..fc00b068 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+@@ -4,8 +4,10 @@
+ 
+ #include "partition_alloc/partition_bucket.h"
+ 
++#include <array>
+ #include <cstdint>
+ #include <tuple>
++#include <utility>
+ 
+ #include "partition_alloc/address_pool_manager.h"
+ #include "partition_alloc/build_config.h"
+@@ -588,6 +590,76 @@ void PartitionBucket::Init(uint32_t new_slot_size) {
+   InitCanStoreRawSize();
+ }
+ 
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++namespace {
++
++// The ends of super pages that a slot span did not fit in, for shorter spans to
++// come: a fifth of the address space that the roots held was such ends, never
++// used, and a 32-bit process has none to spare. (Each is its root's alone, and
++// the root's lock is held wherever this one is taken.)
++struct SuperPageTail {
++  PartitionRoot* root = nullptr;  // (None: no end here.)
++  uintptr_t begin = 0;
++  uintptr_t end = 0;
++};
++
++constexpr size_t kMaxSuperPageTails = 64;
++
++struct SuperPageTails {
++  Lock lock;
++  std::array<SuperPageTail, kMaxSuperPageTails> tails PA_GUARDED_BY(lock);
++};
++
++SuperPageTails& GetSuperPageTails() {
++  PA_CONSTINIT static SuperPageTails tails;
++  return tails;
++}
++
++// Takes the shortest end of `root` with room for a span out of the table.
++SuperPageTail TakeSuperPageTail(PartitionRoot* root,
++                                size_t size,
++                                size_t alignment) {
++  SuperPageTails& all = GetSuperPageTails();
++  ScopedGuard guard(all.lock);
++  SuperPageTail* found = nullptr;
++  for (SuperPageTail& tail : all.tails) {
++    if (tail.root == root &&
++        base::bits::AlignUp(tail.begin, alignment) + size <= tail.end &&
++        (!found || tail.end - tail.begin < found->end - found->begin)) {
++      found = &tail;
++    }
++  }
++  return found ? std::exchange(*found, SuperPageTail()) : SuperPageTail();
++}
++
++// Puts one into the table, in place of the shortest there if there are too many.
++void KeepSuperPageTail(PartitionRoot* root, uintptr_t begin, uintptr_t end) {
++  SuperPageTails& all = GetSuperPageTails();
++  ScopedGuard guard(all.lock);
++  SuperPageTail* shortest = &all.tails[0];
++  for (SuperPageTail& tail : all.tails) {
++    if (tail.end - tail.begin < shortest->end - shortest->begin) {
++      shortest = &tail;
++    }
++  }
++  if (end - begin > shortest->end - shortest->begin) {
++    *shortest = {root, begin, end};
++  }
++}
++
++}  // namespace
++
++void ForgetSuperPageTails(PartitionRoot* root) {
++  SuperPageTails& all = GetSuperPageTails();
++  ScopedGuard guard(all.lock);
++  for (SuperPageTail& tail : all.tails) {
++    if (tail.root == root) {
++      tail = SuperPageTail();
++    }
++  }
++}
++#endif  // PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++
+ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
+     PartitionRoot* root,
+     AllocFlags flags,
+@@ -603,6 +675,19 @@ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
+   PA_DCHECK(slot_span_committed_size % SystemPageSize() == 0);
+   PA_DCHECK(slot_span_committed_size <= slot_span_reservation_size);
+ 
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++  // An earlier super page's end that has room takes the place of the root's next
++  // pages, for this span.
++  const SuperPageTail tail =
++      TakeSuperPageTail(root, slot_span_reservation_size, slot_span_alignment);
++  uintptr_t others_begin = root->next_partition_page_;
++  uintptr_t others_end = root->next_partition_page_end_;
++  if (tail.root) {
++    root->next_partition_page_ = tail.begin;
++    root->next_partition_page_end_ = tail.end;
++  }
++#endif
++
+   uintptr_t adjusted_next_partition_page =
+       base::bits::AlignUp(root->next_partition_page_, slot_span_alignment);
+   if (adjusted_next_partition_page + slot_span_reservation_size >
+@@ -617,6 +702,9 @@ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
+     if (!AllocNewSuperPage(root, flags)) {
+       return nullptr;
+     }
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++    KeepSuperPageTail(root, others_begin, others_end);
++#endif
+     // AllocNewSuperPage() updates root->next_partition_page_, re-query.
+     adjusted_next_partition_page =
+         base::bits::AlignUp(root->next_partition_page_, slot_span_alignment);
+@@ -665,6 +753,15 @@ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
+   // span.
+   PA_DCHECK(root->next_partition_page_ <= root->next_partition_page_end_);
+ 
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++  if (tail.root) {
++    KeepSuperPageTail(root, root->next_partition_page_,
++                      root->next_partition_page_end_);
++    root->next_partition_page_ = others_begin;
++    root->next_partition_page_end_ = others_end;
++  }
++#endif
++
+   return slot_span;
+ }
+ 
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_root.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_root.cc
+index 7602e855..83c0082a 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_root.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_root.cc
+@@ -867,6 +867,9 @@ void PartitionRoot::DestructForTesting()
+   // pages below, which we currently are not doing. So, we should only call
+   // this function on PartitionRoots without a thread cache.
+   PA_CHECK(!settings_.with_thread_cache);
++#if PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
++  internal::ForgetSuperPageTails(this);
++#endif
+   auto pool_handle = ChoosePool();
+ #if PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
+   // The pages managed by thread isolated pool will be free-ed at

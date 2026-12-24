@@ -1,0 +1,90 @@
+diff --git a/gpu/command_buffer/service/shared_image/shared_image_format_service_utils.cc b/gpu/command_buffer/service/shared_image/shared_image_format_service_utils.cc
+index 4e612e52..110ea326 100644
+--- a/gpu/command_buffer/service/shared_image/shared_image_format_service_utils.cc
++++ b/gpu/command_buffer/service/shared_image/shared_image_format_service_utils.cc
+@@ -8,6 +8,7 @@
+ #include "base/check_op.h"
+ #include "base/logging.h"
+ #include "base/notreached.h"
++#include "build/build_config.h"
+ #include "build/buildflag.h"
+ #include "components/viz/common/resources/shared_image_format_utils.h"
+ #include "gpu/command_buffer/service/feature_info.h"
+@@ -375,6 +376,20 @@ GLFormatDesc GLFormatCaps::ToGLFormatDesc(viz::SharedImageFormat format,
+     gl_format.storage_internal_format =
+         GetFallbackFormatIfNotSupported(gl_format.storage_internal_format);
+   }
++#if BUILDFLAG(IS_IOS)
++  // Venetium: the graphics of an A4, an SGX 535, have no textures of two
++  // channels (GL_EXT_texture_rg), and the colours of what the decoder gives are
++  // such a one: no picture was drawn there, the video stayed black. The planes
++  // are luminance there, and luminance with alpha, which OpenGL ES 2.0 has
++  // always had; ui/gl/egl_surface_io_surface.cc binds them so.
++  if (format == viz::MultiPlaneFormat::kNV12 && !ext_texture_rg_) {
++    gl_format.data_type = GL_UNSIGNED_BYTE;
++    gl_format.data_format = plane_index ? GL_LUMINANCE_ALPHA : GL_LUMINANCE;
++    gl_format.image_internal_format = gl_format.data_format;
++    gl_format.storage_internal_format =
++        plane_index ? GL_LUMINANCE8_ALPHA8_EXT : GL_LUMINANCE8_EXT;
++  }
++#endif
+   gl_format.target = GL_TEXTURE_2D;
+   return gl_format;
+ }
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/eagl/IOSurfaceSurfaceEAGL.mm b/third_party/angle/src/libANGLE/renderer/gl/eagl/IOSurfaceSurfaceEAGL.mm
+index 90312ef4..f31a7dfa 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/eagl/IOSurfaceSurfaceEAGL.mm
++++ b/third_party/angle/src/libANGLE/renderer/gl/eagl/IOSurfaceSurfaceEAGL.mm
+@@ -67,11 +67,14 @@ struct IOSurfaceFormatInfo
+ 
+ // What OpenGL ES 2.0 with EXT_texture_rg and APPLE_texture_format_BGRA8888 (an
+ // SGX's under iOS 5 and later) takes of an IOSurface: a video frame's planes
+-// (NV12's R8 and RG8) and BGRA.
++// (NV12's R8 and RG8) and BGRA. An SGX 535 (of an A4) has no EXT_texture_rg, and
++// the planes are luminance, and luminance with alpha there.
+ // clang-format off
+ static const IOSurfaceFormatInfo kIOSurfaceFormats[] = {
+     {GL_RED,      GL_UNSIGNED_BYTE, 1, GL_RED_EXT, GL_RED_EXT,  GL_UNSIGNED_BYTE},
+     {GL_RG,       GL_UNSIGNED_BYTE, 2, GL_RG_EXT,  GL_RG_EXT,   GL_UNSIGNED_BYTE},
++    {GL_LUMINANCE, GL_UNSIGNED_BYTE, 1, GL_LUMINANCE, GL_LUMINANCE, GL_UNSIGNED_BYTE},
++    {GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, 2, GL_LUMINANCE_ALPHA, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE},
+     {GL_RGB,      GL_UNSIGNED_BYTE, 4, GL_RGBA,    GL_BGRA_EXT, GL_UNSIGNED_BYTE},
+     {GL_BGRA_EXT, GL_UNSIGNED_BYTE, 4, GL_RGBA,    GL_BGRA_EXT, GL_UNSIGNED_BYTE},
+ };
+diff --git a/ui/gl/egl_surface_io_surface.cc b/ui/gl/egl_surface_io_surface.cc
+index 24948dfe..fcf7dbd3 100644
+--- a/ui/gl/egl_surface_io_surface.cc
++++ b/ui/gl/egl_surface_io_surface.cc
+@@ -6,8 +6,13 @@
+ 
+ #include "base/check_op.h"
+ #include "base/logging.h"
++#include "build/build_config.h"
+ #include "ui/gl/gl_bindings.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
++
+ // Enums for the EGL_ANGLE_iosurface_client_buffer extension
+ #define EGL_IOSURFACE_ANGLE 0x3454
+ #define EGL_IOSURFACE_PLANE_ANGLE 0x345A
+@@ -36,6 +41,18 @@ InternalFormatType SharedImageFormatToInternalFormatType(
+     return {GL_NONE, GL_NONE};
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  // (No GL_EXT_texture_rg there: GLFormatCaps::ToGLFormatDesc.)
++  if (base::ios::GetOldProcessor() == base::ios::OldProcessor::kA4) {
++    if (format == viz::SinglePlaneFormat::kR_8) {
++      return {GL_LUMINANCE, GL_UNSIGNED_BYTE};
++    }
++    if (format == viz::SinglePlaneFormat::kRG_88) {
++      return {GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE};
++    }
++  }
++#endif
++
+   if (format == viz::SinglePlaneFormat::kR_8) {
+     return {GL_RED, GL_UNSIGNED_BYTE};
+   } else if (format == viz::SinglePlaneFormat::kR_16) {

@@ -1,0 +1,216 @@
+diff --git a/media/base/supported_types.cc b/media/base/supported_types.cc
+index 8323b81f..c4cb61a3 100644
+--- a/media/base/supported_types.cc
++++ b/media/base/supported_types.cc
+@@ -38,6 +38,16 @@
+ #include "base/win/windows_version.h"
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++#include <math.h>
++
++#include <algorithm>
++#include <initializer_list>
++#include <string>
++
++#include "base/system/sys_info.h"
++#endif
++
+ namespace media {
+ 
+ namespace {
+@@ -413,6 +423,51 @@ bool IsEncoderAv1BuiltInVideoType(const VideoType& type) {
+ 
+ }  // namespace
+ 
++#if BUILDFLAG(IS_IOS)
++namespace {
++
++constexpr double kMacroblocksOf720p = 80 * 45;
++constexpr double kMacroblocksOf1080p = 120 * 68;
++
++// The macroblocks (16 by 16 pixels) a second the device's decoder takes.
++double DeviceMacroblocksPerSecond() {
++  static const double macroblocks = [] {
++    const std::string model = base::SysInfo::HardwareModelName();
++    auto is_any_of = [&model](std::initializer_list<const char*> families) {
++      return std::ranges::any_of(families, [&model](const char* family) {
++        return model.starts_with(family);
++      });
++    };
++    // The A4 and what was before it.
++    if (is_any_of({"iPhone2,", "iPhone3,", "iPod3,", "iPod4,", "iPad1,"})) {
++      return kMacroblocksOf720p * 30;
++    }
++    // The A5 of telephones, at 800 MHz; an iPad's, at 1 GHz, plays 1080p at 60
++    // frames a second.
++    if (is_any_of({"iPhone4,", "iPod5,"})) {
++      return kMacroblocksOf1080p * 30;
++    }
++    return kMacroblocksOf1080p * 60;
++  }();
++  return macroblocks;
++}
++
++}  // namespace
++
++bool IsVideoWithinDeviceLimits(double width, double height, double frame_rate) {
++  const double long_side = std::max(width, height);
++  const double short_side = std::min(width, height);
++  if (long_side > 1920 || short_side > 1088 || frame_rate > 62) {
++    return false;
++  }
++  // (Some give a rate a little above the one meant.)
++  constexpr double kTolerance = 1.05;
++  return ceil(width / 16) * ceil(height / 16) *
++             (frame_rate > 0 ? frame_rate : 30) <=
++         DeviceMacroblocksPerSecond() * kTolerance;
++}
++#endif
++
+ bool IsDecoderSupportedAudioType(const AudioType& type) {
+   if (auto* media_client = GetMediaClient())
+     return media_client->IsDecoderSupportedAudioType(type);
+diff --git a/media/base/supported_types.h b/media/base/supported_types.h
+index 1b81a152..c65d5e26 100644
+--- a/media/base/supported_types.h
++++ b/media/base/supported_types.h
+@@ -6,6 +6,7 @@
+ #define MEDIA_BASE_SUPPORTED_TYPES_H_
+ 
+ #include "base/containers/flat_set.h"
++#include "build/build_config.h"
+ #include "media/base/media_export.h"
+ #include "media/base/media_types.h"
+ 
+@@ -58,6 +59,16 @@ MEDIA_EXPORT void UpdateDefaultDecoderSupportedAudioTypes(
+ MEDIA_EXPORT void UpdateDefaultEncoderSupportedVideoProfiles(
+     const base::flat_set<VideoCodecProfile>& profiles);
+ 
++#if BUILDFLAG(IS_IOS)
++// Whether the device's video decoder keeps up with pictures of `width` by
++// `height` at `frame_rate` a second (0: not known, not looked at). It decodes
++// more than that too, only late: this is for a page that asks before it
++// chooses.
++MEDIA_EXPORT bool IsVideoWithinDeviceLimits(double width,
++                                            double height,
++                                            double frame_rate);
++#endif
++
+ }  // namespace media
+ 
+ #endif  // MEDIA_BASE_SUPPORTED_TYPES_H_
+diff --git a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+index 8d900f22..1a87c2d8 100644
+--- a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
++++ b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+@@ -14,6 +14,7 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "build/build_config.h"
+ #include "media/base/media_switches.h"
+ #include "media/base/media_util.h"
+ #include "media/base/mime_util.h"
+@@ -1353,6 +1354,18 @@ void MediaCapabilities::GetPerfInfo(
+   }
+ 
+   const VideoConfiguration* video_config = decoding_config->video();
++#if BUILDFLAG(IS_IOS)
++  if (!media::IsVideoWithinDeviceLimits(video_config->width(),
++                                        video_config->height(),
++                                        video_config->framerate())) {
++    MediaCapabilitiesDecodingInfo* info = CreateDecodingInfoWith(true);
++    info->setSmooth(false);
++    info->setPowerEfficient(false);
++    info->setKeySystemAccess(access);
++    resolver->Resolve(info);
++    return;
++  }
++#endif
+   String key_system = "";
+   bool use_hw_secure_codecs = false;
+ 
+diff --git a/third_party/blink/renderer/modules/mediasource/media_source.cc b/third_party/blink/renderer/modules/mediasource/media_source.cc
+index 7d28a767..fc5a1666 100644
+--- a/third_party/blink/renderer/modules/mediasource/media_source.cc
++++ b/third_party/blink/renderer/modules/mediasource/media_source.cc
+@@ -5,13 +5,17 @@
+ #include "third_party/blink/renderer/modules/mediasource/media_source.h"
+ 
+ #include <memory>
++#include <optional>
++#include <string>
+ #include <tuple>
++#include <vector>
+ 
+ #include "base/feature_list.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/strings/to_string.h"
++#include "build/build_config.h"
+ #include "media/base/audio_decoder_config.h"
+ #include "media/base/logging_override_if_enabled.h"
+ #include "media/base/media_switches.h"
+@@ -52,6 +56,7 @@
+ #include "third_party/blink/renderer/platform/network/mime/content_type.h"
+ #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+ #include "third_party/perfetto/include/perfetto/tracing/track.h"
+ 
+@@ -505,6 +510,42 @@ void MediaSource::OnReadyStateChange(const ReadyState old_state,
+   ScheduleEvent(event_type_names::kSourceclose);
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++namespace {
++
++// A player may ask of each format with the type's parameters "width", "height"
++// and "framerate" (YouTube's does, once it has seen a width of 99999 refused):
++// no for a format the device's decoder does not keep up with, which it then
++// does not offer. A type without them is answered by its codec alone, and
++// addSourceBuffer() takes any.
++bool IsWithinDeviceLimits(const String& type) {
++  const ContentType content_type(type);
++  auto number = [&content_type](const char* name) {
++    return StringToDouble(content_type.Parameter(name)).value_or(0);
++  };
++  const double width = number("width");
++  const double height = number("height");
++  double frame_rate = number("framerate");
++  if (width > 0 && height > 0 && !(frame_rate > 0)) {
++    // By the level: 3.2 and from 4.2 on are for more than 30 frames a second.
++    std::vector<std::string> codecs;
++    media::SplitCodecs(content_type.Parameter("codecs").Ascii(), &codecs);
++    for (const std::string& codec : codecs) {
++      std::optional<media::VideoType> video = media::ParseVideoCodecString(
++          content_type.GetType().Ascii(), codec,
++          /*allow_ambiguous_matches=*/false);
++      if (video && video->codec == media::VideoCodec::kH264 &&
++          (video->level == 32 || video->level >= 42)) {
++        frame_rate = 60;
++      }
++    }
++  }
++  return media::IsVideoWithinDeviceLimits(width, height, frame_rate);
++}
++
++}  // namespace
++#endif
++
+ bool MediaSource::IsUpdating() const {
+   // Return true if any member of |m_sourceBuffers| is updating.
+   for (unsigned i = 0; i < source_buffers_->length(); ++i) {
+@@ -520,6 +561,9 @@ bool MediaSource::isTypeSupported(ExecutionContext* context,
+                                   const String& type) {
+   bool result = IsTypeSupportedInternal(
+       context, type, true /* Require fully specified mime and codecs */);
++#if BUILDFLAG(IS_IOS)
++  result = result && IsWithinDeviceLimits(type);
++#endif
+   DVLOG(2) << __func__ << "(" << type << ") -> " << base::ToString(result);
+   return result;
+ }

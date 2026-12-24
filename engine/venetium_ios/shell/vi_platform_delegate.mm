@@ -50,7 +50,11 @@
 #include "content/shell/browser/shell.h"
 #include "content/shell/browser/shell_content_browser_client.h"
 #include "content/shell/browser/shell_file_select_helper.h"
+#include "partition_alloc/partition_root.h"
+#include "partition_alloc/partition_stats.h"
+#include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
 #include "services/device/public/mojom/screen_orientation_lock_types.mojom.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
@@ -261,6 +265,73 @@ void LogAddressSpace() {
   }
 }
 
+// What PartitionAlloc holds of the address space, by the size of what is
+// allocated: its pages of 2 MB are never given back, and a run of pages within
+// one that was once for a size stays that size's.
+class PartitionReport : public partition_alloc::PartitionStatsDumper {
+ public:
+  void Report(const char* name, partition_alloc::PartitionRoot* root) {
+    if (!root) {
+      return;
+    }
+    root->DumpStats(name, /*is_light_dump=*/false,
+                    /*populate_discardable_bytes=*/false, this);
+    LOG(ERROR) << "vi: partition " << name << ":" << totals_.str()
+               << "; by size, KB of address:runs full/in use/empty/given back:"
+               << buckets_.str();
+    totals_.str("");
+    buckets_.str("");
+  }
+
+  void PartitionDumpTotals(
+      const char*,
+      const partition_alloc::PartitionMemoryStats* stats) override {
+    totals_ << " " << stats->total_mmapped_bytes / 1024 << " KB of address, "
+            << stats->total_committed_bytes / 1024 << " KB committed ("
+            << stats->max_committed_bytes / 1024 << " at most), "
+            << stats->total_allocated_bytes / 1024 << " KB allocated";
+  }
+
+  void PartitionsDumpBucketStats(
+      const char*,
+      const partition_alloc::PartitionBucketMemoryStats* stats) override {
+    if (stats->is_direct_map) {
+      buckets_ << " [alone " << stats->bucket_slot_size / 1024 << "]";
+      return;
+    }
+    const size_t runs = stats->num_full_slot_spans +
+                        stats->num_active_slot_spans +
+                        stats->num_empty_slot_spans +
+                        stats->num_decommitted_slot_spans;
+    const size_t address = runs * stats->allocated_slot_span_size;
+    if (address < 256 * 1024) {
+      return;
+    }
+    buckets_ << " " << stats->bucket_slot_size << "=" << address / 1024 << ":"
+             << stats->num_full_slot_spans << "/"
+             << stats->num_active_slot_spans << "/"
+             << stats->num_empty_slot_spans << "/"
+             << stats->num_decommitted_slot_spans;
+  }
+
+ private:
+  std::ostringstream totals_;
+  std::ostringstream buckets_;
+};
+
+void LogPartitions() {
+  PartitionReport report;
+  report.Report("malloc",
+                allocator_shim::internal::PartitionAllocMalloc::Allocator());
+  report.Report(
+      "malloc, before it was set up",
+      allocator_shim::internal::PartitionAllocMalloc::OriginalAllocator());
+  report.Report("buffer", blink::Partitions::BufferPartition());
+  if (blink::Partitions::ArrayBufferPartitionInitialized()) {
+    report.Report("array_buffer", blink::Partitions::ArrayBufferPartition());
+  }
+}
+
 void LogThreads(const char* why) {
   LOG(ERROR) << "vi: threads, " << why << "; slide 0x" << std::hex
              << _dyld_get_image_vmaddr_slide(0);
@@ -276,6 +347,7 @@ void LogThreads(const char* why) {
                << basic.virtual_size / (1024 * 1024) << " MB";
   }
   LogAddressSpace();
+  LogPartitions();
   thread_act_array_t threads = nullptr;
   mach_msg_type_number_t thread_count = 0;
   if (task_threads(mach_task_self(), &threads, &thread_count) !=
@@ -365,6 +437,13 @@ void LogThreads(const char* why) {
 // renderInContext: does not draw: the screen's own image (UIKit's, iOS 7's
 // or iOS 3 to 6's) where there is one.
 UIImage* ScreenImage() {
+  // (iOS 7 raises an exception, the app's end, for one taken in the
+  // background.)
+  if ([UIApplication sharedApplication].applicationState ==
+      UIApplicationStateBackground) {
+    LOG(WARNING) << "vi: no snapshot in the background";
+    return nil;
+  }
   using CreateScreenUIImage = UIImage* (*)();
   if (auto create = reinterpret_cast<CreateScreenUIImage>(
           dlsym(RTLD_DEFAULT, "_UICreateScreenUIImage"))) {
