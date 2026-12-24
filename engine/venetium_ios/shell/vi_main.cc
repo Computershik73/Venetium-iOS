@@ -42,7 +42,7 @@ extern "C" int ContentAppMain(int argc, const char** argv);
 
 // How much less important than the page's a thread is for iOS before 8, by its
 // class (compat/libsystem.c).
-extern "C" int vi_thread_importance[3];
+extern "C" int vi_thread_importance[4];
 
 // The last of the code the linker's order file puts first
 // (ReadHotCodeAhead(), below).
@@ -1165,10 +1165,10 @@ int main(int argc, char** argv) {
         if (sw.rfind("--", 0) == 0) {
           extra_switches.push_back(sw);
         }
-        // (0,0,0: all threads equal.)
-        sscanf(sw.c_str(), "--vi-thread-importance=%d,%d,%d",
+        // (0,0,0,0: all threads equal.)
+        sscanf(sw.c_str(), "--vi-thread-importance=%d,%d,%d,%d",
                &vi_thread_importance[0], &vi_thread_importance[1],
-               &vi_thread_importance[2]);
+               &vi_thread_importance[2], &vi_thread_importance[3]);
       }
       fclose(file);
     }

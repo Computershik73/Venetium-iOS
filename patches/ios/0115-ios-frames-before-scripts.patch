@@ -1,0 +1,186 @@
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index 552f725..924a690 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -307,6 +307,21 @@ bool PlatformThreadBase::CanChangeThreadType(ThreadType from, ThreadType to) {
+   return true;
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++namespace {
++constinit thread_local int g_less_urgent_by = 0;
++}  // namespace
++
++// Venetium: has the current thread be less urgent than others of its type, by 0
++// to 15. The page's thread is of the type of those that show frames
++// (kPresentation), and took turns with them as their equal: a video lost frames
++// while a site's scripts ran. (Declared by its caller; from the next change of
++// the thread's type on.)
++BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps) {
++  g_less_urgent_by = steps;
++}
++#endif
++
+ namespace internal {
+ 
+ void SetCurrentThreadTypeImpl(ThreadType thread_type,
+@@ -314,7 +329,11 @@ void SetCurrentThreadTypeImpl(ThreadType thread_type,
+   std::optional<qos_class_t> qos_class = ThreadTypeToQoSClass(thread_type);
+ 
+   if (qos_class) {
++#if BUILDFLAG(IS_IOS)
++    pthread_set_qos_class_self_np(*qos_class, -g_less_urgent_by);
++#else
+     pthread_set_qos_class_self_np(*qos_class, 0);
++#endif
+   } else {
+     CHECK_EQ(thread_type, ThreadType::kRealtimeAudio);
+     SetPriorityRealtimeAudio(GetCurrentThreadRealtimePeriod());
+diff --git a/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm b/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
+index 3be231b..d68a48b 100644
+--- a/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
++++ b/components/viz/common/frame_sinks/external_begin_frame_source_ios.mm
+@@ -11,6 +11,7 @@
+ #include <cmath>
+ 
+ #include "base/apple/mach_logging.h"
++#include "base/command_line.h"
+ #include "base/logging.h"
+ #include "base/numerics/checked_math.h"
+ #include "components/viz/common/frame_sinks/begin_frame_args.h"
+@@ -144,7 +145,12 @@ NSInteger GetFrameIntervalAt60Hz(float refresh_rate) {
+   }
+ 
+   DCHECK_GE(interval, base::TimeDelta());
+-  const float refresh_rate = 1 / interval.InSecondsF();
++  float refresh_rate = 1 / interval.InSecondsF();
++  // Venetium: (for trying on a device whether a video of 30 frames a second
++  // loses fewer of them with 60 beats)
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("vi-all-beats")) {
++    refresh_rate = _maximumRefreshRate;
++  }
+ 
+   if (_preferredRefreshRate != refresh_rate) {
+     // The preferred refresh rate mustn't exceed the maximum one. The floating
+diff --git a/components/viz/service/display_embedder/skia_output_device_gl.cc b/components/viz/service/display_embedder/skia_output_device_gl.cc
+index 5000ec1..aef3bd8 100644
+--- a/components/viz/service/display_embedder/skia_output_device_gl.cc
++++ b/components/viz/service/display_embedder/skia_output_device_gl.cc
+@@ -7,10 +7,12 @@
+ #include <tuple>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/debug/alias.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/notreached.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+ #include "gpu/command_buffer/service/feature_info.h"
+@@ -114,6 +116,17 @@ SkiaOutputDeviceGL::SkiaOutputDeviceGL(
+   }
+   capabilities_.pending_swap_params.max_pending_swaps =
+       gl_surface_->GetBufferCount() - 1;
++#if BUILDFLAG(IS_IOS)
++  // Venetium: (for trying on a device how many frames may wait to be shown)
++  int most_swaps = 0;
++  if (base::StringToInt(
++          base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++              "vi-pending-swaps"),
++          &most_swaps) &&
++      most_swaps > 0) {
++    capabilities_.pending_swap_params.max_pending_swaps = most_swaps;
++  }
++#endif
+ #if BUILDFLAG(IS_ANDROID)
+   // TODO(weiliangc): This capability is used to check whether we should do
+   // overlay. Since currently none of the other overlay system is implemented,
+diff --git a/content/renderer/in_process_renderer_thread.cc b/content/renderer/in_process_renderer_thread.cc
+index 7e89361..c4093d3 100644
+--- a/content/renderer/in_process_renderer_thread.cc
++++ b/content/renderer/in_process_renderer_thread.cc
+@@ -19,6 +19,13 @@
+ #include "base/android/jni_android.h"
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++namespace base {
++// Venetium: base/threading/platform_thread_apple.mm.
++BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps);
++}  // namespace base
++#endif
++
+ namespace content {
+ 
+ InProcessRendererThread::InProcessRendererThread(
+@@ -67,6 +74,11 @@ void InProcessRendererThread::ThreadDelegate::BindToCurrentThread() {
+   // InProcessRendererThread doesn't support being restarted.
+   DCHECK(!web_thread_scheduler_);
+ 
++#if BUILDFLAG(IS_IOS)
++  // Venetium: scripts wait for frames, not frames for scripts.
++  base::SetCurrentThreadLessUrgentBy(4);
++#endif
++
+   // In single-process mode, we never enter the sandbox, so run the post-sandbox
+   // code now.
+   content::ContentRendererClient* client = GetContentClient()->renderer();
+diff --git a/media/gpu/mac/video_toolbox_video_decoder.cc b/media/gpu/mac/video_toolbox_video_decoder.cc
+index 81cedc4..220ff84 100644
+--- a/media/gpu/mac/video_toolbox_video_decoder.cc
++++ b/media/gpu/mac/video_toolbox_video_decoder.cc
+@@ -19,6 +19,8 @@
+ #include "base/logging.h"
+ #include "base/memory/scoped_policy.h"
+ #include "base/task/bind_post_task.h"
++#include "base/threading/platform_thread.h"
++#include "build/build_config.h"
+ #include "media/base/decoder_status.h"
+ #include "media/base/media_log.h"
+ #include "media/base/media_switches.h"
+@@ -218,6 +220,12 @@ void VideoToolboxVideoDecoder::Initialize(const VideoDecoderConfig& config,
+     return;
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  // Venetium: a picture that is late is not shown, so what decodes them is as
++  // urgent as what shows them, and more than a page's scripts.
++  base::PlatformThread::SetCurrentThreadType(base::ThreadType::kPresentation);
++#endif
++
+   // If this is a reconfiguration, drop in-flight outputs.
+   if (accelerator_) {
+     ResetInternal(DecoderStatus::Codes::kAborted);
+@@ -375,6 +383,15 @@ void VideoToolboxVideoDecoder::ResetInternal(DecoderStatus status) {
+   // Drop in-flight conversions.
+   converter_weak_this_factory_.InvalidateWeakPtrs();
+   num_conversions_ = 0;
++
++#if BUILDFLAG(IS_IOS)
++  // (The next session has surfaces of its own.)
++  if (converter_) {
++    gpu_task_runner_->PostTask(
++        FROM_HERE,
++        base::BindOnce(&VideoToolboxFrameConverter::ForgetImages, converter_));
++  }
++#endif
+ }
+ 
+ void VideoToolboxVideoDecoder::ReleaseDecodeCallbacks() {
+diff --git a/ui/gl/gl_surface_presentation_helper.cc b/ui/gl/gl_surface_presentation_helper.cc
+index 45c4da5..61fce9c 100644
+--- a/ui/gl/gl_surface_presentation_helper.cc
++++ b/ui/gl/gl_surface_presentation_helper.cc
+@@ -215,7 +215,9 @@ void GLSurfacePresentationHelper::OnMakeCurrent(GLContext* context,
+ 
+ // https://crbug.com/854298 : disable GLFence on Android as they seem to cause
+ // issues on some devices.
+-#if !BUILDFLAG(IS_ANDROID)
++// Venetium: nor on iOS, where a fence after each frame is one more submission to
++// the kernel, half a millisecond of an iPad 2's processor.
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+   gl_fence_supported_ = GLFence::IsSupported();
+ #endif
+ }

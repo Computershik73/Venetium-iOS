@@ -402,18 +402,26 @@ VI_HIDDEN int CCRandomGenerateBytes(void* bytes, size_t count) {
 // GPU's the highest, those of base's pool the class of the task they run.
 // Before iOS 8 there are none, and what was meant for the background took
 // turns with the page as its equal. What the kernel has there is a thread's
-// importance, a number it adds to the priority: the classes below the highest
-// are less important here, and none is more (the system's own threads are to
-// show what ours have drawn). The kernel lowers a thread that has had the
+// importance, a number it adds to the priority. The highest class has a little
+// more than any thread is made with: what decodes, composes and shows a frame
+// works for a few milliseconds and has to get them at once, with a site's
+// scripts at work on both cores or not. The page's own thread, of the same class
+// but less urgent by 4 (base's SetCurrentThreadLessUrgentBy()), is at 0, and
+// the other classes are below. The kernel lowers a thread that has had the
 // processor for long as well, so the least important get their turns.
 
-// What user-initiated, utility and background are less by (vi_main.cc has
-// others from the flags file, for trying them on a device).
-VI_HIDDEN int vi_thread_importance[3] = {-4, -12, -20};
+// What user-initiated, utility and background are less by, and user-interactive
+// is more (vi_main.cc has others from the flags file, for trying them on a
+// device; the last as 0: the page is the frames' equal).
+VI_HIDDEN int vi_thread_importance[4] = {-4, -12, -20, 4};
 
-static integer_t ImportanceOf(unsigned int qos) {
-  if (qos >= QOS_CLASS_USER_INTERACTIVE || qos < QOS_CLASS_BACKGROUND) {
+static integer_t ImportanceOf(unsigned int qos, int priority) {
+  if (qos < QOS_CLASS_BACKGROUND) {
     return 0;
+  }
+  if (qos >= QOS_CLASS_USER_INTERACTIVE) {
+    const integer_t importance = vi_thread_importance[3] + priority;
+    return importance > 0 ? importance : 0;
   }
   return vi_thread_importance[qos >= QOS_CLASS_DEFAULT   ? 0
                               : qos >= QOS_CLASS_UTILITY ? 1
@@ -437,7 +445,8 @@ VI_HIDDEN int pthread_set_qos_class_self_np(qos_class_t qos, int priority) {
     }
     return real_(qos, priority);
   }
-  SetImportance(pthread_mach_thread_np(pthread_self()), ImportanceOf(qos));
+  SetImportance(pthread_mach_thread_np(pthread_self()),
+                ImportanceOf(qos, priority));
   return 0;
 }
 
@@ -468,7 +477,7 @@ pthread_override_qos_class_start_np(pthread_t thread,
   thread_precedence_policy_data_t now;
   mach_msg_type_number_t count = THREAD_PRECEDENCE_POLICY_COUNT;
   boolean_t get_default = FALSE;
-  integer_t importance = ImportanceOf(qos);
+  integer_t importance = ImportanceOf(qos, priority);
   if (thread_policy_get(port, THREAD_PRECEDENCE_POLICY, (thread_policy_t)&now,
                         &count, &get_default) != KERN_SUCCESS ||
       now.importance >= importance) {

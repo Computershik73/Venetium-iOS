@@ -1,0 +1,245 @@
+diff --git a/base/memory/platform_shared_memory_region_apple.cc b/base/memory/platform_shared_memory_region_apple.cc
+index 7feda99..2010a31 100644
+--- a/base/memory/platform_shared_memory_region_apple.cc
++++ b/base/memory/platform_shared_memory_region_apple.cc
+@@ -164,9 +164,19 @@ PlatformSharedMemoryRegion::CheckPlatformHandlePermissionsCorrespondToMode(
+     Mode mode,
+     size_t size) {
+   vm_address_t temp_addr = 0;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium: the last page tells as much as all of them. A picture of 12
++  // megapixels is 48 MB, and where there was no such gap in the addresses left
++  // for the moment of the check, the app ended (its caller takes a failure for
++  // an attack).
++  const memory_object_offset_t offset = trunc_page(size - 1);
++  size = vm_page_size;
++#else
++  const memory_object_offset_t offset = 0;
++#endif
+   kern_return_t kr =
+       vm_map(mach_task_self(), &temp_addr, size, 0, VM_FLAGS_ANYWHERE, handle,
+-             0, FALSE, VM_PROT_READ | VM_PROT_WRITE,
++             offset, FALSE, VM_PROT_READ | VM_PROT_WRITE,
+              VM_PROT_READ | VM_PROT_WRITE, VM_INHERIT_NONE);
+   if (kr == KERN_SUCCESS) {
+     kern_return_t kr_deallocate =
+diff --git a/base/memory/shared_memory_mapper.cc b/base/memory/shared_memory_mapper.cc
+index 05f7f0c..849ef8e 100644
+--- a/base/memory/shared_memory_mapper.cc
++++ b/base/memory/shared_memory_mapper.cc
+@@ -5,13 +5,148 @@
+ #include "base/memory/shared_memory_mapper.h"
+ 
+ #include "base/memory/platform_shared_memory_mapper.h"
++#include "build/build_config.h"
++
++// Venetium: on 32-bit iOS, and on 32-bit Linux for the tests.
++#if defined(ARCH_CPU_32_BITS) && (BUILDFLAG(IS_IOS) || BUILDFLAG(IS_LINUX))
++#define VI_ONE_MAPPING_FOR_ALL 1
++
++#include <algorithm>
++#include <utility>
++#include <vector>
++
++#include "base/compiler_specific.h"
++#include "base/no_destructor.h"
++#include "base/synchronization/lock.h"
++#include "base/thread_annotations.h"
++
++#if BUILDFLAG(IS_APPLE)
++#include <mach/mach.h>
++#else
++#include <sys/stat.h>
++#endif
++#endif
+ 
+ namespace base {
+ 
++#if defined(VI_ONE_MAPPING_FOR_ALL)
++namespace {
++
++// Browser, page and GPU are one process there. Each side of a data pipe, of a
++// picture or a buffer had a mapping of its own, as in processes of their own:
++// the memory was one, but it took its addresses twice, 80 MB of the gigabyte
++// that a 32-bit process of iOS has, on a news site. Who asks for a region that
++// is mapped already gets the same mapping; the last to unmap it does so.
++class OneMappingForAll : public SharedMemoryMapper {
++ public:
++  std::optional<span<uint8_t>> Map(subtle::PlatformSharedMemoryHandle handle,
++                                   bool write_allowed,
++                                   uint64_t offset,
++                                   size_t size) override {
++    Region region;
++    if (!GetRegion(handle, region)) {
++      return platform_.Map(handle, write_allowed, offset, size);
++    }
++    AutoLock hold(lock_);
++    for (Mapping& mapping : mappings_) {
++      if (mapping.region == region && mapping.offset == offset &&
++          mapping.size >= size && mapping.write_allowed == write_allowed) {
++        ++mapping.users;
++        // SAFETY: that many bytes are mapped there.
++        return UNSAFE_BUFFERS(
++            span(reinterpret_cast<uint8_t*>(mapping.address), size));
++      }
++    }
++    std::optional<span<uint8_t>> made =
++        platform_.Map(handle, write_allowed, offset, size);
++    if (made && Hold(region)) {
++      mappings_.push_back({region, reinterpret_cast<uintptr_t>(made->data()),
++                           size, offset, write_allowed, 1});
++    }
++    return made;
++  }
++
++  void Unmap(span<uint8_t> memory) override {
++    {
++      AutoLock hold(lock_);
++      const auto mapping = std::ranges::find(
++          mappings_, reinterpret_cast<uintptr_t>(memory.data()),
++          &Mapping::address);
++      if (mapping != mappings_.end()) {
++        if (--mapping->users > 0) {
++          return;
++        }
++        // SAFETY: as many bytes as were mapped (this user may know of fewer).
++        memory = UNSAFE_BUFFERS(span(memory.data(), mapping->size));
++        LetGo(mapping->region);
++        *mapping = mappings_.back();
++        mappings_.pop_back();
++      }
++    }
++    // (Off the list before its addresses are free, for they may be the next
++    // mapping's at once.)
++    platform_.Unmap(memory);
++  }
++
++ private:
++#if BUILDFLAG(IS_APPLE)
++  // The name of the region's port. A reference of our own keeps the name from
++  // being another region's while the mapping is in use.
++  using Region = mach_port_t;
++  static bool GetRegion(subtle::PlatformSharedMemoryHandle handle,
++                        Region& region) {
++    region = handle;
++    return true;
++  }
++  static bool Hold(Region region) {
++    return mach_port_mod_refs(mach_task_self(), region, MACH_PORT_RIGHT_SEND,
++                              1) == KERN_SUCCESS;
++  }
++  static void LetGo(Region region) {
++    mach_port_mod_refs(mach_task_self(), region, MACH_PORT_RIGHT_SEND, -1);
++  }
++#else
++  // The file's number: the mapping keeps the file.
++  using Region = std::pair<dev_t, ino_t>;
++  static bool GetRegion(const subtle::PlatformSharedMemoryHandle& handle,
++                        Region& region) {
++    struct stat file;
++    if (fstat(handle.fd, &file) != 0) {
++      return false;
++    }
++    region = {file.st_dev, file.st_ino};
++    return true;
++  }
++  static bool Hold(const Region&) { return true; }
++  static void LetGo(const Region&) {}
++#endif
++
++  struct Mapping {
++    Region region;
++    uintptr_t address;
++    size_t size;
++    uint64_t offset;
++    bool write_allowed;
++    int users;
++  };
++
++  PlatformSharedMemoryMapper platform_;
++  Lock lock_;
++  std::vector<Mapping> mappings_ GUARDED_BY(lock_);
++};
++
++}  // namespace
++#endif
++
+ // static
+ SharedMemoryMapper* SharedMemoryMapper::GetDefaultInstance() {
++#if defined(VI_ONE_MAPPING_FOR_ALL)
++  static NoDestructor<OneMappingForAll> instance;
++  return instance.get();
++#else
+   static PlatformSharedMemoryMapper instance;
+   return &instance;
++#endif
+ }
+ 
+ }  // namespace base
+diff --git a/base/memory/shared_memory_tracker.cc b/base/memory/shared_memory_tracker.cc
+index c6c3eb4..592205f 100644
+--- a/base/memory/shared_memory_tracker.cc
++++ b/base/memory/shared_memory_tracker.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "base/memory/shared_memory_tracker.h"
+ 
++#include <algorithm>
+ #include <optional>
+ 
+ #include "base/check.h"
+@@ -50,7 +51,6 @@ SharedMemoryTracker::GetOrCreateSharedMemoryDump(
+ void SharedMemoryTracker::IncrementMemoryUsage(
+     const SharedMemoryMapping& mapping) {
+   AutoLock hold(usages_lock_);
+-  DCHECK(usages_.find(mapping.mapped_memory().data()) == usages_.end());
+   usages_.emplace(mapping.mapped_memory().data(),
+                   UsageInfo(mapping.mapped_memory().size(), mapping.guid()));
+ }
+@@ -58,8 +58,13 @@ void SharedMemoryTracker::IncrementMemoryUsage(
+ void SharedMemoryTracker::DecrementMemoryUsage(
+     const SharedMemoryMapping& mapping) {
+   AutoLock hold(usages_lock_);
+-  const auto it = usages_.find(mapping.mapped_memory().data());
+-  CHECK(it != usages_.end());
++  const auto [begin, end] =
++      usages_.equal_range(mapping.mapped_memory().data());
++  const auto it = std::find_if(begin, end, [&mapping](const auto& usage) {
++    return usage.second.mapped_size == mapping.mapped_memory().size() &&
++           usage.second.mapped_id == mapping.guid();
++  });
++  CHECK(it != end);
+   usages_.erase(it);
+ }
+ 
+diff --git a/base/memory/shared_memory_tracker.h b/base/memory/shared_memory_tracker.h
+index 45d88e3..40343a7 100644
+--- a/base/memory/shared_memory_tracker.h
++++ b/base/memory/shared_memory_tracker.h
+@@ -75,7 +75,8 @@ class BASE_EXPORT SharedMemoryTracker : public trace_event::MemoryDumpProvider {
+   };
+ 
+   Lock usages_lock_;
+-  std::map<void*, UsageInfo> usages_ GUARDED_BY(usages_lock_);
++  // (Venetium: a mapping may have several users, see shared_memory_mapper.cc.)
++  std::multimap<void*, UsageInfo> usages_ GUARDED_BY(usages_lock_);
+ };
+ 
+ }  // namespace base
+diff --git a/services/network/public/cpp/loading_params.cc b/services/network/public/cpp/loading_params.cc
+index f9a80f8..029e5c3 100644
+--- a/services/network/public/cpp/loading_params.cc
++++ b/services/network/public/cpp/loading_params.cc
+@@ -13,7 +13,12 @@ namespace network {
+ namespace {
+ 
+ // The default Mojo ring buffer size, used to send the content body.
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// (Venetium: 80 of them at a time on a news site, with 1 MB in them in all.)
++constexpr uint32_t kDefaultDataPipeAllocationSize = 256 * 1024;
++#else
+ constexpr uint32_t kDefaultDataPipeAllocationSize = 512 * 1024;
++#endif
+ 
+ // The larger ring buffer size, used primarily for network::URLLoader loads.
+ // This value was optimized via Finch: see crbug.com/1041006.

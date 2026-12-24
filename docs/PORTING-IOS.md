@@ -343,8 +343,14 @@ the content layer) as one executable, `Venetium`:
   (ANGLE's IOSurface pbuffers on EAGL: `texImageIOSurface:` into an R8 and an
   RG8 plane), and without a color space written on each, which only Apple's
   own compositor would read (a sixth of the GPU thread's time with
-  1920x1080). Only unsandboxed, as installed from the .deb (below); the
-  .ipa's sandbox denies the decoder, and FFmpeg decodes there;
+  1920x1080). The decoder writes into the same ten or so surfaces in turn, and
+  the textures of each stay, as in CoreVideo's own cache of textures: made
+  anew for each frame, they had the kernel map 3 MB for the GPU and unmap them
+  30 or 60 times a second, a third of what the GPU's thread did
+  (media/gpu/mac/video_toolbox_frame_converter.cc; the log says how many
+  surfaces a video goes round; `--vi-new-video-images` for the old way). Only
+  unsandboxed, as installed from the .deb (below); the .ipa's sandbox denies
+  the decoder, and FFmpeg decodes there;
 - while only a video changes, viz asks for the screen's frames at the video's
   rate (30 of 60 for 30 a second), which halves the work around each of its
   frames. A display link before iOS 10 fires at each 1st, 2nd, 3rd… frame of
@@ -464,6 +470,17 @@ the content layer) as one executable, `Venetium`:
     - the GPU's cache of decoded images: half the tiles' memory.
   - A VideoToolbox frame's IOSurface is exported as shared memory only when
     its handle crosses mojo.
+  - A region of shared memory is mapped once for all who ask for it. The
+    browser's side and the page's side of each data pipe, picture and buffer
+    had a mapping of their own, as in processes of their own, so the memory
+    was there once and its addresses were taken twice (base/memory/
+    shared_memory_mapper.cc): 85 MB on lenta.ru and 62 on gazeta.ru, now 45
+    and 33 (the 32-bit Linux shell). A region that only reads is mapped
+    apart. Data pipes are of 256 KB, not 512: up to 80 of them at a time had
+    1 MB in them in all. And the check of a region's permissions maps its last
+    page, not all of it: it wanted a second gap of the region's size, for a
+    photograph of 12 megapixels 48 MB, and where there was none the app ended
+    (once on an iPad 2: a page of large JPEGs after four heavy sites).
   - Every 2 s the address space's free room and the device's free memory
     are measured. The room is the gaps between the regions and what is
     left after the last one, up to the map's end, which no call tells:
@@ -813,7 +830,13 @@ YouTube counts the frames a video lost and tells its server every 10 to 40 s
 (`df=` in `api/stats/qoe`, which the blocker stops, so the log has it): of 1080
 lines at 30 a second 1 to 20 % were lost, of 720 lines at 60 a second 1 to
 28 %. That was before the fences of iOS 6 and later were used (above, "The
-browser"); since, with 60 a second, 5 to 12 %.
+browser"); since, with 60 a second, 5 to 12 %. 150.7871.222.10 keeps the
+decoder's surfaces' textures and lets frames go before scripts, which no
+device has shown yet. For trying more: `--vi-pending-swaps=2` (viz may draw a
+frame while the GPU's thread still works on the one before) and
+`--vi-all-beats` (60 beats of the screen a second also for a video of 30).
+`--trace-startup=viz,media,gpu` with `--trace-startup-duration=`, `-format=json`
+and `-file=` writes Chromium's own trace of it.
 
 ### The compiler
 
@@ -967,10 +990,19 @@ browser"); since, with 60 a second, 5 to 12 %.
   while a page drew frames.
 - The threads' classes (quality of service, from iOS 8 on) are the kernel's
   importance of a thread before it (compat/libsystem.c): the pool's
-  background work took turns with the page as an equal. The page's thread,
-  the compositor's, the GPU's and the interface's keep the task's own
-  priority; what they wait for (a job's helper, V8's collector) gets it for
-  as long as they do.
+  background work took turns with the page as an equal. The page's thread
+  keeps the task's own priority; what it waits for (a job's helper, V8's
+  collector) gets it for as long as it does.
+- What shows frames goes before a page's scripts. Chromium gives both the
+  same class, and the kernel lets equals take turns of 10 ms: on two cores
+  with a site's scripts on one, a video's frame could wait at each of its four
+  threads (decoder, compositor, viz, GPU), and it has 17 or 33 ms in all. The
+  threads of that class are now 4 above the page's (and the interface's stays
+  above them), from iOS 8 on by a lower place of the page's thread within the
+  class (`SetCurrentThreadLessUrgentBy`, base/threading/
+  platform_thread_apple.mm), and VideoToolbox's decoder is among them: it was
+  4 below the page's. `--vi-thread-importance=-4,-12,-20,0` in `flags` is the
+  way before (user-initiated, utility, background, user-interactive).
 - The clock is asked for thousands of times a second: its 24 MHz are
   converted by a constant, not by three 64-bit divisions in a library.
 

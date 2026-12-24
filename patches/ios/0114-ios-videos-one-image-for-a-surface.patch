@@ -1,0 +1,208 @@
+diff --git a/media/gpu/mac/video_toolbox_frame_converter.cc b/media/gpu/mac/video_toolbox_frame_converter.cc
+index 6c21b63..1656197 100644
+--- a/media/gpu/mac/video_toolbox_frame_converter.cc
++++ b/media/gpu/mac/video_toolbox_frame_converter.cc
+@@ -4,8 +4,11 @@
+ 
+ #include "media/gpu/mac/video_toolbox_frame_converter.h"
+ 
++#include <algorithm>
+ #include <optional>
++#include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -96,6 +99,14 @@ VideoPixelFormat PixelFormatToVideoPixelFormat(OSType pixel_format) {
+ BASE_FEATURE(kVideoToolboxFrameConverterSpecifyWebGpuUsage,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
++#if BUILDFLAG(IS_IOS)
++// More surfaces than any decoder goes round (those it refers to and those on
++// their way to the screen).
++constexpr size_t kMostKeptImages = 16;
++// A surface that had no picture for so many is not among the decoder's now.
++constexpr uint32_t kPicturesToKeepFor = 60;
++#endif
++
+ }  // namespace
+ 
+ VideoToolboxFrameConverter::VideoToolboxFrameConverter(
+@@ -156,6 +167,9 @@ void VideoToolboxFrameConverter::DestroyStub() {
+   DVLOG(4) << __func__;
+   DCHECK(gpu_task_runner_->RunsTasksInCurrentSequence());
+ 
++#if BUILDFLAG(IS_IOS)
++  kept_images_.clear();
++#endif
+   sis_ = nullptr;
+ 
+   if (stub_) {
+@@ -165,6 +179,67 @@ void VideoToolboxFrameConverter::DestroyStub() {
+   }
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++void VideoToolboxFrameConverter::ForgetImages() {
++  DCHECK(gpu_task_runner_->RunsTasksInCurrentSequence());
++  kept_images_.clear();
++}
++
++scoped_refptr<gpu::ClientSharedImage> VideoToolboxFrameConverter::FindKeptImage(
++    uint32_t surface_id,
++    const viz::SharedImageFormat& format,
++    const gfx::Size& size,
++    const gfx::ColorSpace& color_space) {
++  ++pictures_;
++  std::erase_if(kept_images_, [&](const KeptImage& kept) {
++    return pictures_ - kept.last_picture > kPicturesToKeepFor ||
++           kept.shared_image->size() != size ||
++           kept.shared_image->format() != format ||
++           kept.shared_image->color_space() != color_space;
++  });
++  for (KeptImage& kept : kept_images_) {
++    if (kept.surface_id == surface_id) {
++      kept.last_picture = pictures_;
++      surfaces_come_back_ = true;
++      if (pictures_ == kPicturesToKeepFor) {
++        LOG(WARNING) << "vi: a video of " << size.ToString() << " goes round "
++                     << kept_images_.size() << " surfaces";
++      }
++      return kept.shared_image;
++    }
++  }
++  return nullptr;
++}
++
++void VideoToolboxFrameConverter::KeepImage(
++    uint32_t surface_id,
++    scoped_refptr<gpu::ClientSharedImage> shared_image) {
++  if (!keeps_images_ || surface_id == 0) {
++    return;
++  }
++  // (To see on a device what it gives.)
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "vi-new-video-images")) {
++    keeps_images_ = false;
++    return;
++  }
++  if (kept_images_.size() == kMostKeptImages) {
++    if (!surfaces_come_back_) {
++      // Every picture has had a surface of its own: here an image does keep its
++      // surface from being used again, or there is no pool. Nothing is won.
++      LOG(WARNING) << "vi: the video decoder's surfaces do not come back";
++      keeps_images_ = false;
++      kept_images_.clear();
++      return;
++    }
++    kept_images_.erase(
++        std::ranges::min_element(kept_images_, {}, &KeptImage::last_picture));
++  }
++  // (The image has the surface: its number is not given to another meanwhile.)
++  kept_images_.push_back({surface_id, std::move(shared_image), pictures_});
++}
++#endif
++
+ void VideoToolboxFrameConverter::Convert(
+     base::apple::ScopedCFTypeRef<CVImageBufferRef> image,
+     std::unique_ptr<VideoToolboxDecodeMetadata> metadata,
+@@ -249,15 +324,33 @@ void VideoToolboxFrameConverter::Convert(
+         metadata->color_space.GetMatrixID(), gfx::ColorSpace::RangeID::LIMITED);
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  const uint32_t surface_id = IOSurfaceGetID(handle.io_surface().get());
++  scoped_refptr<gpu::ClientSharedImage> shared_image =
++      FindKeptImage(surface_id, *format, coded_size, color_space);
++  const bool is_new_image = !shared_image;
++  if (is_new_image) {
++    shared_image = shared_image_interface->CreateSharedImage(
++        {*format, coded_size, color_space, kTopLeft_GrSurfaceOrigin,
++         kOpaque_SkAlphaType, shared_image_usage, kSharedImageDebugLabel},
++        std::move(handle));
++  }
++#else
+   auto shared_image = shared_image_interface->CreateSharedImage(
+       {*format, coded_size, color_space, kTopLeft_GrSurfaceOrigin,
+        kOpaque_SkAlphaType, shared_image_usage, kSharedImageDebugLabel},
+       std::move(handle));
++#endif
+   if (!shared_image) {
+     MEDIA_LOG(ERROR, media_log_.get()) << "Failed to create shared image";
+     std::move(output_cb).Run(nullptr, std::move(metadata));
+     return;
+   }
++#if BUILDFLAG(IS_IOS)
++  if (is_new_image) {
++    KeepImage(surface_id, shared_image);
++  }
++#endif
+ 
+ 
+   // |image| must be retained until after the release sync token passes.
+diff --git a/media/gpu/mac/video_toolbox_frame_converter.h b/media/gpu/mac/video_toolbox_frame_converter.h
+index ae77a1e..58ded9e 100644
+--- a/media/gpu/mac/video_toolbox_frame_converter.h
++++ b/media/gpu/mac/video_toolbox_frame_converter.h
+@@ -8,6 +8,7 @@
+ #include <CoreMedia/CoreMedia.h>
+ 
+ #include <memory>
++#include <vector>
+ 
+ #include "base/apple/scoped_cftyperef.h"
+ #include "base/functional/callback.h"
+@@ -17,6 +18,7 @@
+ #include "base/memory/scoped_refptr.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/time/time.h"
++#include "build/build_config.h"
+ #include "gpu/command_buffer/client/client_shared_image.h"
+ #include "gpu/command_buffer/service/sequence_id.h"
+ #include "gpu/ipc/service/command_buffer_stub.h"
+@@ -56,6 +58,11 @@ class VideoToolboxFrameConverter
+                std::unique_ptr<VideoToolboxDecodeMetadata> metadata,
+                OutputCB output_cb);
+ 
++#if BUILDFLAG(IS_IOS)
++  // Venetium: the decoder's session is over, and its surfaces with it.
++  void ForgetImages();
++#endif
++
+  private:
+   // base::RefCountedDeleteOnSequence implementation.
+   friend class base::DeleteHelper<VideoToolboxFrameConverter>;
+@@ -81,6 +88,32 @@ class VideoToolboxFrameConverter
+   raw_ptr<gpu::CommandBufferStub> stub_ = nullptr;
+   gpu::SequenceId wait_sequence_id_;
+   raw_ptr<gpu::SharedImageStub> sis_ = nullptr;
++
++#if BUILDFLAG(IS_IOS)
++  // Venetium: the decoder writes its pictures into the same ten or so surfaces
++  // in turn. A shared image of its own for each picture meant two textures
++  // made, bound and deleted, and the kernel mapping 3 MB (of 1920x1080) for the
++  // GPU and unmapping them, 30 or 60 times a second: a third of what the GPU's
++  // thread did while a video played. So the image of a surface stays, as in
++  // CoreVideo's own cache of textures (CVOpenGLESTextureCache).
++  struct KeptImage {
++    uint32_t surface_id;
++    scoped_refptr<gpu::ClientSharedImage> shared_image;
++    uint32_t last_picture;
++  };
++  scoped_refptr<gpu::ClientSharedImage> FindKeptImage(
++      uint32_t surface_id,
++      const viz::SharedImageFormat& format,
++      const gfx::Size& size,
++      const gfx::ColorSpace& color_space);
++  void KeepImage(uint32_t surface_id,
++                 scoped_refptr<gpu::ClientSharedImage> shared_image);
++
++  std::vector<KeptImage> kept_images_;
++  uint32_t pictures_ = 0;
++  bool surfaces_come_back_ = false;
++  bool keeps_images_ = true;
++#endif
+ };
+ 
+ }  // namespace media
