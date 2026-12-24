@@ -882,10 +882,9 @@ void VISayMemoryPressure() {
 namespace {
 
 // SIGUSR2 (killall -USR2 Venetium over SSH): the commands a computer's test
-// wrote in Venetium's documents ("command"), one a line: "open ADDRESS", or
-// a command of the interface (VIBrowserController's performCommand:), as
-// venetium:// URLs give them where uiopen can (iOS 7's opens no app's URL:
-// LaunchServices' error 9).
+// wrote in Venetium's documents ("command"), one a line: "open ADDRESS", "type
+// TEXT" (as into the address bar), or a command of the interface
+// (VIBrowserController's performCommand:).
 void HandleCommandSignal() {
   signal(SIGUSR2, SIG_IGN);
   static dispatch_source_t source = dispatch_source_create(
@@ -908,9 +907,12 @@ void HandleCommandSignal() {
       LOG(WARNING) << "vi: command " << base::SysNSStringToUTF8(command);
       if ([command hasPrefix:@"open "]) {
         GURL url(base::SysNSStringToUTF8([command substringFromIndex:5]));
-        if (url.is_valid()) {
+        if (url.is_valid() && (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile() ||
+                               url.SchemeIs("about"))) {
           [browser openURL:url];
         }
+      } else if ([command hasPrefix:@"type "]) {
+        [browser navigateToText:[command substringFromIndex:5]];
       } else {
         [browser performCommand:command];
       }

@@ -1409,6 +1409,64 @@ and `-file=` writes Chromium's own trace of a video's frames.
   more memory are not (pictures decoded before they are in sight, layers that are
   kept in the GPU's process as well).
 
+### The network
+
+An iPhone 4 behind a VPN is what these are for. The VPN answers each connection
+on the device itself at once, and the server's first word comes 0.8 to 3.6 s
+later; the first name asked for after a pause took 2 to 3.7 s, the next ones
+0.12 s. A page needs its own server's name and connection, and only when it is
+there does it name the servers of its styles and pictures, which begin at the
+beginning. The numbers below are the 32-bit Linux build's, on a network made as
+slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
+
+- The servers that a site's pages took things from the last times are connected
+  to as soon as a page of the site is asked for (`net::PageConnections`,
+  net/http/page_connections.h). Chrome has the same from its LoadingPredictor,
+  which needs chrome/'s profiles and databases; this one learns from the requests
+  that ask the network's part for a connection, so that what comes from the cache
+  counts for nothing. At most four servers and eight connections at a time, one
+  to a server that speaks HTTP/2; a server that is no longer needed is forgotten
+  after a few visits. 100 sites are kept, in `Network/Page Connections` of the
+  profile, with the servers' names and nothing of the pages'. On ria.ru's second
+  page after a new start of the browser the pictures on the screen were there
+  after 2.6 to 2.8 s, not 3.8 to 3.9; where the pages' servers are the page's own
+  (kp.ru), or a page is another server's (rbc.ru by region), nothing changes.
+- Which servers speak HTTP/2, and which sites take https only, is kept between
+  runs (`Network Persistent State` and `TransportSecurity` in the profile).
+  content_shell keeps neither: each start learnt it anew, with a connection for
+  each of a page's first requests, and http asked first. And the requests that
+  wait for a first connection to such a server wait 2 s, not 0.3, before they
+  make one of their own (`kHTTP2ThrottleMs`): on such a network all did. Four
+  news sites with two pages each made 106 connections, not 139.
+- A server's last address is used while its name is asked for anew
+  (`kLastAddresses` in net/socket/tcp_connect_job.cc), up to an hour after its
+  time, which is a minute, as iOS does not tell a name's own; not one from before
+  a change of the network. If the server has moved, the new address is connected
+  to as soon as it is known, as before. A page 70 s after the last one of its
+  site began after 0.01 s, not 2.5 (a name took 2.5 s there). That needs
+  Chromium's newer way of connecting (`kHappyEyeballsV2`), which the tests of
+  Chrome's builds have on and which is off by default.
+- The first page's name is looked up while the engine still starts
+  (`LookUpFirstPage` in shell/vi_application.mm).
+- An address typed without a scheme is asked for by https first, as in Chrome
+  (shell/vi_typed_address.h). By http first, as it was, nearly every site only
+  sends one on to https: a connection and a round trip for nothing. If https
+  fails, http it is; if it is not answered for 5 s, the server is asked by http
+  too, and gets its way if it has a page there and does not lead back to https.
+  (Chrome gives https up after 3 s; behind that VPN good servers take longer.)
+- While one types, a connection is made to the server of the page from the
+  history or the bookmarks whose address the letters begin, or else to the search
+  engine's (`connectAhead:` in shell/vi_browser.mm); when the app comes back
+  after 30 s and more, to the open page's. After two minutes away the
+  connections from before are closed: one whose other end is gone without a word
+  takes the next request with it, and 10 s until that is noticed.
+- Cookies are written when the app leaves the screen, and what pages store
+  (`writeWhatSitesKeep`). Chromium writes cookies half a minute after they were
+  set, but iOS stops an app a moment after it was left, and may end it then
+  without a word: who signed in to a site and went for a code to another app
+  could find themselves signed out.
+- "Clear browsing data" forgets all of these with the history or the cookies.
+
 ## Status
 
 - [x] the toolchain: base (with Rust) links for armv7 / iOS 5.0, every import
@@ -1623,11 +1681,18 @@ and `-file=` writes Chromium's own trace of a video's frames.
   9222 9222`, opens DevTools' protocol to a computer: the layer tree
   (LayerTree.enable, and a change for it to be sent), Runtime.evaluate,
   synthesized gestures (which wait for the page's main thread).
-- `venetium://ui?do=NAME` runs a command of the interface. NAME is one of
-  menu, tabs, newtab, home, back, forward, history, bookmarks, settings,
-  find, bookmark, desktop, address, close, fullscreen (the window laid out
-  as for a fullscreen page, and back) or dismiss. With SIGUSR1's
-  snapshots, a computer sees the interface without touching the screen.
+- `killall -USR2 Venetium` (over SSH) runs what the file `command` in
+  Venetium's directory says, a line at a time, and removes it: `open ADDRESS`,
+  `type TEXT` (as into the address bar), or a command of the interface: menu,
+  tabs, newtab, home, back, forward, history, bookmarks, settings, find,
+  bookmark, desktop, address, close, fullscreen (the window laid out as for a
+  fullscreen page, and back) or dismiss. With SIGUSR1's snapshots, a computer
+  sees the interface without touching the screen.
+- `venetium://open?url=ADDRESS` opens an address of the web, percent-encoded,
+  from another app, and nothing else. Any app and any page in Safari can open
+  such a link, and up to .13 it took a `javascript:` address too, which runs in
+  the page that is open, and the interface's commands above
+  (`venetium://ui?do=NAME`).
 - When the device has stored too many crash reports, ReportCrash saves no
   more. The report is then only in the system log (`idevice.py syslog`
   during the crash).

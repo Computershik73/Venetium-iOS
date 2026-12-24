@@ -1,0 +1,146 @@
+diff --git a/net/base/features.cc b/net/base/features.cc
+index fbd9f26e..d3c5c435 100644
+--- a/net/base/features.cc
++++ b/net/base/features.cc
+@@ -87,7 +87,10 @@ BASE_FEATURE(kUseStructuredDnsErrors, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kUseHostResolverCache, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+-BASE_FEATURE(kHappyEyeballsV2, base::FEATURE_DISABLED_BY_DEFAULT);
++// (Venetium: on, as in the tests of Chrome's own builds: a server's last known
++// address can be connected to while its name is asked for anew, see
++// kLastAddresses in net/socket/tcp_connect_job.cc.)
++BASE_FEATURE(kHappyEyeballsV2, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kHappyEyeballsV3, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+diff --git a/net/dns/host_resolver_manager_service_endpoint_request_impl.cc b/net/dns/host_resolver_manager_service_endpoint_request_impl.cc
+index bab43ba6..7d493925 100644
+--- a/net/dns/host_resolver_manager_service_endpoint_request_impl.cc
++++ b/net/dns/host_resolver_manager_service_endpoint_request_impl.cc
+@@ -4,13 +4,17 @@
+ 
+ #include "net/dns/host_resolver_manager_service_endpoint_request_impl.h"
+ 
++#include <memory>
+ #include <sstream>
++#include <utility>
+ 
+ #include "base/containers/to_vector.h"
+ #include "base/feature_list.h"
++#include "base/memory/ptr_util.h"
+ #include "base/memory/safe_ref.h"
+ #include "base/no_destructor.h"
+ #include "base/notreached.h"
++#include "base/time/time.h"
+ #include "base/types/optional_util.h"
+ #include "net/base/features.h"
+ #include "net/base/net_errors.h"
+@@ -27,6 +31,38 @@
+ 
+ namespace net {
+ 
++namespace {
++
++// Venetium: how long after its time an answer may still be used, while it is
++// asked for anew.
++constexpr base::TimeDelta kLongestStale = base::Hours(1);
++
++// A lookup for the cache: whoever began it was given the last answer meanwhile,
++// and has gone with it.
++class Refresh : public HostResolver::ServiceEndpointRequest::Delegate {
++ public:
++  static void Start(
++      std::unique_ptr<HostResolver::ServiceEndpointRequest> request) {
++    auto refresh = base::WrapUnique(new Refresh(std::move(request)));
++    if (refresh->request_->Start(refresh.get()) == ERR_IO_PENDING) {
++      refresh.release();
++    }
++  }
++
++  // HostResolver::ServiceEndpointRequest::Delegate:
++  void OnServiceEndpointsUpdated() override {}
++  void OnServiceEndpointRequestFinished(int rv) override { delete this; }
++
++ private:
++  explicit Refresh(
++      std::unique_ptr<HostResolver::ServiceEndpointRequest> request)
++      : request_(std::move(request)) {}
++
++  const std::unique_ptr<HostResolver::ServiceEndpointRequest> request_;
++};
++
++}  // namespace
++
+ HostResolverManager::ServiceEndpointRequestImpl::FinalizedResult::
+     FinalizedResult(std::vector<ServiceEndpoint> endpoints,
+                     std::set<std::string> dns_aliases)
+@@ -76,6 +112,18 @@ HostResolverManager::ServiceEndpointRequestImpl::~ServiceEndpointRequestImpl() {
+   // OnJobCancelled() synchronously.
+   delegate_ = nullptr;
+ 
++  // Venetium: the lookup goes on without this request, or the same old answer
++  // would be used again and again.
++  if (!stale_endpoints_.empty() && manager_ && resolve_context_ &&
++      !manager_->invalidation_in_progress_) {
++    ResolveHostParameters parameters = parameters_;
++    parameters.cache_usage = ResolveHostParameters::CacheUsage::ALLOWED;
++    parameters.initial_priority = priority_;
++    Refresh::Start(manager_->CreateServiceEndpointRequest(
++        host_, network_anonymization_key_, net_log_, std::move(parameters),
++        resolve_context_.get()));
++  }
++
+   job_.value()->CancelServiceEndpointRequest(this);
+   // TODO(crbug.com/397597592): Remove the following CHECKs after we identified
+   // the cause of the bug.
+@@ -168,7 +216,10 @@ bool HostResolverManager::ServiceEndpointRequestImpl::EndpointsCryptoReady() {
+ 
+   // If there is no running DnsTask, `this` is not ready for cryptographic
+   // handshakes until receiving the final results.
+-  return false;
++  // (Venetium: the system's resolver, which does the lookup then, tells of
++  // addresses only, nothing a handshake has to know: with the last ones it is
++  // ready.)
++  return !stale_endpoints_.empty();
+ }
+ 
+ std::optional<ResolutionDetails>
+@@ -395,7 +446,8 @@ int HostResolverManager::ServiceEndpointRequestImpl::DoResolveLocally() {
+     // TODO(crbug.com/383174960): This also exclude results that are obtained
+     // from the same network but the device got disconnected/connected events.
+     // Ideally we should be able to use such results.
+-    if (results.network_changes() == host_cache()->network_changes()) {
++    if (results.network_changes() == host_cache()->network_changes() &&
++        stale_info_->expired_by < kLongestStale) {
+       // TODO(crbug.com/485672648): Consider setting resolution details for
+       // stale endpoints.
+       stale_endpoints_ = results.ConvertToServiceEndpoints(host_.GetPort());
+diff --git a/net/socket/tcp_connect_job.cc b/net/socket/tcp_connect_job.cc
+index 441a421c..c8965ba1 100644
+--- a/net/socket/tcp_connect_job.cc
++++ b/net/socket/tcp_connect_job.cc
+@@ -43,6 +43,12 @@ namespace net {
+ 
+ namespace {
+ 
++// Venetium: a server's address is asked for anew a minute after the last time,
++// and the last answer is used meanwhile. Through a VPN on an iPhone 4 the first
++// answer after a pause took 2 to 3.7 s, before a connection was even begun. If
++// that address does not take the connection, the new answer's do.
++BASE_FEATURE(kLastAddresses, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ // Converts `endpoint` to a HostPortPair.
+ HostPortPair ToLegacyDestinationEndpoint(
+     const TransportSocketParams::Endpoint& endpoint) {
+@@ -161,6 +167,10 @@ int TcpConnectJob::ConnectInternal() {
+     HostResolver::ResolveHostParameters parameters;
+     parameters.initial_priority = priority();
+     parameters.secure_dns_policy = params_->secure_dns_policy();
++    if (base::FeatureList::IsEnabled(kLastAddresses)) {
++      parameters.cache_usage = HostResolver::ResolveHostParameters::CacheUsage::
++          STALE_ALLOWED_WHILE_REFRESHING;
++    }
+     dns_request_ = host_resolver()->CreateServiceEndpointRequest(
+         HostResolver::Host(params_->destination()),
+         params_->network_anonymization_key(), net_log(), parameters);

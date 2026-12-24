@@ -16,11 +16,13 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/current_thread.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
@@ -43,9 +45,13 @@
 #include "venetium_ios/shell/vi_ad_block.h"
 #include "venetium_ios/shell/vi_error_page.h"
 #include "venetium_ios/shell/vi_identity.h"
+#include "venetium_ios/shell/vi_typed_address.h"
+#include "net/base/network_anonymization_key.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/schemeful_site.h"
 #include "net/base/url_util.h"
 #include "net/cert/cert_status_flags.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "skia/ext/skia_utils_ios.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -57,6 +63,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
+#include "url/scheme_host_port.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
 #import "venetium_ios/shell/vi_icons.h"
 #import "venetium_ios/shell/vi_store.h"
@@ -77,6 +84,13 @@ constexpr CGFloat kIconSize = 24;
 // end scrolls back by as much).
 constexpr CGFloat kToolbarSlideDistance = 32;
 constexpr NSTimeInterval kToolbarSlideSettle = 0.4;
+
+// Connections made ahead: to so many servers at most, before the next typing;
+// and after so long in the background (s). After the longer time those from
+// before it are given up.
+constexpr NSUInteger kMostConnectedAhead = 3;
+constexpr CFTimeInterval kLongAway = 30;
+constexpr CFTimeInterval kVeryLongAway = 120;
 
 // Pages kept open at once, the selected tab's among them (the others close
 // theirs, oldest first: vi_browser.h): one on a device of 256 MB (an iPad
@@ -202,7 +216,7 @@ GURL URLForText(NSString* text) {
     }
     GURL http(base::SysNSStringToUTF8([@"http://" stringByAppendingString:text]));
     if (http.is_valid()) {
-      return http;
+      return venetium::HttpsFirst(http);
     }
   }
   return GURL(base::SysNSStringToUTF8(
@@ -713,6 +727,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   VINewTabPage* _ntp;
   UITableView* _suggestions;
   NSArray* _suggestionItems;
+  // The servers connected to since the typing began, or the app came back.
+  NSMutableSet* _connectedAhead;
+  // When the app went to the background (0: not yet).
+  CFAbsoluteTime _leftAt;
+  // How many times what sites keep is still being written.
+  int _writing;
   UIView* _findBar;
   UITextField* _findText;
   UILabel* _findCount;
@@ -861,7 +881,7 @@ CGFloat VIStatusBarInset(UIView* view) {
       UIControlContentVerticalAlignmentCenter;
   _address.delegate = self;
   [_address addTarget:self
-                action:@selector(addressChanged)
+                action:@selector(addressTyped)
       forControlEvents:UIControlEventEditingChanged];
   [_field addSubview:_address];
   [_toolbar addSubview:_field];
@@ -1745,7 +1765,13 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (!text.length) {
     return;
   }
-  [self navigateToURL:URLForText(text)];
+  const GURL url = URLForText(text);
+  if (LooksLikeAddress(text) &&
+      [text rangeOfString:@"://"].location == NSNotFound) {
+    // (By http, if https is not answered.)
+    venetium::SetTypedAddress(AddressToLoad(url));
+  }
+  [self navigateToURL:url];
 }
 
 - (void)openURL:(const GURL&)url {
@@ -1855,6 +1881,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   _editing = YES;
+  [_connectedAhead removeAllObjects];
   VITab* tab = _selected;
   _address.text = tab.ntp || [tab.url isEqualToString:@"about:blank"]
                       ? @""
@@ -1896,7 +1923,59 @@ CGFloat VIStatusBarInset(UIView* view) {
   return NO;
 }
 
-// A suggestion: {icon, title, detail, url or query}.
+// A connection to |url|'s server, begun before the page is asked for: through a
+// VPN on an iPhone 4 one takes 1 to 3.5 s.
+- (void)connectAhead:(const GURL&)url {
+  content::BrowserContext* context = [self browserContext];
+  if (!context || !url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+  NSString* server = base::SysUTF8ToNSString(url::SchemeHostPort(url).Serialize());
+  if (!_connectedAhead) {
+    _connectedAhead = [[NSMutableSet alloc] init];
+  }
+  if (_connectedAhead.count >= kMostConnectedAhead ||
+      [_connectedAhead containsObject:server]) {
+    return;
+  }
+  [_connectedAhead addObject:server];
+  context->GetDefaultStoragePartition()->GetNetworkContext()->PreconnectSockets(
+      /*num_streams=*/1, url.GetWithEmptyPath(),
+      network::mojom::CredentialsMode::kInclude,
+      net::NetworkAnonymizationKey::CreateSameSite(net::SchemefulSite(url)),
+      /*network_restrictions_id=*/std::nullopt,
+      net::MutableNetworkTrafficAnnotationTag(),
+      /*keepalive_config=*/std::nullopt, mojo::NullRemote());
+}
+
+// While one types, a connection to where the letters lead: to a page of the
+// history or a bookmark whose address they begin, else to the search engine.
+// (An address that is not known yet may be half of another: nothing is done for
+// it.)
+- (void)addressTyped {
+  [self addressChanged];
+  NSString* text = [[_address.text
+      stringByTrimmingCharactersInSet:[NSCharacterSet
+                                          whitespaceAndNewlineCharacterSet]]
+      lowercaseString];
+  if (text.length < 2) {
+    return;
+  }
+  for (NSDictionary* item in _suggestionItems) {
+    if ([item objectForKey:@"known"] &&
+        [[item objectForKey:@"detail"] hasPrefix:text]) {
+      [self connectAhead:GURL(base::SysNSStringToUTF8(
+                             [item objectForKey:@"go"]))];
+      return;
+    }
+  }
+  if (!LooksLikeAddress(text)) {
+    [self connectAhead:URLForText(text)];
+  }
+}
+
+// A suggestion: {icon, title, detail, and go: an address, or typed: a text;
+// known: it is from the history or the bookmarks}.
 - (void)addressChanged {
   NSString* text = [_address.text
       stringByTrimmingCharactersInSet:[NSCharacterSet
@@ -1918,7 +1997,7 @@ CGFloat VIStatusBarInset(UIView* view) {
         @"icon" : [NSNumber numberWithInteger:VIIconGlobe],
         @"title" : text,
         @"detail" : L(@"Go to address"),
-        @"go" : SpecOf(URLForText(text)),
+        @"typed" : text,
       }];
       [items addObject:@{
         @"icon" : [NSNumber numberWithInteger:VIIconSearch],
@@ -1938,6 +2017,7 @@ CGFloat VIStatusBarInset(UIView* view) {
         @"title" : [page displayTitle],
         @"detail" : DisplayURL(page.url),
         @"go" : page.url,
+        @"known" : @YES,
       }];
     }
   } else {
@@ -1988,10 +2068,14 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)tableView:(UITableView*)table didSelectRowAtIndexPath:(NSIndexPath*)path {
-  NSString* go = [[_suggestionItems objectAtIndex:path.row] objectForKey:@"go"];
+  NSDictionary* item = [_suggestionItems objectAtIndex:path.row];
   [table deselectRowAtIndexPath:path animated:NO];
   [_address resignFirstResponder];
-  [self navigateToURL:GURL(base::SysNSStringToUTF8(go))];
+  if (NSString* typed = [item objectForKey:@"typed"]) {
+    [self navigateToText:typed];
+    return;
+  }
+  [self navigateToURL:GURL(base::SysNSStringToUTF8([item objectForKey:@"go"]))];
 }
 
 // The scroll views' delegate: the suggestions', and a page's (its
@@ -2473,6 +2557,13 @@ CGFloat VIStatusBarInset(UIView* view) {
     [_ntp reload];
   }
   content::BrowserContext* context = [self browserContext];
+  if (context && (history || siteData)) {
+    // (What the network keeps of the sites that were visited: which servers
+    // their pages connected to, which speak HTTP/2, which take https only.)
+    context->GetDefaultStoragePartition()->GetNetworkContext()
+        ->ClearNetworkingHistoryBetween(base::Time(), base::Time::Max(),
+                                        base::DoNothing());
+  }
   if (!context || (!siteData && !cache)) {
     return;
   }
@@ -2661,6 +2752,41 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (_selected.shell) {
     _selected.shell->web_contents()->WasHidden();
   }
+  _leftAt = CFAbsoluteTimeGetCurrent();
+  [self writeWhatSitesKeep];
+}
+
+// Cookies are written half a minute after a site set them, and what its pages
+// store 5 s after: too late for an app that iOS stops a moment after it was
+// left, and then ends without a word. One who signed in and went to another
+// app for the code would have been signed out at the next start.
+- (void)writeWhatSitesKeep {
+  content::BrowserContext* context = [self browserContext];
+  if (!context) {
+    return;
+  }
+  content::StoragePartition* partition = context->GetDefaultStoragePartition();
+  partition->Flush();
+  ++_writing;
+  partition->GetCookieManagerForBrowserProcess()->FlushCookieStore(
+      base::BindOnce(^{
+        --self->_writing;
+      }));
+}
+
+- (void)waitUntilWritten {
+  // (The answer comes to this thread, whose tasks run meanwhile.)
+  base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
+  const CFAbsoluteTime begun = CFAbsoluteTimeGetCurrent();
+  while (_writing > 0 && CFAbsoluteTimeGetCurrent() < begun + 2) {
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false);
+  }
+  // (Of what the pages store there is no word when it is written.)
+  CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.2, false);
+  LOG(WARNING) << "vi: what sites keep is written"
+               << (_writing > 0 ? ", or not all of it" : "") << ": "
+               << static_cast<int>((CFAbsoluteTimeGetCurrent() - begun) * 1000)
+               << " ms";
 }
 
 - (BOOL)isAudible {
@@ -2676,6 +2802,30 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (_selected.shell && !_selected.ntp) {
     _selected.shell->web_contents()->WasShown();
   }
+  const CFTimeInterval away =
+      _leftAt ? CFAbsoluteTimeGetCurrent() - _leftAt : 0;
+  if (away > kVeryLongAway && [self browserContext]) {
+    // Connections whose other end is gone without a word would each take the
+    // next request, and 10 s until that is noticed. (The engine's own clock
+    // stands still while the device sleeps: it takes them for new.)
+    [self browserContext]
+        ->GetDefaultStoragePartition()
+        ->GetNetworkContext()
+        ->CloseIdleConnections(base::DoNothing());
+  }
+  // Whoever the page came from has hung up meanwhile: a connection for what is
+  // tapped next. (A second later: the engine has to hear of that first.)
+  if (away > kLongAway) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+                   dispatch_get_main_queue(), ^{
+                     [self->_connectedAhead removeAllObjects];
+                     if (self->_selected.shell && !self->_selected.ntp) {
+                       [self connectAhead:self->_selected.shell->web_contents()
+                                              ->GetLastCommittedURL()];
+                     }
+                   });
+  }
+  _leftAt = 0;
 }
 
 @end

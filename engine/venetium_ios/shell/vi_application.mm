@@ -13,6 +13,8 @@
 
 #include <dispatch/dispatch.h>
 #include <mach/mach.h>
+#include <netdb.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <memory>
@@ -37,6 +39,7 @@
 #import "venetium_ios/shell/vi_browser.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
+#import "venetium_ios/shell/vi_store.h"
 
 static int g_argc = 0;
 static const char** g_argv = nullptr;
@@ -53,6 +56,35 @@ static content::ShellMainDelegate* g_main_delegate = nullptr;
 // heavy page's is two or three seconds' work for an old processor.
 static constexpr int64_t kSecondsGone = 2;
 static constexpr int64_t kSecondsToGiveBack = 5;
+
+// The name of the first page's server is looked up while the engine starts (3 s
+// on an iPhone 4). Through a VPN that has slept the first answer takes 2 to
+// 3.7 s; iOS has it by the time the page is asked for.
+static void LookUpFirstPage() {
+  VIStore* store = [VIStore sharedStore];
+  NSArray* tabs = [store savedTabs];
+  const NSInteger selected = [store savedSelectedTab];
+  if (selected < 0 || selected >= static_cast<NSInteger>(tabs.count)) {
+    return;
+  }
+  NSString* url = [[tabs objectAtIndex:selected] objectForKey:@"url"];
+  NSString* host = [NSURL URLWithString:url].host;
+  if (!host.length) {
+    return;
+  }
+  dispatch_async(
+      dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        // (As net/dns asks.)
+        addrinfo hints = {};
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_flags = AI_ADDRCONFIG;
+        hints.ai_socktype = SOCK_STREAM;
+        addrinfo* found = nullptr;
+        if (!getaddrinfo(host.UTF8String, nullptr, &hints, &found)) {
+          freeaddrinfo(found);
+        }
+      });
+}
 
 // On the main thread, in SECONDS.
 static void RunLater(int64_t seconds, dispatch_block_t block) {
@@ -87,6 +119,7 @@ static int ResidentMB() {
 - (BOOL)application:(UIApplication*)application
     didFinishLaunchingWithOptions:(NSDictionary*)launchOptions {
   _extraTime = UIBackgroundTaskInvalid;
+  LookUpFirstPage();
   g_main_delegate = new content::ShellMainDelegate();
   content::ContentMainParams params(g_main_delegate);
   params.argc = g_argc;
@@ -97,30 +130,22 @@ static int ResidentMB() {
 }
 
 // venetium://open?url=ADDRESS (percent-encoded): the address in the selected
-// tab, from another app or a computer's test (uiopen over SSH).
+// tab, from another app. Any app, and any page in Safari, can open such a link:
+// so it is of the web, or nothing. (An address may be a script too, which runs
+// in the page that is open, whoever's it is: up to .14 it did.)
 - (BOOL)application:(UIApplication*)application
               openURL:(NSURL*)url
     sourceApplication:(NSString*)sourceApplication
            annotation:(id)annotation {
   NSString* prefix = @"venetium://open?url=";
   NSString* text = url.absoluteString;
-  // venetium://ui?do=NAME: a command of the interface, for a computer's test
-  // (VIBrowserController's performCommand:).
-  NSString* command = @"venetium://ui?do=";
-  if ([text hasPrefix:command]) {
-    NSString* name = [text substringFromIndex:command.length];
-    dispatch_async(dispatch_get_main_queue(), ^{
-      [[VIBrowserController sharedController] performCommand:name];
-    });
-    return YES;
-  }
   if (![text hasPrefix:prefix]) {
     return NO;
   }
   NSString* address = [[text substringFromIndex:prefix.length]
       stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
   GURL gurl(base::SysNSStringToUTF8(address ?: @""));
-  if (!gurl.is_valid()) {
+  if (!gurl.is_valid() || !gurl.SchemeIsHTTPOrHTTPS()) {
     return NO;
   }
   // (After the start's tasks: the window may not be there yet.)
@@ -149,6 +174,7 @@ static int ResidentMB() {
   [[VIBrowserController sharedController] didEnterBackground];
   if ([NSProcessInfo processInfo].physicalMemory <= 384ull * 1024 * 1024) {
     LOG(WARNING) << "vi: 256 MB: the app ends in the background";
+    [[VIBrowserController sharedController] waitUntilWritten];
     _exit(0);
   }
   [self giveMemoryBack:application];
@@ -231,6 +257,7 @@ static int ResidentMB() {
   LOG(WARNING) << "vi: iOS closes the app";
   VISetInFront(false);
   [[VIBrowserController sharedController] didEnterBackground];
+  [[VIBrowserController sharedController] waitUntilWritten];
   _exit(0);
 }
 

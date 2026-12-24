@@ -90,6 +90,9 @@ class Shell;
                  commands:(NSArray*)commands
                    chosen:(void (^)(NSUInteger index))chosen;
 - (void)didEnterBackground;
+// The app is about to end: what sites keep, whose writing didEnterBackground
+// begins, is written first (2 s at most).
+- (void)waitUntilWritten;
 - (void)didBecomeActive;
 // Whether a tab's page plays sound.
 - (BOOL)isAudible;

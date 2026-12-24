@@ -1,0 +1,51 @@
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index e8b242ab..7aa00733 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -351,6 +351,8 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_store.h",
+         "$content_shell_ios_ui_dir/vi_store.mm",
+         "$content_shell_ios_ui_dir/vi_tab_grid.mm",
++        "$content_shell_ios_ui_dir/vi_typed_address.cc",
++        "$content_shell_ios_ui_dir/vi_typed_address.h",
+ 
+         # Its languages (vi_strings.h) and what its settings let pages do
+         # (vi_site_settings.h).
+diff --git a/content/shell/browser/shell_content_browser_client.cc b/content/shell/browser/shell_content_browser_client.cc
+index 4e659607..b7284543 100644
+--- a/content/shell/browser/shell_content_browser_client.cc
++++ b/content/shell/browser/shell_content_browser_client.cc
+@@ -10,6 +10,7 @@
+ #include "venetium_ios/shell/vi_identity.h"
+ #include "venetium_ios/shell/vi_site_settings.h"
+ #include "venetium_ios/shell/vi_strings.h"
++#include "venetium_ios/shell/vi_typed_address.h"
+ #endif
+ 
+ #include <stddef.h>
+@@ -709,6 +710,9 @@ void ShellContentBrowserClient::CreateThrottlesForNavigation(
+   if (create_throttles_for_navigation_callback_) {
+     create_throttles_for_navigation_callback_.Run(registry);
+   }
++#if defined(VENETIUM_IOS_UI)
++  venetium::AddTypedAddressThrottle(registry);
++#endif
+ }
+ 
+ std::unique_ptr<LoginDelegate> ShellContentBrowserClient::CreateLoginDelegate(
+@@ -936,6 +940,15 @@ void ShellContentBrowserClient::ConfigureNetworkContextParamsForShell(
+         context->GetPath().Append(FILE_PATH_LITERAL("Network"));
+     context_params->file_paths->cookie_database_name =
+         base::FilePath(FILE_PATH_LITERAL("Cookies"));
++    // (Which servers speak HTTP/2, so that one connection is made to such a
++    // one from the start, not one for each request; and beside it, which ones
++    // the pages of a site connect to: net/http/page_connections.h.)
++    context_params->file_paths->http_server_properties_file_name =
++        base::FilePath(FILE_PATH_LITERAL("Network Persistent State"));
++    // (And which sites are to be asked by https only: else each start of the
++    // browser asked them by http again, to be sent on by them.)
++    context_params->file_paths->transport_security_persister_file_name =
++        base::FilePath(FILE_PATH_LITERAL("TransportSecurity"));
+     context_params->file_paths->http_cache_directory =
+         context->GetPath().Append(FILE_PATH_LITERAL("Cache"));
+     // (A 16 GB iPad's or iPhone's: what Chrome for Android takes too.)

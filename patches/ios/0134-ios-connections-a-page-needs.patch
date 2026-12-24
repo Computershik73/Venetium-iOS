@@ -1,0 +1,690 @@
+diff --git a/net/BUILD.gn b/net/BUILD.gn
+index 06f2c841..cbac4f3c 100644
+--- a/net/BUILD.gn
++++ b/net/BUILD.gn
+@@ -742,6 +742,8 @@ component("net") {
+     "http/no_vary_search_cache_storage.h",
+     "http/no_vary_search_cache_storage_file_operations.cc",
+     "http/no_vary_search_cache_storage_file_operations.h",
++    "http/page_connections.cc",
++    "http/page_connections.h",
+     "http/partial_data.cc",
+     "http/partial_data.h",
+     "http/proxy_client_socket.cc",
+diff --git a/net/http/http_server_properties.cc b/net/http/http_server_properties.cc
+index ebc6dbd3..bdd0aa1f 100644
+--- a/net/http/http_server_properties.cc
++++ b/net/http/http_server_properties.cc
+@@ -34,7 +34,8 @@ namespace {
+ // Time to wait before starting an update the preferences from the
+ // http_server_properties_impl_ cache. Scheduling another update during this
+ // period will be a no-op.
+-constexpr base::TimeDelta kUpdatePrefsDelay = base::Seconds(60);
++// (Venetium: soon, as iOS ends a browser in the background without a word.)
++constexpr base::TimeDelta kUpdatePrefsDelay = base::Seconds(20);
+ 
+ url::SchemeHostPort NormalizeSchemeHostPort(
+     const url::SchemeHostPort& scheme_host_port) {
+diff --git a/net/http/http_stream_factory.cc b/net/http/http_stream_factory.cc
+index 9d407183..e27fac06 100644
+--- a/net/http/http_stream_factory.cc
++++ b/net/http/http_stream_factory.cc
+@@ -29,6 +29,7 @@
+ #include "net/http/http_server_properties.h"
+ #include "net/http/http_stream_factory_job.h"
+ #include "net/http/http_stream_factory_job_controller.h"
++#include "net/http/page_connections.h"
+ #include "net/http/transport_security_state.h"
+ #include "net/quic/quic_http_utils.h"
+ #include "net/socket/socket_tag.h"
+@@ -123,7 +124,11 @@ HttpStreamFactory::StreamRequestInfo::operator=(StreamRequestInfo&& other) =
+ HttpStreamFactory::StreamRequestInfo::~StreamRequestInfo() = default;
+ 
+ HttpStreamFactory::HttpStreamFactory(HttpNetworkSession* session)
+-    : session_(session), job_factory_(std::make_unique<JobFactory>()) {}
++    : session_(session),
++      job_factory_(std::make_unique<JobFactory>()),
++      page_connections_(PageConnections::IsEnabled()
++                            ? std::make_unique<PageConnections>(session)
++                            : nullptr) {}
+ 
+ HttpStreamFactory::~HttpStreamFactory() = default;
+ 
+@@ -220,6 +225,10 @@ std::unique_ptr<HttpStreamRequest> HttpStreamFactory::RequestStreamInternal(
+   // require a NetworkIsolationKey.
+   DCHECK(request_info.IsConsistent());
+ 
++  if (page_connections_ && !is_websocket) {
++    page_connections_->OnRequest(request_info, priority);
++  }
++
+   auto job_controller = std::make_unique<JobController>(
+       this, delegate, session_, job_factory_.get(), request_info,
+       /* is_preconnect = */ false, is_websocket, enable_ip_based_pooling_for_h2,
+diff --git a/net/http/http_stream_factory.h b/net/http/http_stream_factory.h
+index 3f70b024..787fb789 100644
+--- a/net/http/http_stream_factory.h
++++ b/net/http/http_stream_factory.h
+@@ -42,6 +42,7 @@ namespace net {
+ 
+ class HttpNetworkSession;
+ class HttpResponseHeaders;
++class PageConnections;
+ 
+ class NET_EXPORT HttpStreamFactory {
+  public:
+@@ -183,6 +184,10 @@ class NET_EXPORT HttpStreamFactory {
+                          HttpRequestInfo& info,
+                          base::OnceClosure callback);
+ 
++  // Venetium: the connections a page will need, begun with the page itself.
++  // Null if they are not made.
++  PageConnections* page_connections() { return page_connections_.get(); }
++
+  private:
+   FRIEND_TEST_ALL_PREFIXES(HttpStreamRequestTest, SetPriority);
+ 
+@@ -229,6 +234,8 @@ class NET_EXPORT HttpStreamFactory {
+   // deleted from |job_controller_set_| when it determines the completion of
+   // its work.
+   JobControllerSet job_controller_set_;
++
++  std::unique_ptr<PageConnections> page_connections_;
+ };
+ 
+ }  // namespace net
+diff --git a/net/http/http_stream_factory_job.h b/net/http/http_stream_factory_job.h
+index 46b71c09..c9512ee1 100644
+--- a/net/http/http_stream_factory_job.h
++++ b/net/http/http_stream_factory_job.h
+@@ -58,7 +58,12 @@ class HttpStreamFactory::Job
+   // For jobs issued simultaneously to an HTTP/2 supported server, a delay is
+   // applied to avoid unnecessary socket connection establishments.
+   // https://crbug.com/718576
+-  static const int kHTTP2ThrottleMs = 300;
++  // (Venetium: longer than a connection takes through a slow network or a VPN,
++  // some 1 to 2 s on an iPhone 4. After 0.3 s each of the first six requests
++  // to a server went on to make one of its own, and all that these were good
++  // for was the time they took, some 40 ms each. If the first one fails, or
++  // speaks HTTP/1.1, the others go on at once.)
++  static const int kHTTP2ThrottleMs = 2000;
+ 
+   // Delegate to report Job's status to HttpStreamRequest and HttpStreamFactory.
+   class NET_EXPORT_PRIVATE Delegate {
+diff --git a/net/http/page_connections.cc b/net/http/page_connections.cc
+new file mode 100755
+index 00000000..77b553b7
+--- /dev/null
++++ b/net/http/page_connections.cc
+@@ -0,0 +1,389 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/http/page_connections.h"
++
++#include <algorithm>
++#include <utility>
++
++#include "base/feature_list.h"
++#include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
++#include "base/functional/bind.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/logging.h"
++#include "base/task/thread_pool.h"
++#include "base/values.h"
++#include "build/build_config.h"
++#include "net/base/load_flags.h"
++#include "net/base/network_anonymization_key.h"
++#include "net/http/http_network_session.h"
++#include "net/http/http_request_headers.h"
++#include "net/http/http_server_properties.h"
++#include "net/http/http_stream_factory.h"
++#include "url/gurl.h"
++
++namespace net {
++
++namespace {
++
++BASE_FEATURE(kPageConnections, base::FEATURE_ENABLED_BY_DEFAULT);
++
++// A page's start is this long from the first thing it asks for, and its own
++// answer is waited for no longer than |kLongestWait|.
++constexpr base::TimeDelta kStart = base::Seconds(10);
++constexpr base::TimeDelta kLongestWait = base::Seconds(60);
++// One that was left sooner did not come to all it needs.
++constexpr base::TimeDelta kWholeStart = base::Seconds(5);
++
++constexpr size_t kMostPages = 100;
++constexpr size_t kMostServers = 8;
++// How many are connected to at once: each costs a key exchange (some 20 ms of
++// an A4's time) and 50 KB, and may turn out not to be needed.
++constexpr size_t kMostAhead = 4;
++constexpr int kMostConnections = 8;
++// To one that does not speak HTTP/2, which takes a connection for each request
++// (six at most, and the page has them all made at once).
++constexpr int kMostToOne = 4;
++
++// A server the last visit needed for the first time is connected to at the
++// next one; not needed then, it has to be needed again first.
++constexpr double kFirst = 0.6;
++constexpr double kWeight = 0.4;
++constexpr double kUsual = 0.45;
++constexpr double kForgotten = 0.15;
++
++constexpr base::TimeDelta kWriteAfter = base::Seconds(10);
++constexpr size_t kMostBytes = 256 * 1024;
++
++std::optional<std::string> ReadFile(const base::FilePath& file) {
++  std::string text;
++  if (!base::ReadFileToStringWithMaxSize(file, &text, kMostBytes)) {
++    return std::nullopt;
++  }
++  return text;
++}
++
++}  // namespace
++
++PageConnections::PageConnections(HttpNetworkSession* session)
++    : session_(session), pages_(kMostPages) {}
++
++PageConnections::~PageConnections() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  if (write_soon_.IsRunning()) {
++    Write();
++  }
++}
++
++// static
++bool PageConnections::IsEnabled() {
++  return base::FeatureList::IsEnabled(kPageConnections);
++}
++
++void PageConnections::SetFile(const base::FilePath& file) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  DCHECK(file_.empty());
++  file_ = file;
++  file_runner_ = base::ThreadPool::CreateSequencedTaskRunner(
++      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
++       base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
++  reading_ = true;
++  file_runner_->PostTaskAndReplyWithResult(
++      FROM_HERE, base::BindOnce(&ReadFile, file_),
++      base::BindOnce(&PageConnections::OnRead, weak_factory_.GetWeakPtr()));
++}
++
++void PageConnections::Clear() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  pages_.Clear();
++  visits_.clear();
++  visits_end_.Stop();
++  write_soon_.Stop();
++  waiting_.reset();
++  if (reading_) {
++    // (Nor is what is just being read to come back.)
++    weak_factory_.InvalidateWeakPtrs();
++    reading_ = false;
++  }
++  if (file_runner_) {
++    file_runner_->PostTask(FROM_HERE,
++                           base::BindOnce(base::IgnoreResult(&base::DeleteFile),
++                                          file_));
++  }
++}
++
++void PageConnections::OnRequest(const HttpRequestInfo& request,
++                                RequestPriority priority) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  // (A frame of another site has keys of its own: what it needs is not what
++  // the page's start waits for.)
++  const NetworkAnonymizationKey& key = request.network_anonymization_key;
++  if (!request.url.SchemeIsHTTPOrHTTPS() || key.IsTransient() ||
++      key.IsCrossSite()) {
++    return;
++  }
++  const SchemefulSite site = *key.GetTopFrameSite();
++  const url::SchemeHostPort server(request.url);
++  const base::TimeTicks now = base::TimeTicks::Now();
++
++  if (request.is_main_frame_navigation) {
++    auto last = visits_.find(site);
++    if (last != visits_.end()) {
++      const base::TimeTicks begun = last->second.begun;
++      Learn(last->second, !begun.is_null() && now - begun >= kWholeStart);
++    }
++    visits_[site] = {server, now, base::TimeTicks(), {}};
++    if (!visits_end_.IsRunning()) {
++      visits_end_.Start(FROM_HERE, kStart, this, &PageConnections::EndVisits);
++    }
++    // (Not all of the request: what it uploads may be gone by then.)
++    HttpRequestInfo page;
++    page.url = request.url;
++    page.network_anonymization_key = key;
++    page.secure_dns_policy = request.secure_dns_policy;
++    page.traffic_annotation = request.traffic_annotation;
++    page.target_network = request.target_network;
++    if (reading_) {
++      waiting_ = std::move(page);
++      return;
++    }
++    // The page's own connection first.
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE,
++        base::BindOnce(&PageConnections::ConnectAhead,
++                       weak_factory_.GetWeakPtr(), std::move(page)));
++    return;
++  }
++
++  auto it = visits_.find(site);
++  if (it == visits_.end()) {
++    return;
++  }
++  Visit& visit = it->second;
++  if (visit.begun.is_null()) {
++    visit.begun = now;
++  }
++  if (now > End(visit)) {
++    return;
++  }
++  auto known = std::ranges::find_if(visit.servers, [&](const Server& s) {
++    return s.server == server && s.privacy_mode == request.privacy_mode;
++  });
++  if (known == visit.servers.end()) {
++    if (visit.servers.size() >= 2 * kMostServers) {
++      return;
++    }
++    visit.servers.push_back({server, request.privacy_mode});
++    known = visit.servers.end() - 1;
++  }
++  known->priority = std::max(known->priority, static_cast<int>(priority));
++  ++known->requests;
++}
++
++void PageConnections::ConnectAhead(const HttpRequestInfo& page) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  auto it = pages_.Get(url::SchemeHostPort(page.url));
++  if (it == pages_.end()) {
++    return;
++  }
++  const url::SchemeHostPort own(page.url);
++  size_t ahead = 0;
++  int made = 0;
++  int servers = 0;
++  for (const Server& server : it->second) {
++    if (server.usual < kUsual) {
++      continue;
++    }
++    // One connection does for all requests to a server that speaks HTTP/2; the
++    // page's own has one already.
++    int connections = 1;
++    const bool is_own =
++        server.server == own && server.privacy_mode == PRIVACY_MODE_DISABLED;
++    if (!session_->http_server_properties()->GetSupportsSpdy(
++            server.server, page.network_anonymization_key)) {
++      connections = std::clamp(server.requests, 1, kMostToOne) + is_own;
++    } else if (is_own) {
++      continue;
++    }
++    connections = std::min(connections, kMostConnections - made);
++    if (++ahead > kMostAhead || connections <= 0) {
++      break;
++    }
++    made += connections;
++    ++servers;
++    HttpRequestInfo request = page;
++    request.url = server.server.GetURL();
++    request.method = HttpRequestHeaders::kGetMethod;
++    request.privacy_mode = server.privacy_mode;
++    request.load_flags = server.privacy_mode == PRIVACY_MODE_DISABLED
++                             ? LOAD_NORMAL
++                             : LOAD_DO_NOT_SAVE_COOKIES;
++    VLOG(1) << "vi: " << own.host() << ": " << connections << " ahead to "
++            << server.server.Serialize();
++    session_->http_stream_factory()->PreconnectStreams(connections, request,
++                                                       base::OnceClosure());
++  }
++  if (made) {
++    LOG(WARNING) << "vi: " << own.host() << ": connections made ahead: " << made
++                 << ", to servers: " << servers;
++  }
++}
++
++// static
++base::TimeTicks PageConnections::End(const Visit& visit) {
++  return visit.begun.is_null() ? visit.asked + kLongestWait
++                               : visit.begun + kStart;
++}
++
++void PageConnections::EndVisits() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  const base::TimeTicks now = base::TimeTicks::Now();
++  base::TimeDelta next = kStart;
++  std::erase_if(visits_, [&](const auto& visit) {
++    const base::TimeDelta left = End(visit.second) - now;
++    if (left.is_positive()) {
++      next = std::min(next, left);
++      return false;
++    }
++    Learn(visit.second, /*whole=*/!visit.second.begun.is_null());
++    return true;
++  });
++  if (!visits_.empty()) {
++    visits_end_.Start(FROM_HERE, next, this, &PageConnections::EndVisits);
++  }
++}
++
++void PageConnections::Learn(const Visit& visit, bool whole) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  // (One that is not a page's start: a redirect, an error, all from the cache.)
++  if (visit.servers.empty() && !whole) {
++    return;
++  }
++  auto it = pages_.Get(visit.page);
++  if (it == pages_.end()) {
++    if (visit.servers.empty()) {
++      return;
++    }
++    it = pages_.Put(visit.page, Servers());
++  }
++  Servers& known = it->second;
++  for (Server& server : known) {
++    auto seen = std::ranges::find_if(visit.servers, [&](const Server& s) {
++      return s.server == server.server && s.privacy_mode == server.privacy_mode;
++    });
++    if (seen != visit.servers.end()) {
++      server.usual += (1 - server.usual) * kWeight;
++      server.priority = seen->priority;
++      server.requests = seen->requests;
++    } else if (whole) {
++      server.usual -= server.usual * kWeight;
++    }
++  }
++  for (const Server& seen : visit.servers) {
++    if (std::ranges::none_of(known, [&](const Server& s) {
++          return s.server == seen.server && s.privacy_mode == seen.privacy_mode;
++        })) {
++      known.push_back(seen);
++      known.back().usual = kFirst;
++    }
++  }
++  std::erase_if(known, [](const Server& s) { return s.usual < kForgotten; });
++  // What holds up the page (styles, fonts, the head's scripts) goes before the
++  // rest, and what is usual before what is not; else as they came.
++  std::ranges::stable_sort(known, [](const Server& a, const Server& b) {
++    const bool usual_a = a.usual >= kUsual, usual_b = b.usual >= kUsual;
++    return usual_a != usual_b ? usual_a : a.priority > b.priority;
++  });
++  if (known.size() > kMostServers) {
++    known.resize(kMostServers);
++  }
++  if (known.empty()) {
++    pages_.Erase(it);
++  }
++  WriteSoon();
++}
++
++// [[page, [server, privacy mode, priority, requests, usual], ...], ...], the
++// page used last at the end.
++void PageConnections::OnRead(std::optional<std::string> text) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  reading_ = false;
++  std::optional<base::ListValue> pages;
++  if (text) {
++    pages = base::JSONReader::ReadList(*text, base::JSON_PARSE_RFC);
++  }
++  if (pages) {
++    for (const base::Value& page : *pages) {
++      if (!page.is_list() || page.GetList().empty() ||
++          !page.GetList()[0].is_string()) {
++        continue;
++      }
++      const url::SchemeHostPort server(GURL(page.GetList()[0].GetString()));
++      Servers servers;
++      for (const base::Value& value : page.GetList()) {
++        if (!value.is_list() || value.GetList().size() != 5 ||
++            servers.size() >= kMostServers) {
++          continue;
++        }
++        const base::ListValue& s = value.GetList();
++        if (!s[0].is_string() || !s[1].is_int() || !s[2].is_int() ||
++            !s[3].is_int() || !(s[4].is_double() || s[4].is_int())) {
++          continue;
++        }
++        const int mode = s[1].GetInt();
++        const url::SchemeHostPort needed(GURL(s[0].GetString()));
++        if (needed.IsValid() && mode >= PRIVACY_MODE_DISABLED &&
++            mode <= PRIVACY_MODE_ENABLED_PARTITIONED_STATE_ALLOWED) {
++          servers.push_back({needed, static_cast<PrivacyMode>(mode),
++                             s[2].GetInt(), s[3].GetInt(), s[4].GetDouble()});
++        }
++      }
++      if (server.IsValid() && !servers.empty()) {
++        pages_.Put(server, std::move(servers));
++      }
++    }
++  }
++  if (waiting_) {
++    ConnectAhead(*std::exchange(waiting_, std::nullopt));
++  }
++}
++
++void PageConnections::WriteSoon() {
++  if (!file_.empty() && !write_soon_.IsRunning()) {
++    write_soon_.Start(FROM_HERE, kWriteAfter, this, &PageConnections::Write);
++  }
++}
++
++void PageConnections::Write() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  base::ListValue pages;
++  for (auto it = pages_.rbegin(); it != pages_.rend(); ++it) {
++    base::ListValue page;
++    page.Append(it->first.Serialize());
++    for (const Server& server : it->second) {
++      base::ListValue s;
++      s.Append(server.server.Serialize());
++      s.Append(static_cast<int>(server.privacy_mode));
++      s.Append(server.priority);
++      s.Append(server.requests);
++      s.Append(server.usual);
++      page.Append(std::move(s));
++    }
++    pages.Append(std::move(page));
++  }
++  std::string text;
++  if (base::JSONWriter::Write(pages, &text)) {
++    file_runner_->PostTask(
++        FROM_HERE,
++        base::BindOnce(
++            [](const base::FilePath& file, const std::string& text) {
++              base::ImportantFileWriter::WriteFileAtomically(file, text);
++            },
++            file_, std::move(text)));
++  }
++}
++
++}  // namespace net
+diff --git a/net/http/page_connections.h b/net/http/page_connections.h
+new file mode 100755
+index 00000000..10e9dd02
+--- /dev/null
++++ b/net/http/page_connections.h
+@@ -0,0 +1,120 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_HTTP_PAGE_CONNECTIONS_H_
++#define NET_HTTP_PAGE_CONNECTIONS_H_
++
++#include <map>
++#include <optional>
++#include <string>
++#include <vector>
++
++#include "base/containers/lru_cache.h"
++#include "base/files/file_path.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
++#include "base/sequence_checker.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
++#include "net/base/net_export.h"
++#include "net/base/privacy_mode.h"
++#include "net/base/request_priority.h"
++#include "net/base/schemeful_site.h"
++#include "net/http/http_request_info.h"
++#include "url/scheme_host_port.h"
++
++namespace net {
++
++class HttpNetworkSession;
++
++// Venetium: the servers a site's pages took things from the last times. They
++// are connected to as soon as a page of the site is asked for.
++//
++// A page is there after its own server was found, connected to and heard. Only
++// then does it name the servers of its styles and pictures, and each is found
++// and connected to in its turn: as long again, 1 to 3.5 s for a connection
++// through a VPN on an iPhone 4. Chrome begins with them at once, by what
++// it learnt from the visits before (its LoadingPredictor, which lives in
++// chrome/ and needs its profiles and databases). This is that for a browser
++// made of the content layer: it learns from the requests that come for a
++// connection, so what the cache has costs nothing, and knows which are made
++// without cookies, over connections of their own.
++//
++// Lives on the network's thread, as its session.
++class NET_EXPORT PageConnections {
++ public:
++  explicit PageConnections(HttpNetworkSession* session);
++  PageConnections(const PageConnections&) = delete;
++  PageConnections& operator=(const PageConnections&) = delete;
++  ~PageConnections();
++
++  // Whether it does anything (feature "PageConnections").
++  static bool IsEnabled();
++
++  // Reads what was learnt from |file|, and keeps it there from now on.
++  void SetFile(const base::FilePath& file);
++
++  // Forgets everything, the file's too.
++  void Clear();
++
++  // A request goes to the network, and is about to get its connection.
++  void OnRequest(const HttpRequestInfo& request, RequestPriority priority);
++
++ private:
++  // A server that a page's start needs.
++  struct Server {
++    url::SchemeHostPort server;
++    PrivacyMode privacy_mode = PRIVACY_MODE_DISABLED;
++    // The highest of its requests' priorities, and how many there were.
++    int priority = 0;
++    int requests = 0;
++    // From 0 to 1: how usual it is that the page needs it.
++    double usual = 0;
++  };
++  using Servers = std::vector<Server>;
++
++  // A page's start that is being watched.
++  struct Visit {
++    url::SchemeHostPort page;
++    base::TimeTicks asked;
++    // When it asked for the first thing itself: null while its answer is
++    // waited for.
++    base::TimeTicks begun;
++    Servers servers;
++  };
++
++  void ConnectAhead(const HttpRequestInfo& page);
++  // When |visit| is over.
++  static base::TimeTicks End(const Visit& visit);
++  void EndVisits();
++  // |whole|: the page had the time to ask for all it needs.
++  void Learn(const Visit& visit, bool whole);
++
++  void OnRead(std::optional<std::string> text);
++  void WriteSoon();
++  void Write();
++
++  const raw_ptr<HttpNetworkSession> session_;
++  // By the page's server, those used last first.
++  base::LRUCache<url::SchemeHostPort, Servers> pages_;
++  // By the page's site, as a request tells of no more.
++  std::map<SchemefulSite, Visit> visits_;
++  base::OneShotTimer visits_end_;
++
++  base::FilePath file_;
++  scoped_refptr<base::SequencedTaskRunner> file_runner_;
++  base::OneShotTimer write_soon_;
++  bool reading_ = false;
++  // The page asked for while the file was being read: the first one of a run.
++  std::optional<HttpRequestInfo> waiting_;
++
++  SEQUENCE_CHECKER(sequence_checker_);
++  base::WeakPtrFactory<PageConnections> weak_factory_{this};
++};
++
++}  // namespace net
++
++#endif  // NET_HTTP_PAGE_CONNECTIONS_H_
+diff --git a/services/network/network_context.cc b/services/network/network_context.cc
+index 45c0a1a8..fef86dd7 100644
+--- a/services/network/network_context.cc
++++ b/services/network/network_context.cc
+@@ -96,7 +96,9 @@
+ #include "net/http/http_network_session.h"
+ #include "net/http/http_request_headers.h"
+ #include "net/http/http_server_properties.h"
++#include "net/http/http_stream_factory.h"
+ #include "net/http/http_transaction_factory.h"
++#include "net/http/page_connections.h"
+ #include "net/log/net_log_source_type.h"
+ #include "net/net_buildflags.h"
+ #include "net/proxy_resolution/configured_proxy_resolution_service.h"
+@@ -215,6 +217,13 @@ namespace {
+ 
+ net::CertVerifier* g_cert_verifier_for_testing = nullptr;
+ 
++// Null if there are none (net/http/page_connections.h).
++net::PageConnections* PageConnectionsOf(const net::URLRequestContext& context) {
++  net::HttpNetworkSession* session =
++      context.http_transaction_factory()->GetSession();
++  return session ? session->http_stream_factory()->page_connections() : nullptr;
++}
++
+ // A CertVerifier that forwards all requests to |g_cert_verifier_for_testing|.
+ // This is used to allow NetworkContexts to have their own
+ // std::unique_ptr<net::CertVerifier> while forwarding calls to the shared
+@@ -1414,6 +1423,12 @@ void NetworkContext::ClearNetworkingHistoryBetween(
+   }
+ 
+   url_request_context_->http_server_properties()->Clear(barrier);
++
++  // (Venetium's: the sites that were visited, and the servers they use.)
++  if (net::PageConnections* page_connections =
++          PageConnectionsOf(*url_request_context_)) {
++    page_connections->Clear();
++  }
+ }
+ 
+ void NetworkContext::ClearHttpCache(base::Time start_time,
+@@ -3181,6 +3196,14 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
+   auto result =
+       URLRequestContextOwner(std::move(pref_service), builder.Build());
+ 
++  // Venetium: what pages connect to is kept beside what is known of servers.
++  if (net::PageConnections* page_connections =
++          PageConnectionsOf(*result.url_request_context);
++      page_connections && !http_server_properties_file_name.empty()) {
++    page_connections->SetFile(http_server_properties_file_name.DirName().Append(
++        FILE_PATH_LITERAL("Page Connections")));
++  }
++
+   // Subscribe the CertVerifier to configuration changes that are exposed via
+   // the mojom::SSLConfig, but which are not part of the
+   // net::SSLConfig[Service] interfaces.
