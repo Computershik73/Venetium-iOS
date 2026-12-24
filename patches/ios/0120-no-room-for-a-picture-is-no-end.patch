@@ -1,0 +1,159 @@
+diff --git a/cc/tiles/gpu_image_decode_cache.cc b/cc/tiles/gpu_image_decode_cache.cc
+index d4e4fbb2..dbe16a4f 100644
+--- a/cc/tiles/gpu_image_decode_cache.cc
++++ b/cc/tiles/gpu_image_decode_cache.cc
+@@ -2014,9 +2014,18 @@ void GpuImageDecodeCache::DecodeImageIfNecessary(
+       // Allocate the backing memory for the decode.
+       auto* allocator = base::DiscardableMemoryAllocator::GetInstance();
+       std::unique_ptr<base::DiscardableMemory> backing_memory =
+-          allocator->AllocateLockedDiscardableMemoryWithRetryOrDie(
+-              info.size, base::BindOnce(&GpuImageDecodeCache::ClearCache,
+-                                        base::Unretained(this)));
++          allocator->AllocateLockedDiscardableMemory(info.size);
++      if (!backing_memory) {
++        // Venetium: not OrDie, as in software_image_decode_cache_utils.cc.
++        ClearCache();
++        allocator->ReleaseFreeMemory();
++        backing_memory = allocator->AllocateLockedDiscardableMemory(info.size);
++      }
++      if (!backing_memory) {
++        LOG(WARNING) << "vi: no room for a picture of " << info.size / 1024
++                     << " KB";
++        break;
++      }
+ 
+       // Do the decode.
+       if (info.yuva.has_value()) {
+diff --git a/cc/tiles/gpu_image_decode_cache_unittest.cc b/cc/tiles/gpu_image_decode_cache_unittest.cc
+index 43a8e202..e7aa709b 100644
+--- a/cc/tiles/gpu_image_decode_cache_unittest.cc
++++ b/cc/tiles/gpu_image_decode_cache_unittest.cc
+@@ -15,9 +15,11 @@
+ #include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
++#include "base/memory/discardable_memory_allocator.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/test/scoped_feature_list.h"
+ #include "base/test/simple_test_tick_clock.h"
++#include "base/test/test_discardable_memory_allocator.h"
+ #include "base/test/test_mock_time_task_runner.h"
+ #include "cc/base/features.h"
+ #include "cc/base/switches.h"
+@@ -4031,6 +4033,45 @@ TEST_P(GpuImageDecodeCacheTest, LargeImagesAreScaledDown) {
+   }
+ }
+ 
++// Venetium: an image for whose pixels there is no room is as one that does not
++// decode, until the cache is emptied.
++TEST_P(GpuImageDecodeCacheTest, NoRoomForAnImage) {
++  class Allocator : public base::TestDiscardableMemoryAllocator {
++   public:
++    std::unique_ptr<base::DiscardableMemory> AllocateLockedDiscardableMemory(
++        size_t size) override {
++      ++asked;
++      return has_room ? base::TestDiscardableMemoryAllocator::
++                            AllocateLockedDiscardableMemory(size)
++                      : nullptr;
++    }
++    bool has_room = false;
++    int asked = 0;
++  } allocator;
++  auto* allocator_before = base::DiscardableMemoryAllocator::GetInstance();
++  base::DiscardableMemoryAllocator::SetInstance(nullptr);
++  base::DiscardableMemoryAllocator::SetInstance(&allocator);
++  {
++    auto cache = CreateCache();
++    DrawImage draw_image = CreateDrawImageInternal(
++        CreatePaintImageInternal(GetNormalImageSize()));
++    for (bool has_room : {false, true}) {
++      allocator.has_room = has_room;
++      allocator.asked = 0;
++      viz::RasterContextProvider::ScopedRasterContextLock context_lock(
++          context_provider());
++      DecodedDrawImage decoded =
++          EnsureImageBacked(cache->GetDecodedImageForDraw(draw_image));
++      EXPECT_EQ(has_room, !!decoded.image());
++      EXPECT_EQ(has_room ? 1 : 2, allocator.asked);
++      cache->DrawWithImageFinished(draw_image, decoded);
++      cache->ClearCache();
++    }
++  }
++  base::DiscardableMemoryAllocator::SetInstance(nullptr);
++  base::DiscardableMemoryAllocator::SetInstance(allocator_before);
++}
++
+ SkColorType test_color_types[] = {kN32_SkColorType, kARGB_4444_SkColorType,
+                                   kRGBA_F16_SkColorType};
+ 
+diff --git a/cc/tiles/software_image_decode_cache_utils.cc b/cc/tiles/software_image_decode_cache_utils.cc
+index 63d56c16..d7f0e829 100644
+--- a/cc/tiles/software_image_decode_cache_utils.cc
++++ b/cc/tiles/software_image_decode_cache_utils.cc
+@@ -11,6 +11,7 @@
+ #include "base/atomic_sequence_num.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/hash/hash.h"
++#include "base/logging.h"
+ #include "base/memory/discardable_memory_allocator.h"
+ #include "base/process/memory.h"
+ #include "base/trace_event/trace_event.h"
+@@ -78,9 +79,21 @@ void AllocateDiscardableSkImage(
+   TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("cc.debug"), "AllocateDiscardable");
+   size_t size = info.minRowBytes() * info.height() +
+                 gainmap_info.minRowBytes() * gainmap_info.height();
+-  memory = base::DiscardableMemoryAllocator::GetInstance()
+-               ->AllocateLockedDiscardableMemoryWithRetryOrDie(
+-                   size, std::move(on_no_memory));
++  // Venetium: not AllocateLockedDiscardableMemoryWithRetryOrDie. A 32-bit
++  // process may well have no gap left in its addresses for a large picture: that
++  // is then as one that does not decode, until the cache is emptied the next
++  // time, and the page goes on.
++  auto* allocator = base::DiscardableMemoryAllocator::GetInstance();
++  memory = allocator->AllocateLockedDiscardableMemory(size);
++  if (!memory) {
++    std::move(on_no_memory).Run();
++    allocator->ReleaseFreeMemory();
++    memory = allocator->AllocateLockedDiscardableMemory(size);
++  }
++  if (!memory) {
++    LOG(WARNING) << "vi: no room for a picture of " << size / 1024 << " KB";
++    return;
++  }
+   if (!memory->data()) {
+     return;
+   }
+diff --git a/skia/ext/SkDiscardableMemory_chrome.cc b/skia/ext/SkDiscardableMemory_chrome.cc
+index b51e9d61..9ef274db 100644
+--- a/skia/ext/SkDiscardableMemory_chrome.cc
++++ b/skia/ext/SkDiscardableMemory_chrome.cc
+@@ -8,7 +8,6 @@
+ 
+ #include <utility>
+ 
+-#include "base/functional/callback_helpers.h"
+ #include "base/memory/discardable_memory.h"
+ #include "base/memory/discardable_memory_allocator.h"
+ 
+@@ -38,10 +37,16 @@ SkDiscardableMemoryChrome::CreateMemoryAllocatorDump(
+ }
+ 
+ SkDiscardableMemory* SkDiscardableMemory::Create(size_t bytes) {
+-  // TODO(crbug.com/40111713): Make the caller handle a nullptr return value,
+-  // and do not die when the allocation fails.
+-  auto discardable = base::DiscardableMemoryAllocator::GetInstance()
+-                         ->AllocateLockedDiscardableMemoryWithRetryOrDie(
+-                             bytes, base::DoNothing());
++  // (Venetium: not OrDie. SkResourceCache, SkBitmapCache and SkMipmap, who call
++  // this, all do without.)
++  auto* allocator = base::DiscardableMemoryAllocator::GetInstance();
++  auto discardable = allocator->AllocateLockedDiscardableMemory(bytes);
++  if (!discardable) {
++    allocator->ReleaseFreeMemory();
++    discardable = allocator->AllocateLockedDiscardableMemory(bytes);
++  }
++  if (!discardable) {
++    return nullptr;
++  }
+   return new SkDiscardableMemoryChrome(std::move(discardable));
+ }

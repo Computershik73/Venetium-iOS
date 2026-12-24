@@ -481,6 +481,14 @@ the content layer) as one executable, `Venetium`:
     page, not all of it: it wanted a second gap of the region's size, for a
     photograph of 12 megapixels 48 MB, and where there was none the app ended
     (once on an iPad 2: a page of large JPEGs after four heavy sites).
+  - A picture whose pixels find no gap is left out of the page, as one that
+    does not decode is, until the cache of pictures is emptied the next time.
+    Chromium frees what it can, tries once more and then ends the process:
+    elsewhere one page's, here the whole app (base/memory/
+    discardable_memory_allocator.cc, cc's caches of decoded pictures, Skia's).
+    What scripts ask for, an ArrayBuffer or a canvas, fails with an error by
+    itself. (Both seen in the 32-bit Linux shell with mappings of 16 MB and
+    more refused.)
   - Every 2 s the address space's free room and the device's free memory
     are measured. The room is the gaps between the regions and what is
     left after the last one, up to the map's end, which no call tells:
