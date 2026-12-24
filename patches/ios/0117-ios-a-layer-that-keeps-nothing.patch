@@ -1,0 +1,58 @@
+diff --git a/components/viz/service/display/skia_renderer.cc b/components/viz/service/display/skia_renderer.cc
+index 9da0682..d722ad8 100644
+--- a/components/viz/service/display/skia_renderer.cc
++++ b/components/viz/service/display/skia_renderer.cc
+@@ -1348,6 +1348,13 @@ void SkiaRenderer::ClearFramebuffer() {
+     // So remove this ClearCanvas() call for dcheck on build for now.
+     // TODO(crbug.com/40227119): add it back.
+     ClearCanvas(SkColors::kBlue);
++#elif BUILDFLAG(IS_IOS)
++    // Venetium: a layer that keeps no frames gives a buffer of old ones, which
++    // a GPU that draws in tiles would read in first.
++    if (!CanPartialSwap() && current_frame()->current_render_pass ==
++                                 current_frame()->root_render_pass) {
++      ClearCanvas(SkColors::kBlack);
++    }
+ #endif
+   }
+ }
+diff --git a/components/viz/service/display_embedder/skia_output_device.cc b/components/viz/service/display_embedder/skia_output_device.cc
+index 2b15816..0ccd820 100644
+--- a/components/viz/service/display_embedder/skia_output_device.cc
++++ b/components/viz/service/display_embedder/skia_output_device.cc
+@@ -132,6 +132,8 @@ void SkiaOutputDevice::Submit(
+     scoped_refptr<gpu::SharedContextState> context_state,
+     bool sync_cpu,
+     base::OnceClosure callback) {
++  // (Under iOS the layer's next buffer is waited for in here.)
++  TRACE_EVENT0("viz", "SkiaOutputDevice::Submit");
+   if (auto* gr_context = context_state->gr_context()) {
+     gr_context->submit(sync_cpu ? GrSyncCpu::kYes : GrSyncCpu::kNo);
+   } else {
+diff --git a/ui/accelerated_widget_mac/ca_layer_frame_sink_provider.mm b/ui/accelerated_widget_mac/ca_layer_frame_sink_provider.mm
+index cc98f76..4396732 100644
+--- a/ui/accelerated_widget_mac/ca_layer_frame_sink_provider.mm
++++ b/ui/accelerated_widget_mac/ca_layer_frame_sink_provider.mm
+@@ -7,6 +7,8 @@
+ #include <map>
+ #include <mutex>
+ 
++#include "base/command_line.h"
++
+ #if !BUILDFLAG(IOS_USE_BROWSER_ENGINE_KIT)
+ #import <OpenGLES/EAGL.h>
+ #import <QuartzCore/QuartzCore.h>
+@@ -59,8 +61,12 @@ std::mutex& WidgetToSinkProviderLock() {
+     // Retained backing: the renderbuffer keeps a frame after its present,
+     // so the next frame draws only what changed (ANGLE's EAGL window surface
+     // has eglPostSubBufferNV then, and viz its partial swap).
++    // (--vi-fresh-layer, to compare on a device: a layer that keeps nothing,
++    // each frame drawn whole.)
++    const BOOL retained =
++        !base::CommandLine::ForCurrentProcess()->HasSwitch("vi-fresh-layer");
+     layer.drawableProperties = @{
+-      kEAGLDrawablePropertyRetainedBacking : @YES,
++      kEAGLDrawablePropertyRetainedBacking : @(retained),
+       kEAGLDrawablePropertyColorFormat : kEAGLColorFormatRGBA8,
+     };
+     // (A GL layer's drawable is a point a pixel unless told otherwise.)

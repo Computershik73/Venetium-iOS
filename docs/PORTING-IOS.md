@@ -835,6 +835,12 @@ decoder's surfaces' textures and lets frames go before scripts, which no
 device has shown yet. For trying more: `--vi-pending-swaps=2` (viz may draw a
 frame while the GPU's thread still works on the one before) and
 `--vi-all-beats` (60 beats of the screen a second also for a video of 30).
+One more wait is known and not explained: 12 % of the GPU thread's samples
+while 1080 lines played, and 15 % with 60 frames a second, are in a `usleep`
+of QuartzCore's, which the driver calls from a frame's flush to get the layer's
+next buffer; it asks again and again, which costs the processor too.
+`--vi-fresh-layer` gives a layer that keeps nothing between frames (no
+retained backing, each frame drawn whole), to see whether the keeping is why.
 `--trace-startup=viz,media,gpu` with `--trace-startup-duration=`, `-format=json`
 and `-file=` writes Chromium's own trace of it.
 
