@@ -13,7 +13,7 @@ Android's interface drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.11, was released for testing before it ran on a device: how
+> 150.7871.222.12, was released for testing before it ran on a device: how
 > it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -69,7 +69,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.11_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.12_iphoneos-arm.deb
 su mobile -c uicache
 ```
 

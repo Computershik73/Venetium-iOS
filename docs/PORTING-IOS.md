@@ -228,6 +228,7 @@ The engine's own calls of what came later, asked first (patches):
 | base's message pump (`KEVENT_FLAG_IMMEDIATE`, which iOS 6's kernel takes for a wait) | 7 | a zero timeout |
 | base's message pump of the threads that only run tasks (a CFRunLoop on iOS: one or two system calls for each task) | - | a semaphore, on every iOS (`base::MessagePumpSemaphore`) |
 | the screen's bounds (`UIScreen.bounds`, portrait's before iOS 8, and after it for an app of an older SDK) | 8 | turned by the interface's orientation where they are not |
+| where a finger that moves is (`-[UITouch locationInView:nil]`, in the window, which turns with the interface only from iOS 8 on, and not for an app of an older SDK) | 8 | turned the way the page's view is (patch 0125) |
 | memory pressure events (`DISPATCH_SOURCE_TYPE_MEMORYPRESSURE`) | 8 | none |
 | Skia's sRGB by name, variation axes attribute | 9, 11 | the device's RGB, `CTFontCopyVariationAxes` |
 | V8's `OS::ArmUsingHardFloat` (Linux's only) | | soft-float calls, Apple's ARM ABI |
@@ -258,6 +259,12 @@ iOS 8 to 11: the first tap in a page's text field, or in the address
 bar. The frame is measured in the root view on every iOS, and the
 screen's bounds are turned where they are taller than wide in a
 landscape interface.
+
+A finger was right where it touched a page first, which its view tells, and
+wrong from then on: moves are measured in the window (so that a page does not
+jump under a finger when the toolbar leaves), and that stays as in portrait.
+In landscape a page scrolled when the finger went across it, not along, up to
+.11; a user's film of a touch test showed it.
 
 The same holds for a button inside a view with a tap recognizer: UIKit
 lets the button have the tap from iOS 6 on, but only for an app linked

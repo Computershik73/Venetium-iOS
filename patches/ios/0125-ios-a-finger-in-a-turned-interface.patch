@@ -1,0 +1,56 @@
+diff --git a/components/input/web_input_event_builders_ios.mm b/components/input/web_input_event_builders_ios.mm
+index 3f8b6a4d..bf479f90 100644
+--- a/components/input/web_input_event_builders_ios.mm
++++ b/components/input/web_input_event_builders_ios.mm
+@@ -6,6 +6,8 @@
+ 
+ #import <UIKit/UIKit.h>
+ 
++#include <cmath>
++
+ #include "base/apple/foundation_util.h"
+ #include "base/compiler_specific.h"
+ #include "base/notimplemented.h"
+@@ -121,6 +123,33 @@ void SetWebPointerPropertiesFromMotionEventData(
+   // TODO(dtapuska): Support stylus.
+ }
+ 
++// Venetium: where |event| is on the screen, for an interface that is turned the
++// way |view| is.
++//
++// A window does not turn with the interface before iOS 8, nor later in an app
++// linked for an SDK before 8 (as Venetium is), only what is in it does: its own
++// coordinates stay portrait's. In landscape a finger that moved down a page
++// moved across it for the page, while the place it had touched first was right.
++gfx::PointF GetLocationOnScreen(UITouch* event, UIView* view) {
++  const gfx::PointF location([event locationInView:nil]);
++
++  // Which way along the window the view's x axis goes.
++  const CGPoint origin = [view convertPoint:CGPointZero toView:nil];
++  const CGPoint next = [view convertPoint:CGPointMake(1, 0) toView:nil];
++  const double x = next.x - origin.x;
++  const double y = next.y - origin.y;
++
++  UIWindow* window = view.window;
++  const CGSize size = window ? window.bounds.size : CGSizeZero;
++  if (std::abs(x) >= std::abs(y)) {
++    return x >= 0 ? location
++                  : gfx::PointF(size.width - location.x(),
++                                size.height - location.y());
++  }
++  return y > 0 ? gfx::PointF(location.y(), size.width - location.x())
++               : gfx::PointF(size.height - location.y(), location.x());
++}
++
+ blink::WebTouchPoint CreateWebTouchPoint(
+     UIView* view,
+     UITouch* event,
+@@ -135,7 +164,7 @@ blink::WebTouchPoint CreateWebTouchPoint(
+                                              [event force]);
+ 
+   touch.state = ToWebTouchPointState(event, was_changed);
+-  gfx::PointF window_location = gfx::PointF([event locationInView:nil]);
++  gfx::PointF window_location = GetLocationOnScreen(event, view);
+   touch.SetPositionInScreen(window_location);
+ 
+   gfx::PointF view_location;
