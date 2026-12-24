@@ -46,11 +46,8 @@ case "$cmd" in
     n="$(printf '%04d' $((10#${last:-0} + 1)))"
     git diff --binary -- "$@" > "$dir/$n-$name.patch"
     [ -s "$dir/$n-$name.patch" ] || { rm "$dir/$n-$name.patch"; echo "nothing to save" >&2; exit 1; }
-    if [ $# -gt 0 ]; then
-      git_ add -f -- "$@"
-    else
-      git_ add -u
-    fi
+    # (Only files the repository knows: a PATH may be a directory of thousands.)
+    git_ add -u -- "$@"
     git_ commit -q -m "$n-$name"
     echo "patches/ios/$n-$name.patch"
     ;;

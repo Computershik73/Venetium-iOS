@@ -841,8 +841,34 @@ of QuartzCore's, which the driver calls from a frame's flush to get the layer's
 next buffer; it asks again and again, which costs the processor too.
 `--vi-fresh-layer` gives a layer that keeps nothing between frames (no
 retained backing, each frame drawn whole), to see whether the keeping is why.
+
+The page's own drawing is the larger part of a video's cost: of 1080 lines the
+GPU's thread takes 59 % of a core, 20 ms a frame. `--vi-video-layer` (off until
+a device has shown it right) leaves the video out of it: the decoder's surface
+is the contents of a layer of its own, which iOS puts on the screen
+(`viz::OverlayProcessorVideoLayer` chooses the video, `SkiaOutputDeviceGL` and
+`VideoLayerIOS` show it). With nothing over the video the layer is above the
+page's, otherwise beneath it, and the page has a hole there with the controls
+or subtitles over it. While only the video changes, nothing is drawn or
+presented with OpenGL ES at all. Only a video that stands still on the screen
+for four frames gets the layer: the two layers' frames reach the screen each in
+its own way, and in a page that scrolls they would come apart. What had to be
+arranged between them: a hole is made four frames after the layer beneath has
+the video; the layer goes away, or from above to beneath, 25 ms after the
+page's frame that has the video, or the hole; the decoder gets a surface back
+40 ms after the layer had the next one. The log tells what became of each video
+and what is over it. `--vi-video-layer=above` and `=beneath` allow only one of
+the two places; `--vi-wrapped-surfaces` gives the layer QuartzCore's own object
+for a surface, should an old iOS not take the surface itself.
+
+The decoder is next: its thread takes 48 % of a core with 1080 lines and 43 %
+with 720 lines at 60 a second, so by the picture's size, though the hardware
+decodes. Half of it and more is in one call into the kernel's driver. Perhaps
+that is the processor's caches being emptied for a surface that no processor
+reads: `--vi-video-cache=1024` asks for surfaces they do not hold.
+
 `--trace-startup=viz,media,gpu` with `--trace-startup-duration=`, `-format=json`
-and `-file=` writes Chromium's own trace of it.
+and `-file=` writes Chromium's own trace of a video's frames.
 
 ### The compiler
 
