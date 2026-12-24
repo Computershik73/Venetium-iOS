@@ -37,6 +37,8 @@
 #include <vector>
 
 #include "base/ios/old_processor.h"
+#include "net/base/network_activity_monitor.h"
+#include "venetium_ios/compat/giving_way.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 
 extern "C" int ContentAppMain(int argc, const char** argv);
@@ -909,6 +911,8 @@ void ReadHotCodeAhead(const char* executable) {
 //     its own behind the page's others;
 //   AvoidUnnecessaryForcedLayoutMeasurements: the clock is not read twice each
 //     time a script asks for a size;
+//   ReduceSubresourceResponseStartedIPC: the browser is told of each file's
+//     certificate only where one was let pass in spite of an error;
 //   Canvas2DReclaimUnusedResources: a canvas not drawn to for 5 s gives its
 //     spare buffers back;
 //   V8MemoryPoolReleaseOnMallocFailures: V8's spare pages go before an
@@ -927,6 +931,7 @@ void ReadHotCodeAhead(const char* executable) {
   "IgnoreDuplicateNavs:duplicate_nav_threshold/3s,AsyncBeforeUnload,"    \
   "ProcessHtmlDataImmediately:first/true/main/true/rest/true,"           \
   "AvoidUnnecessaryForcedLayoutMeasurements,"                            \
+  "ReduceSubresourceResponseStartedIPC,"                                 \
   "Canvas2DReclaimUnusedResources,V8MemoryPoolReleaseOnMallocFailures"
 
 int main(int argc, char** argv) {
@@ -1153,6 +1158,15 @@ int main(int argc, char** argv) {
   if (!js_flags.empty()) {
     args.push_back(js_flags.c_str());
   }
+  // On iOS 7 a VPN's program has the processor only while nobody else wants
+  // it: while requests are under way, the page lets it work. (After every so
+  // many milliseconds, for how many at most, until it did nothing for how
+  // many; 0: never.)
+  int give_way[3] = {0, 60, 8};
+  if (kCFCoreFoundationVersionNumber >= 800 &&
+      kCFCoreFoundationVersionNumber < 1129) {
+    give_way[0] = 10;
+  }
   // flags: more switches, one a line (as chrome://flags' would be), after
   // these (the last of a switch wins), for trying them on a device.
   static std::vector<std::string> extra_switches;
@@ -1172,6 +1186,8 @@ int main(int argc, char** argv) {
         sscanf(sw.c_str(), "--vi-thread-importance=%d,%d,%d,%d",
                &vi_thread_importance[0], &vi_thread_importance[1],
                &vi_thread_importance[2], &vi_thread_importance[3]);
+        sscanf(sw.c_str(), "--vi-give-way=%d,%d,%d", &give_way[0],
+               &give_way[1], &give_way[2]);
       }
       fclose(file);
     }
@@ -1192,6 +1208,11 @@ int main(int argc, char** argv) {
   if (!quic && (processor == base::ios::OldProcessor::kA4 ||
                 processor == base::ios::OldProcessor::kA5)) {
     args.push_back("--disable-quic");
+  }
+  if (give_way[0] > 0) {
+    net::activity_monitor::SetRequestsObserver(&vi_requests_under_way);
+    vi_start_giving_way(give_way[0], give_way[1], give_way[2],
+                        &net::activity_monitor::GetBytesReceived);
   }
   // content_shell's first window, blank (not google.com): the browser keeps
   // it hidden, and the tabs open windows of their own (vi_browser.h).

@@ -1096,6 +1096,19 @@ and `-file=` writes Chromium's own trace of a video's frames.
   In desktop Chrome, 100 s after rutube.ru and vk.com were opened, 5 MB of each
   heap less than with three minutes, and scrolling on took 8 functions more to
   be compiled again.
+- `error.stack` names the line of each function that is at work, and V8 finds
+  these out when first asked: it reads and compiles each such function once more,
+  and for a script's top level all of the script. habr.com's scripts ask for it
+  as they start, which took 2.6 s of an iPhone 4's time. The lines of the top
+  level and of functions longer than 8 KB are kept from the start now, and it
+  takes 0.5 s there: the first `error.stack` in a script of 2 MB 0.4 ms, not 163
+  (the Linux build).
+- The first use of `Intl` in a run makes a list of ICU's languages, 0.66 s on an
+  iPhone 4. Most of that was one name, `en-US-u-va-posix`, for which ICU first
+  makes a table of all keys and types there are; it is put in by hand
+  (`Intl::BuildLocaleSet`), which leaves 0.34 s. The lists are the same as before.
+- On one processor V8's collector does its work alone: helpers could only take
+  turns with the thread that waits for them.
 
 ### Locks and threads
 
@@ -1140,6 +1153,20 @@ and `-file=` writes Chromium's own trace of a video's frames.
   (`IsUrgentInterface` in ipc/ipc_mojo_bootstrap.cc; the order of messages stays
   as it was). Both take 0.03 s then. And the frame in which a page learns that it
   is fullscreen does not rest after a long one (`DoNotRestAfterLongFrames`).
+- Nor does it wait for the page that is left. That one's script ran on when the
+  next page's answer was there, on an iPhone 4 for another 5.5 to 5.9 s when one
+  went from a page of ria.ru to habr.com; Chromium's sites have processes of
+  their own. A script that is still at work 0.2 s after the answer is ended now,
+  as the developer tools end one, if it is the left page's (`WebLeftPage` in
+  Blink's public/web, content/shell/browser/shell.cc); its handlers of `pagehide`
+  and `unload` run as ever, and Back loads that page again. V8 looks for such a
+  request at each call, but in a loop only after some thousand rounds, once the
+  function's budget is used up: `PrepareOuterScriptForInterrupt()`
+  (v8/include/v8-outer-script.h) takes it from all the functions that are at
+  work, so that a loop is ended too whose time goes to the scripts it calls. With
+  19 kinds of scripts at work the next page began 0.22 to 0.55 s after its
+  answer (the 32-bit Linux build), and habr.com on the iPhone 4 after 0.2 and
+  0.7 s.
 - So does a video. It starts by a dozen small steps, a piece of it taken in, an
   event that the player's script answers with the next request, and YouTube
   starts it while it still makes the page around it: each step stood behind all
@@ -1360,6 +1387,15 @@ and `-file=` writes Chromium's own trace of a video's frames.
 - Links are not hashed to see whether they were visited, of which nobody keeps
   a record here (1 % of the page's thread in the same article), and nobody
   waits for reports of long animation frames.
+- What Skia makes a table of the fonts' weights from, eleven fonts loaded only to
+  be asked (0.54 s on an iPhone 4), is not asked for before iOS 8: iOS 7 gives
+  the very numbers that Skia takes without an answer.
+- The browser's side is not told of each file a page has loaded, and of its
+  certificate only once the user has let a wrong one pass
+  (`ReduceSubresourceResponseStartedIPC`): only parts of Chrome listened. The
+  clock is not read twice for each address a script asks a link for: it was two
+  thirds of the 1.5 s that these took habr.com, as iOS 7 has no clock that is
+  read without a call into the kernel.
 - Pages aligned to 64 KB and more are asked for where the last ones were
   found: the kernel's search from the start, and its misaligned answers,
   were 1.5 % of the page's thread.
@@ -1419,6 +1455,19 @@ there does it name the servers of its styles and pictures, which begin at the
 beginning. The numbers below are the 32-bit Linux build's, on a network made as
 slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
 
+- On iOS 7 a page lets other programs work while its requests are under way
+  (compat/giving_way.c says how). launchd runs a program in the background there
+  with priority 4, unless its list of properties asks for more, and an app's
+  threads have 31: on one core, a VPN's or a proxy's that all the connections go
+  through did not run at all while a script did. Names were not found within the
+  30 s that iOS gives that, connections took 13 s instead of 2. The page's thread
+  and its helpers are stopped now for up to 60 ms at a time while such a program
+  has something to do, and keep a third of the processor at least (a seventh, if
+  the page is being left). habr.com's articles, asked for while a page of ria.ru
+  was still at work, were answered after 5.7 and 7.2 s, not 12.3 and 16.2; pages
+  opened with nothing else at work take as long as before. `--vi-give-way=0` in
+  `flags` is the way before. (The program's own remedy is one entry in its list
+  of properties: `POSIXSpawnType`, `Interactive`.)
 - The servers that a site's pages took things from the last times are connected
   to as soon as a page of the site is asked for (`net::PageConnections`,
   net/http/page_connections.h). Chrome has the same from its LoadingPredictor,
@@ -1434,10 +1483,16 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
 - Which servers speak HTTP/2, and which sites take https only, is kept between
   runs (`Network Persistent State` and `TransportSecurity` in the profile).
   content_shell keeps neither: each start learnt it anew, with a connection for
-  each of a page's first requests, and http asked first. And the requests that
-  wait for a first connection to such a server wait 2 s, not 0.3, before they
-  make one of their own (`kHTTP2ThrottleMs`): on such a network all did. Four
-  news sites with two pages each made 106 connections, not 139.
+  each of a page's first requests, and http asked first. Four news sites with
+  two pages each made 106 connections, not 139.
+- Of a server that is not known yet the first request finds out whether it speaks
+  HTTP/2, and the next ones wait for that (`kOneConnectionFirst` in
+  net/http/http_stream_factory_job.cc), up to 4 s, not 0.3 (`kHTTP2ThrottleMs`).
+  They opened up to six connections, and nearly every server then closed five of
+  them unused; each cost the VPN's program a fifth of a second of an A4's time. A
+  server without HTTP/2 is remembered, and is asked over several from then on.
+  Twelve sites took as long as before, with 73 connections instead of 105 and 199
+  instead of 248 in two series.
 - A server's last address is used while its name is asked for anew
   (`kLastAddresses` in net/socket/tcp_connect_job.cc), up to an hour after its
   time, which is a minute, as iOS does not tell a name's own; not one from before

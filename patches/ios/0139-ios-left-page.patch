@@ -1,0 +1,581 @@
+diff --git a/content/renderer/render_frame_impl.cc b/content/renderer/render_frame_impl.cc
+index 9d3eb74e..25d45d64 100644
+--- a/content/renderer/render_frame_impl.cc
++++ b/content/renderer/render_frame_impl.cc
+@@ -223,6 +223,7 @@
+ #include "third_party/blink/public/web/web_frame_serializer.h"
+ #include "third_party/blink/public/web/web_frame_widget.h"
+ #include "third_party/blink/public/web/web_input_method_controller.h"
++#include "third_party/blink/public/web/web_left_page.h"
+ #include "third_party/blink/public/web/web_local_frame.h"
+ #include "third_party/blink/public/web/web_navigation_control.h"
+ #include "third_party/blink/public/web/web_navigation_policy.h"
+@@ -2495,7 +2496,13 @@ void RenderFrameImpl::NotifyResourceLoadCompleted(
+     blink::mojom::ResourceLoadInfoPtr resource_load_info,
+     const network::URLLoaderCompletionStatus& status) {
+   DidCompleteResponse(resource_load_info->request_id, status);
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Venetium for iOS: those who want to know of every file a page has loaded
++  // are parts of Chrome's (its metrics, its predictor, its password manager).
++  return;
++#else
+   GetFrameHost()->ResourceLoadComplete(std::move(resource_load_info));
++#endif
+ }
+ 
+ void RenderFrameImpl::NotifyResourceLoadCanceled(int64_t request_id) {
+@@ -2638,6 +2645,11 @@ void RenderFrameImpl::CommitNavigation(
+     mojom::CookieManagerInfoPtr cookie_manager_info,
+     mojom::StorageInfoPtr storage_info,
+     mojom::NavigationClient::CommitNavigationCallback commit_callback) {
++  // (First of all: what comes runs the old page's last events.)
++  if (IsMainFrame()) {
++    blink::WebLeftPage::PageBegins(GetAgentGroupScheduler().Isolate());
++  }
++
+   if (commit_params->is_initial_webui) {
+     // Immediately mark the RenderFrame with its is-initial-WebUI-ness.
+     is_initial_webui_ = true;
+@@ -3083,6 +3095,9 @@ void RenderFrameImpl::CommitFailedNavigation(
+   TRACE_EVENT1("navigation,benchmark,rail",
+                "RenderFrameImpl::CommitFailedNavigation", "frame_token",
+                frame_token_);
++  if (IsMainFrame()) {
++    blink::WebLeftPage::PageBegins(GetAgentGroupScheduler().Isolate());
++  }
+   RendererNavigationMetricsManager::Instance().MarkCommitStart(
+       commit_params->navigation_metrics_token);
+   DCHECK(navigation_client_impl_);
+diff --git a/content/shell/browser/shell.cc b/content/shell/browser/shell.cc
+index 336d113b..f0150877 100644
+--- a/content/shell/browser/shell.cc
++++ b/content/shell/browser/shell.cc
+@@ -25,6 +25,7 @@
+ #include "components/custom_handlers/protocol_handler.h"
+ #include "components/custom_handlers/protocol_handler_registry.h"
+ #include "components/custom_handlers/simple_protocol_handler_registry_factory.h"
++#include "content/public/browser/back_forward_cache.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/color_chooser.h"
+ #include "content/public/browser/devtools_agent_host.h"
+@@ -32,9 +33,11 @@
+ #include "content/public/browser/file_select_listener.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
++#include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/page.h"
+ #include "content/public/browser/picture_in_picture_window_controller.h"
+ #include "content/public/browser/presentation_receiver_flags.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/render_widget_host.h"
+@@ -52,6 +55,7 @@
+ #include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
+ #include "third_party/blink/public/mojom/input/pointer_lock_result.mojom.h"
+ #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
++#include "third_party/blink/public/web/web_left_page.h"
+ 
+ namespace content {
+ 
+@@ -65,6 +69,11 @@ base::OnceClosure& GetMainMessageLoopQuitClosure() {
+ constexpr int kDefaultTestWindowWidthDip = 800;
+ constexpr int kDefaultTestWindowHeightDip = 600;
+ 
++// The next page is there: how long a script of the old one may go on, and how
++// often the next script of it is looked for.
++constexpr base::TimeDelta kLeftPageMayGoOn = base::Milliseconds(200);
++constexpr base::TimeDelta kLeftPageLooks = base::Milliseconds(100);
++
+ // Owning pointer. We can not use unique_ptr as a global. That introduces a
+ // static constructor/destructor.
+ // Acquired in Shell::Init(), released in Shell::Shutdown().
+@@ -247,6 +256,41 @@ void Shell::RenderFrameCreated(RenderFrameHost* frame_host) {
+   }
+ }
+ 
++void Shell::ReadyToCommitNavigation(NavigationHandle* navigation) {
++  if (!navigation->IsInPrimaryMainFrame() || navigation->IsSameDocument() ||
++      switches::IsRunWebTestsSwitchPresent()) {
++    return;
++  }
++  left_page_ = web_contents()->GetPrimaryMainFrame()->GetFrameToken();
++  pages_begun_ = blink::WebLeftPage::PagesBegun();
++  scripts_ended_ = blink::WebLeftPage::ScriptsEnded();
++  left_page_timer_.Start(FROM_HERE, kLeftPageMayGoOn, this,
++                         &Shell::EndScriptOfLeftPage);
++}
++
++void Shell::EndScriptOfLeftPage() {
++  blink::WebLeftPage::EndScript(left_page_, pages_begun_);
++  left_page_timer_.Start(FROM_HERE, kLeftPageLooks, this,
++                         &Shell::EndScriptOfLeftPage);
++}
++
++void Shell::DidFinishNavigation(NavigationHandle* navigation) {
++  if (!navigation->IsInPrimaryMainFrame() || navigation->IsSameDocument() ||
++      !left_page_timer_.IsRunning()) {
++    return;
++  }
++  left_page_timer_.Stop();
++  // One whose script did not get to its end is not shown again as it was.
++  if (navigation->HasCommitted() &&
++      scripts_ended_ != blink::WebLeftPage::ScriptsEnded()) {
++    BackForwardCache::DisableForRenderFrameHost(
++        navigation->GetPreviousRenderFrameHostId(),
++        BackForwardCache::DisabledReason(
++            BackForwardCache::DisabledSource::kEmbedder, 0, "a script ended",
++            /*context=*/"", "embedder"));
++  }
++}
++
+ void Shell::LoadURL(const GURL& url) {
+   LoadURLForFrame(
+       url, std::string(),
+diff --git a/content/shell/browser/shell.h b/content/shell/browser/shell.h
+index ba6f4e11..ec969112 100644
+--- a/content/shell/browser/shell.h
++++ b/content/shell/browser/shell.h
+@@ -12,11 +12,13 @@
+ 
+ #include "base/functional/callback_forward.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/timer/timer.h"
+ #include "build/build_config.h"
+ #include "content/public/browser/session_storage_namespace.h"
+ #include "content/public/browser/web_contents_delegate.h"
+ #include "content/public/browser/web_contents_observer.h"
+ #include "content/shell/browser/shell_platform_delegate.h"
++#include "third_party/blink/public/common/tokens/tokens.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/native_ui_types.h"
+ 
+@@ -243,6 +245,11 @@ class Shell : public WebContentsDelegate, public WebContentsObserver {
+ #endif
+   void TitleWasSet(NavigationEntry* entry) override;
+   void RenderFrameCreated(RenderFrameHost* frame_host) override;
++  // Venetium: what a script of the page that is left is at does not hold up the
++  // next page (blink/public/web/web_left_page.h).
++  void ReadyToCommitNavigation(NavigationHandle* navigation) override;
++  void DidFinishNavigation(NavigationHandle* navigation) override;
++  void EndScriptOfLeftPage();
+ #if BUILDFLAG(IS_MAC)
+   void PrimaryPageChanged(Page& page) override;
+ #endif
+@@ -251,6 +258,11 @@ class Shell : public WebContentsDelegate, public WebContentsObserver {
+ 
+   std::unique_ptr<WebContents> web_contents_;
+ 
++  base::OneShotTimer left_page_timer_;
++  blink::LocalFrameToken left_page_;
++  int pages_begun_ = 0;
++  int scripts_ended_ = 0;
++
+   base::WeakPtr<ShellDevToolsFrontend> devtools_frontend_;
+ 
+   bool is_fullscreen_ = false;
+diff --git a/third_party/blink/public/BUILD.gn b/third_party/blink/public/BUILD.gn
+index 8d0f0c53..3fe66a71 100644
+--- a/third_party/blink/public/BUILD.gn
++++ b/third_party/blink/public/BUILD.gn
+@@ -332,6 +332,7 @@ source_set("blink_headers") {
+     "web/web_interaction_effects_monitor_observer.h",
+     "web/web_label_element.h",
+     "web/web_language_detection_details.h",
++    "web/web_left_page.h",
+     "web/web_lifecycle_update.h",
+     "web/web_local_frame.h",
+     "web/web_local_frame_client.h",
+diff --git a/third_party/blink/public/web/web_left_page.h b/third_party/blink/public/web/web_left_page.h
+new file mode 100644
+index 00000000..7193e904
+--- /dev/null
++++ b/third_party/blink/public/web/web_left_page.h
+@@ -0,0 +1,47 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_LEFT_PAGE_H_
++#define THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_LEFT_PAGE_H_
++
++#include "third_party/blink/public/common/tokens/tokens.h"
++#include "third_party/blink/public/platform/web_common.h"
++#include "v8/include/v8-forward.h"
++
++namespace blink {
++
++// Venetium: a page that is left does not hold up the one that has come.
++//
++// One thread runs all pages here. What a script of the old page is at when the
++// next page's answer comes goes on until it is done, and only then does the old
++// page give up its place: on an iPhone 4, where the scripts of a page's start
++// run for five to ten seconds at a stretch, the next page began up to seven
++// seconds after its answer was there. (Chrome has another process for another
++// site's page, and ends the old one when it takes longer than half a second.)
++//
++// So from the answer on, and a moment later for what a script may still want to
++// get done, a script of the old page is ended wherever it is, as the developer
++// tools do it. The old page's last events (pagehide, unload) come afterwards,
++// as ever.
++class BLINK_EXPORT WebLeftPage {
++ public:
++  // How many pages have taken their place so far, and how many scripts were
++  // ended. From any thread.
++  static int PagesBegun();
++  static int ScriptsEnded();
++
++  // Ends the script that the page with the main frame |main_frame|, or a frame
++  // in it, is at, if there is one: not when another page has begun since
++  // PagesBegun() was |pages_begun|. From any thread; nothing happens where
++  // pages live in other processes.
++  static void EndScript(const LocalFrameToken& main_frame, int pages_begun);
++
++  // A page takes its place, the old one's last events come next. On the page's
++  // thread.
++  static void PageBegins(v8::Isolate* isolate);
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_LEFT_PAGE_H_
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc b/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
+index fb66e0b9..02047e13 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_script_runner.cc
+@@ -51,6 +51,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
+ #include "third_party/blink/renderer/core/execution_context/agent.h"
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
++#include "third_party/blink/renderer/core/exported/left_page.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
+@@ -820,6 +821,9 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallAsConstructor(
+   if (!depth)
+     TRACE_EVENT_END0("devtools.timeline", "FunctionCall");
+ 
++  if (g_left_page_script_ends_after_call) [[unlikely]] {
++    EndLeftPageScriptAfterCall(isolate);
++  }
+   return result;
+ }
+ 
+@@ -868,6 +872,9 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallFunction(
+   if (!depth)
+     TRACE_EVENT_END0("devtools.timeline", "FunctionCall");
+ 
++  if (g_left_page_script_ends_after_call) [[unlikely]] {
++    EndLeftPageScriptAfterCall(isolate);
++  }
+   return result;
+ }
+ 
+diff --git a/third_party/blink/renderer/core/exported/build.gni b/third_party/blink/renderer/core/exported/build.gni
+index 38b3aa13..b731a1fd 100644
+--- a/third_party/blink/renderer/core/exported/build.gni
++++ b/third_party/blink/renderer/core/exported/build.gni
+@@ -4,6 +4,7 @@
+ 
+ blink_core_sources_exported = [
+   "extension_script_streamer.cc",
++  "left_page.h",
+   "web_agent_cluster_key.cc",
+   "web_array_buffer.cc",
+   "web_array_buffer_converter.cc",
+@@ -40,6 +41,7 @@ blink_core_sources_exported = [
+   "web_isolated_world_info.cc",
+   "web_label_element.cc",
+   "web_language_detection_details.cc",
++  "web_left_page.cc",
+   "web_message_port_converter.cc",
+   "web_meta_element.cc",
+   "web_navigation_params.cc",
+diff --git a/third_party/blink/renderer/core/exported/left_page.h b/third_party/blink/renderer/core/exported/left_page.h
+new file mode 100644
+index 00000000..b98430ad
+--- /dev/null
++++ b/third_party/blink/renderer/core/exported/left_page.h
+@@ -0,0 +1,22 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EXPORTED_LEFT_PAGE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_EXPORTED_LEFT_PAGE_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "v8/include/v8-forward.h"
++
++namespace blink {
++
++// Of public/web/web_left_page.h, for V8ScriptRunner: a script is to end that
++// was inside a call back into Blink then. (On the page's thread.)
++CORE_EXPORT extern bool g_left_page_script_ends_after_call;
++
++// The call is over.
++CORE_EXPORT void EndLeftPageScriptAfterCall(v8::Isolate* isolate);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_EXPORTED_LEFT_PAGE_H_
+diff --git a/third_party/blink/renderer/core/exported/web_left_page.cc b/third_party/blink/renderer/core/exported/web_left_page.cc
+new file mode 100644
+index 00000000..4ff0a100
+--- /dev/null
++++ b/third_party/blink/renderer/core/exported/web_left_page.cc
+@@ -0,0 +1,178 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/public/web/web_left_page.h"
++
++#include <atomic>
++
++#include "base/logging.h"
++#include "base/no_destructor.h"
++#include "base/synchronization/lock.h"
++#include "third_party/blink/renderer/core/exported/left_page.h"
++#include "third_party/blink/renderer/core/frame/local_dom_window.h"
++#include "third_party/blink/renderer/core/frame/local_frame.h"
++#include "third_party/blink/renderer/platform/bindings/script_state.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
++#include "v8/include/v8-context.h"
++#include "v8/include/v8-isolate.h"
++#include "v8/include/v8-local-handle.h"
++#include "v8/include/v8-microtask-queue.h"
++#include "v8/include/v8-outer-script.h"
++
++namespace blink {
++
++bool g_left_page_script_ends_after_call = false;
++
++namespace {
++
++// What was asked for last.
++struct Asked {
++  base::Lock lock;
++  LocalFrameToken main_frame GUARDED_BY(lock);
++  int pages_begun GUARDED_BY(lock) = -1;
++  // V8 was asked to come back here, and has not yet.
++  bool under_way GUARDED_BY(lock) = false;
++};
++
++Asked& GetAsked() {
++  static base::NoDestructor<Asked> asked;
++  return *asked;
++}
++
++std::atomic<int> g_pages_begun{0};
++std::atomic<int> g_scripts_ended{0};
++// The pages' one, since the first page.
++std::atomic<v8::Isolate*> g_isolate{nullptr};
++
++// On the page's thread: an end was asked for that V8 may not have come to, of a
++// microtask in |g_ending_in|, or else of a script.
++bool g_ending = false;
++v8::MicrotaskQueue* g_ending_in = nullptr;
++
++void ForgetEnd(v8::Isolate* isolate);
++
++void ForgetEndInMicrotasks(v8::Isolate* isolate, void*) {
++  ForgetEnd(isolate);
++}
++
++// The outermost script is over, or the microtasks are. An end that V8 has not
++// come to by now would hit the next one.
++void ForgetEnd(v8::Isolate* isolate) {
++  if (!g_ending) {
++    return;
++  }
++  g_ending = false;
++  if (g_ending_in) {
++    g_ending_in->RemoveMicrotasksCompletedCallback(&ForgetEndInMicrotasks);
++    g_ending_in = nullptr;
++  } else {
++    isolate->RemoveCallCompletedCallback(&ForgetEnd);
++  }
++  isolate->CancelTerminateExecution();
++}
++
++// In the middle of a script, of whichever page.
++void EndScriptOfLeftPage(v8::Isolate* isolate, void*) {
++  DCHECK(IsMainThread());
++  LocalFrameToken main_frame;
++  {
++    Asked& asked = GetAsked();
++    base::AutoLock lock(asked.lock);
++    asked.under_way = false;
++    if (asked.pages_begun != WebLeftPage::PagesBegun()) {
++      return;
++    }
++    main_frame = asked.main_frame;
++  }
++  v8::HandleScope handle_scope(isolate);
++  if (g_ending || !isolate->InContext()) {
++    return;
++  }
++  v8::Local<v8::Context> context = isolate->GetCurrentContext();
++  ScriptState* script_state = ScriptState::MaybeFrom(isolate, context);
++  auto* window =
++      script_state ? DynamicTo<LocalDOMWindow>(ToExecutionContext(script_state))
++                   : nullptr;
++  LocalFrame* frame = window ? window->GetFrame() : nullptr;
++  auto* top = frame ? DynamicTo<LocalFrame>(frame->Tree().Top()) : nullptr;
++  if (!top || top->GetLocalFrameToken() != main_frame) {
++    return;
++  }
++  // A script that Blink called for another one (an event's listener, a custom
++  // element's reaction): what called it is ready for an exception, but not
++  // everywhere for one that a script cannot catch. The outer script ends as
++  // soon as this one is through.
++  if (v8::PrepareOuterScriptForInterrupt(isolate)) {
++    g_left_page_script_ends_after_call = true;
++    return;
++  }
++  g_ending = true;
++  v8::MicrotaskQueue* microtasks = context->GetMicrotaskQueue();
++  if (microtasks && microtasks->IsRunningMicrotasks()) {
++    g_ending_in = microtasks;
++    microtasks->AddMicrotasksCompletedCallback(&ForgetEndInMicrotasks);
++  } else {
++    isolate->AddCallCompletedCallback(&ForgetEnd);
++  }
++  g_scripts_ended.fetch_add(1, std::memory_order_relaxed);
++  isolate->TerminateExecution();
++  LOG(WARNING) << "vi: a script of the page that is left ends here";
++}
++
++// Unless that is under way.
++void AskForInterrupt(v8::Isolate* isolate) {
++  {
++    Asked& asked = GetAsked();
++    base::AutoLock lock(asked.lock);
++    if (asked.under_way) {
++      return;
++    }
++    asked.under_way = true;
++  }
++  isolate->RequestInterrupt(&EndScriptOfLeftPage, nullptr);
++}
++
++}  // namespace
++
++void EndLeftPageScriptAfterCall(v8::Isolate* isolate) {
++  g_left_page_script_ends_after_call = false;
++  AskForInterrupt(isolate);
++}
++
++// static
++int WebLeftPage::PagesBegun() {
++  return g_pages_begun.load(std::memory_order_acquire);
++}
++
++// static
++int WebLeftPage::ScriptsEnded() {
++  return g_scripts_ended.load(std::memory_order_acquire);
++}
++
++// static
++void WebLeftPage::EndScript(const LocalFrameToken& main_frame,
++                            int pages_begun) {
++  v8::Isolate* isolate = g_isolate.load(std::memory_order_acquire);
++  if (!isolate || pages_begun != PagesBegun()) {
++    return;
++  }
++  {
++    Asked& asked = GetAsked();
++    base::AutoLock lock(asked.lock);
++    asked.main_frame = main_frame;
++    asked.pages_begun = pages_begun;
++  }
++  AskForInterrupt(isolate);
++}
++
++// static
++void WebLeftPage::PageBegins(v8::Isolate* isolate) {
++  DCHECK(IsMainThread());
++  g_isolate.store(isolate, std::memory_order_release);
++  g_pages_begun.fetch_add(1, std::memory_order_acq_rel);
++  g_left_page_script_ends_after_call = false;
++  ForgetEnd(isolate);
++}
++
++}  // namespace blink
+diff --git a/v8/include/v8-outer-script.h b/v8/include/v8-outer-script.h
+new file mode 100644
+index 00000000..093af3c7
+--- /dev/null
++++ b/v8/include/v8-outer-script.h
+@@ -0,0 +1,27 @@
++// Copyright 2026 the V8 project authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef INCLUDE_V8_OUTER_SCRIPT_H_
++#define INCLUDE_V8_OUTER_SCRIPT_H_
++
++#include "v8config.h"  // NOLINT(build/include_directory)
++
++namespace v8 {
++
++class Isolate;
++
++/**
++ * Venetium. In a callback of Isolate::RequestInterrupt(): whether the script
++ * that runs was called by another one, through the embedder (as the listener of
++ * an event that this one sent is).
++ *
++ * If so, that one looks for interrupts as soon as it goes on. A loop does so
++ * only after some thousands of rounds, else, which are many seconds where each
++ * round calls such a listener.
++ */
++V8_EXPORT bool PrepareOuterScriptForInterrupt(Isolate* isolate);
++
++}  // namespace v8
++
++#endif  // INCLUDE_V8_OUTER_SCRIPT_H_
+diff --git a/v8/src/api/api.cc b/v8/src/api/api.cc
+index b939f54e..dd65ae15 100644
+--- a/v8/src/api/api.cc
++++ b/v8/src/api/api.cc
+@@ -26,6 +26,7 @@
+ #include "include/v8-function.h"
+ #include "include/v8-json.h"
+ #include "include/v8-locker.h"
++#include "include/v8-outer-script.h"
+ #include "include/v8-primitive-object.h"
+ #include "include/v8-profiler.h"
+ #include "include/v8-source-location.h"
+@@ -10024,6 +10025,30 @@ void Isolate::RequestInterrupt(InterruptCallback callback, void* data) {
+   i_isolate->RequestInterrupt(callback, data);
+ }
+ 
++// Venetium: include/v8-outer-script.h.
++bool PrepareOuterScriptForInterrupt(Isolate* isolate) {
++  i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(isolate);
++  i::DisallowGarbageCollection no_gc;
++  bool outer = false;
++  bool found = false;
++  for (i::StackFrameIterator it(i_isolate); !it.done(); it.Advance()) {
++    i::StackFrame* frame = it.frame();
++    if (frame->is_entry() || frame->is_construct_entry()) {
++      outer = true;
++    } else if (outer && frame->is_javascript()) {
++      found = true;
++      // (Optimized code looks by itself, in every round. V8's own functions
++      // share a cell that is not to be written to.)
++      i::Tagged<i::FeedbackCell> cell =
++          i::JavaScriptFrame::cast(frame)->function()->raw_feedback_cell();
++      if (!i::HeapLayout::InReadOnlySpace(cell)) {
++        cell->set_interrupt_budget(0);
++      }
++    }
++  }
++  return found;
++}
++
+ bool Isolate::HasPendingBackgroundTasks() {
+ #if V8_ENABLE_WEBASSEMBLY
+   i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(this);

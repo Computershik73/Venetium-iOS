@@ -1,0 +1,23 @@
+diff --git a/v8/src/codegen/unoptimized-compilation-info.cc b/v8/src/codegen/unoptimized-compilation-info.cc
+index d0bc2d15..611108b3 100644
+--- a/v8/src/codegen/unoptimized-compilation-info.cc
++++ b/v8/src/codegen/unoptimized-compilation-info.cc
+@@ -52,6 +52,18 @@ UnoptimizedCompilationInfo::SourcePositionRecordingMode() const {
+     return SourcePositionTableBuilder::RECORD_SOURCE_POSITIONS;
+   }
+ 
++  // Venetium: and for a script's top level and long functions. Their positions
++  // are found later by parsing and compiling them anew, a top level's with the
++  // whole script, and they are what is on the stack when a script asks for
++  // `error.stack`: 2.3 s of an iPhone 4's time at the start of a page of
++  // habr.com, which reports what goes wrong. The table takes a few percent of
++  // what the bytecode takes.
++  constexpr int kLong = 8 * KB;
++  if (literal_->is_toplevel() ||
++      literal_->end_position() - literal_->start_position() > kLong) {
++    return SourcePositionTableBuilder::RECORD_SOURCE_POSITIONS;
++  }
++
+   // Always collect source positions for functions that cannot be lazily
+   // compiled, e.g. class member initializer functions.
+   return !literal_->AllowsLazyCompilation()

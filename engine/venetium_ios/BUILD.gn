@@ -59,6 +59,8 @@ source_set("compat") {
     "compat/corefoundation.c",
     "compat/emutls.c",
     "compat/frameworks.m",
+    "compat/giving_way.c",
+    "compat/giving_way.h",
     "compat/iosurface.c",
     "compat/libsystem.c",
     "compat/objc_subscripting.m",
@@ -105,6 +107,7 @@ executable("venetium") {
     "//content/shell:content_shell_app",
     "//content/shell:content_shell_lib",
     "//content/shell:pak",
+    "//net",
     "//third_party/icu:icudata",
   ]
   if (venetium_order_file != "") {

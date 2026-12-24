@@ -42,6 +42,7 @@
 #include "content/public/common/page_type.h"
 #include "content/public/common/stop_find_action.h"
 #include "content/shell/browser/shell.h"
+#include "venetium_ios/compat/giving_way.h"
 #include "venetium_ios/shell/vi_ad_block.h"
 #include "venetium_ios/shell/vi_error_page.h"
 #include "venetium_ios/shell/vi_identity.h"
@@ -247,6 +248,11 @@ class TabObserver : public content::WebContentsObserver {
  public:
   TabObserver(content::WebContents* contents, VITab* tab)
       : content::WebContentsObserver(contents), tab_(tab) {}
+  ~TabObserver() override {
+    if (leaving_) {
+      vi_page_is_left(false);
+    }
+  }
 
   void LoadProgressChanged(double progress) override {
     tab_.progress = progress;
@@ -259,6 +265,11 @@ class TabObserver : public content::WebContentsObserver {
     }
     asked_ = handle->NavigationStart();
     answered_ = base::TimeTicks();
+    given_way_ = vi_given_way_ms();
+    if (tab_ && [VIBrowserController sharedController].selectedTab == tab_) {
+      leaving_ = handle->GetNavigationId();
+      vi_page_is_left(true);
+    }
     handle->SetIsOverridingUserAgent(
         [[VIStore sharedStore] desktopForSite:DomainOf(handle->GetURL())]);
     if (VITab* tab = tab_) {
@@ -270,14 +281,16 @@ class TabObserver : public content::WebContentsObserver {
     if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument()) {
       answered_ = base::TimeTicks::Now();
     }
+    NotLeaving(handle);
   }
 
   void DidFinishNavigation(content::NavigationHandle* handle) override {
+    NotLeaving(handle);
     if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
         !handle->IsSameDocument() && !answered_.is_null()) {
       LOG(WARNING) << "vi: " << handle->GetURL().host() << ": answered after "
                    << (answered_ - asked_).InMilliseconds() << " ms, begun "
-                   << SinceMs(answered_) << " ms later";
+                   << SinceMs(answered_) << " ms later" << GivenWay();
       loading_ = asked_;
     }
     if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
@@ -346,7 +359,7 @@ class TabObserver : public content::WebContentsObserver {
   void DidStopLoading() override {
     if (!loading_.is_null()) {
       LOG(WARNING) << "vi: the page has loaded " << SinceMs(loading_)
-                   << " ms after it was asked for";
+                   << " ms after it was asked for" << GivenWay();
       loading_ = base::TimeTicks();
     }
     Changed();
@@ -355,7 +368,7 @@ class TabObserver : public content::WebContentsObserver {
   void DidFirstVisuallyNonEmptyPaint() override {
     if (!loading_.is_null()) {
       LOG(WARNING) << "vi: the page is first drawn " << SinceMs(loading_)
-                   << " ms after it was asked for";
+                   << " ms after it was asked for" << GivenWay();
     }
   }
 
@@ -396,6 +409,23 @@ class TabObserver : public content::WebContentsObserver {
     return (base::TimeTicks::Now() - time).InMilliseconds();
   }
 
+  // The next page is there, or is not to come (a download, a failure).
+  void NotLeaving(content::NavigationHandle* handle) {
+    if (leaving_ == handle->GetNavigationId()) {
+      leaving_ = 0;
+      vi_page_is_left(false);
+    }
+  }
+
+  // How much of the time the page's threads let other programs work
+  // (compat/giving_way.c).
+  std::string GivenWay() const {
+    const unsigned ms = vi_given_way_ms() - given_way_;
+    return ms ? ", " + base::NumberToString(ms) +
+                    " ms of them given to other programs"
+              : "";
+  }
+
   std::string SinceTouch() const {
     if (touched_.is_null() ||
         base::TimeTicks::Now() - touched_ > base::Minutes(2)) {
@@ -420,6 +450,10 @@ class TabObserver : public content::WebContentsObserver {
   base::TimeTicks loading_;
   base::TimeTicks touched_;
   base::TimeTicks turned_;
+  // vi_given_way_ms() when the navigation began.
+  unsigned given_way_ = 0;
+  // The navigation that the page in front is being left for, if any.
+  int64_t leaving_ = 0;
 };
 
 }  // namespace

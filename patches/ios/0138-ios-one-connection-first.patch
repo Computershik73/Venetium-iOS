@@ -1,0 +1,146 @@
+diff --git a/net/http/http_server_properties.cc b/net/http/http_server_properties.cc
+index bdd0aa1f..12484803 100644
+--- a/net/http/http_server_properties.cc
++++ b/net/http/http_server_properties.cc
+@@ -253,6 +253,16 @@ bool HttpServerProperties::GetSupportsSpdy(
+          server_info->second.supports_spdy.value_or(false);
+ }
+ 
++bool HttpServerProperties::KnownToLackSpdy(
++    const url::SchemeHostPort& server,
++    const NetworkAnonymizationKey& network_anonymization_key) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  auto server_info = server_info_map_.Get(
++      CreateServerInfoKey(server, network_anonymization_key));
++  return server_info != server_info_map_.end() &&
++         !server_info->second.supports_spdy.value_or(true);
++}
++
+ void HttpServerProperties::SetSupportsSpdy(
+     const url::SchemeHostPort& server,
+     const NetworkAnonymizationKey& network_anonymization_key,
+@@ -266,10 +276,10 @@ void HttpServerProperties::SetSupportsSpdy(
+ 
+   auto server_info = server_info_map_.GetOrPut(
+       CreateServerInfoKey(server, network_anonymization_key));
+-  // If value is already the same as `supports_spdy`, or value is unset and
+-  // `supports_spdy` is false, don't queue a write.
+-  bool queue_write =
+-      server_info->second.supports_spdy.value_or(false) != supports_spdy;
++  // If value is already the same as `supports_spdy`, don't queue a write.
++  // (Venetium: that a server does without H2 is kept as well, for
++  // KnownToLackSpdy().)
++  bool queue_write = server_info->second.supports_spdy != supports_spdy;
+   server_info->second.supports_spdy = supports_spdy;
+ 
+   if (queue_write) {
+diff --git a/net/http/http_server_properties.h b/net/http/http_server_properties.h
+index 403c2261..e25c2e9d 100644
+--- a/net/http/http_server_properties.h
++++ b/net/http/http_server_properties.h
+@@ -262,6 +262,11 @@ class NET_EXPORT HttpServerProperties
+       const url::SchemeHostPort& server,
+       const NetworkAnonymizationKey& network_anonymization_key);
+ 
++  // Venetium: whether SetSupportsSpdy() was called with false for |server|: it
++  // is known to do without H2.
++  bool KnownToLackSpdy(const url::SchemeHostPort& server,
++                       const NetworkAnonymizationKey& network_anonymization_key);
++
+   // Records whether |server| supports H2 or not. Information is restricted to
+   // the context of |network_anonymization_key|, to prevent cross-site
+   // information leakage.
+diff --git a/net/http/http_server_properties_manager.cc b/net/http/http_server_properties_manager.cc
+index caaaee5d..142a9b02 100644
+--- a/net/http/http_server_properties_manager.cc
++++ b/net/http/http_server_properties_manager.cc
+@@ -770,9 +770,9 @@ void HttpServerPropertiesManager::WriteToPrefs(
+ 
+     base::DictValue server_dict;
+ 
+-    bool supports_spdy = server_info.supports_spdy.value_or(false);
+-    if (supports_spdy)
+-      server_dict.Set(kSupportsSpdyKey, supports_spdy);
++    if (server_info.supports_spdy.has_value()) {
++      server_dict.Set(kSupportsSpdyKey, *server_info.supports_spdy);
++    }
+ 
+     AlternativeServiceInfoVector alternative_services =
+         GetAlternativeServiceToPersist(server_info.alternative_services, key,
+@@ -787,8 +787,7 @@ void HttpServerPropertiesManager::WriteToPrefs(
+     }
+ 
+     // Don't add empty entries. This can happen if, for example, all alternative
+-    // services are empty, or |supports_spdy| is set to false, and all other
+-    // fields are not set.
++    // services are empty, and all other fields are not set.
+     if (server_dict.empty())
+       continue;
+     server_dict.Set(kServerKey, key.server.Serialize());
+diff --git a/net/http/http_stream_factory_job.cc b/net/http/http_stream_factory_job.cc
+index 5b643353..e9938c18 100644
+--- a/net/http/http_stream_factory_job.cc
++++ b/net/http/http_stream_factory_job.cc
+@@ -68,6 +68,15 @@ BASE_FEATURE(kLimitEarlyPreconnectsExperiment,
+              "LimitEarlyPreconnects",
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
++// Venetium: of an https server that it is not known of whether it has HTTP/2,
++// the first request finds out; those after it wait for that. They opened up to
++// six connections, and five were closed again unused with nearly every server
++// (most have HTTP/2): on a slow network, through a program that encrypts each
++// connection once more, those took the time of the one that was needed (a
++// fifth of a second of an iPhone 4's processor each). A server without HTTP/2
++// is remembered, and is asked over several connections from then on.
++BASE_FEATURE(kOneConnectionFirst, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ const scoped_refptr<base::SingleThreadTaskRunner>& TaskRunner(
+     net::RequestPriority priority) {
+   if (features::kNetTaskSchedulerHttpStreamFactoryJob.Get()) {
+@@ -1049,6 +1058,14 @@ int HttpStreamFactory::Job::DoInitConnectionComplete(int result) {
+     }
+   }
+ 
++  if (result == OK && using_ssl_ && !using_quic_ && !using_spdy() &&
++      !is_websocket_ && proxy_info_.is_direct() &&
++      base::FeatureList::IsEnabled(kOneConnectionFirst)) {
++    session_->http_server_properties()->SetSupportsSpdy(
++        SchemeHostPortForSupportsSpdy(),
++        request_info_.network_anonymization_key, /*supports_spdy=*/false);
++  }
++
+   if (using_quic_ && result < 0 && !proxy_info_.is_direct() &&
+       proxy_info_.proxy_chain().Last().is_quic()) {
+     return ReconsiderProxyAfterError(result);
+@@ -1399,8 +1416,16 @@ bool HttpStreamFactory::Job::ShouldThrottleConnectForSpdy() const {
+   }
+ 
+   // Only throttle the request if the server is believed to support H2.
+-  return session_->http_server_properties()->GetSupportsSpdy(
+-      SchemeHostPortForSupportsSpdy(), request_info_.network_anonymization_key);
++  HttpServerProperties* properties = session_->http_server_properties();
++  const url::SchemeHostPort server = SchemeHostPortForSupportsSpdy();
++  const NetworkAnonymizationKey& key = request_info_.network_anonymization_key;
++  if (properties->GetSupportsSpdy(server, key)) {
++    return true;
++  }
++  return base::FeatureList::IsEnabled(kOneConnectionFirst) && using_ssl_ &&
++         !is_websocket_ && session_->params().enable_http2 &&
++         !properties->KnownToLackSpdy(server, key) &&
++         !properties->RequiresHTTP11(server, key);
+ }
+ 
+ void HttpStreamFactory::Job::OnPreconnectSocketsComplete(
+diff --git a/net/http/http_stream_factory_job.h b/net/http/http_stream_factory_job.h
+index c9512ee1..19b399da 100644
+--- a/net/http/http_stream_factory_job.h
++++ b/net/http/http_stream_factory_job.h
+@@ -63,7 +63,7 @@ class HttpStreamFactory::Job
+   // to a server went on to make one of its own, and all that these were good
+   // for was the time they took, some 40 ms each. If the first one fails, or
+   // speaks HTTP/1.1, the others go on at once.)
+-  static const int kHTTP2ThrottleMs = 2000;
++  static const int kHTTP2ThrottleMs = 4000;
+ 
+   // Delegate to report Job's status to HttpStreamRequest and HttpStreamFactory.
+   class NET_EXPORT_PRIVATE Delegate {

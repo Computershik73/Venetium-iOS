@@ -1,0 +1,118 @@
+diff --git a/content/renderer/render_process_impl.cc b/content/renderer/render_process_impl.cc
+index 42deaef6..1906fabc 100644
+--- a/content/renderer/render_process_impl.cc
++++ b/content/renderer/render_process_impl.cc
+@@ -157,6 +157,16 @@ RenderProcessImpl::RenderProcessImpl()
+         "--invocation-count-for-maglev=1500 --regexp-tier-up-ticks=16 "
+         "--flush-baseline-code";
+     v8::V8::SetFlagsFromString(kCompilerFlags, sizeof(kCompilerFlags) - 1);
++    // And no helpers in a collection's pauses where there is one processor:
++    // they would take turns with the page's thread, which wakes them and waits
++    // for them. (What they do while scripts run stays theirs.)
++    if (base::SysInfo::NumberOfProcessors() == 1) {
++      constexpr char kAloneFlags[] =
++          "--no-parallel-scavenge --no-parallel-marking "
++          "--no-parallel-compaction --no-parallel-pointer-update "
++          "--no-parallel-gc-clearing --no-parallel-reclaim-unmodified-wrappers";
++      v8::V8::SetFlagsFromString(kAloneFlags, sizeof(kAloneFlags) - 1);
++    }
+ #endif
+ 
+     ////////////////////////////////////////////////////////////////////////////
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+index cf1ebce9..cd9170ef 100644
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -7557,7 +7557,8 @@ KURL Document::CompleteURLWithOverride(
+   if (url.IsNull())
+     return KURL();
+ 
+-  SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Blink.Document.CompleteURLTime");
++  // (Venetium: not timed. On an A4 reading the clock twice takes longer than
++  // finding the address in the cache, and scripts ask for every link's.)
+   KURL result = url_cache_.Get(base_url_override, url);
+   if (result.IsEmpty()) {
+     result = Encoding().IsValid() ? KURL(base_url_override, url, Encoding())
+diff --git a/third_party/skia/src/base/SkSpinlock.cpp b/third_party/skia/src/base/SkSpinlock.cpp
+index d99ffa36..f3e58e6b 100644
+--- a/third_party/skia/src/base/SkSpinlock.cpp
++++ b/third_party/skia/src/base/SkSpinlock.cpp
+@@ -10,6 +10,10 @@
+ #include "include/private/base/SkFeatures.h"
+ #include "include/private/base/SkThreadAnnotations.h"
+ 
++#ifdef SK_BUILD_FOR_IOS
++    #include <unistd.h>
++#endif
++
+ #if 0
+     #include "include/private/base/SkMutex.h"
+     #include <execinfo.h>
+@@ -45,8 +49,18 @@ void SkSpinlock::contendedAcquire() {
+ 
+     // To act as a mutex, we need an acquire barrier when we acquire the lock.
+     SK_POTENTIALLY_BLOCKING_REGION_BEGIN;
++#ifdef SK_BUILD_FOR_IOS
++    // Venetium: who has the lock may be waiting for this very processor, the only one an A4 has,
++    // with a lower priority: then looking on does not help.
++    for (int looks = 0; fLocked.exchange(true, std::memory_order_acquire); ++looks) {
++        if (looks >= 100) {
++            usleep(100);
++        }
++    }
++#else
+     while (fLocked.exchange(true, std::memory_order_acquire)) {
+         do_pause();
+     }
++#endif
+     SK_POTENTIALLY_BLOCKING_REGION_END;
+ }
+diff --git a/third_party/skia/src/utils/mac/SkCTFont.cpp b/third_party/skia/src/utils/mac/SkCTFont.cpp
+index 5de88964..fb11d4cd 100644
+--- a/third_party/skia/src/utils/mac/SkCTFont.cpp
++++ b/third_party/skia/src/utils/mac/SkCTFont.cpp
+@@ -326,6 +326,14 @@ SkCTFontWeightMapping& SkCTFontGetDataFontWeightMapping() {
+     static constexpr CGFloat defaultDataFontWeights[] =
+         { -1.00, -0.70, -0.50, -0.23, 0.00, 0.20, 0.30, 0.40, 0.60, 0.80, 1.00 };
+ 
++#ifdef SK_BUILD_FOR_IOS
++    // Venetium: and they are iOS 5's to 7's (whose CoreText makes a font of the data itself, see
++    // compat/frameworks.m). Asking for them takes an A4 0.1 to 0.45 s at a page's first web font.
++    if (kCFCoreFoundationVersionNumber < 1140.1) {
++        return defaultDataFontWeights;
++    }
++#endif
++
+     static const CGFloat (*selectedDataFontWeights)[11] = &defaultDataFontWeights;
+     static CGFloat dataFontWeights[11];
+     static SkOnce once;
+diff --git a/v8/src/objects/intl-objects.cc b/v8/src/objects/intl-objects.cc
+index af6c577f..aa49d498 100644
+--- a/v8/src/objects/intl-objects.cc
++++ b/v8/src/objects/intl-objects.cc
+@@ -687,8 +687,14 @@ std::set<std::string> Intl::BuildLocaleSet(
+     const char* validate_key) {
+   std::set<std::string> locales;
+   for (const std::string& locale : icu_available_locales) {
++    // Venetium: the one name here with an extension. To read it ICU makes its
++    // table of all the keys and types there are, 0.45 s on an A4, which most
++    // pages have no other use for. This is what it finds.
++    const bool is_posix = locale == "en-US-u-va-posix";
+     if (path != nullptr || validate_key != nullptr) {
+-      if (!ValidateResource(icu::Locale(locale.c_str()), path, validate_key)) {
++      if (!ValidateResource(is_posix ? icu::Locale("en", "US", "POSIX")
++                                     : icu::Locale(locale.c_str()),
++                            path, validate_key)) {
+         // FIXME(chromium:1215606) Find a better fix for nb->no fallback
+         if (locale != "nb") {
+           continue;
+@@ -700,6 +706,9 @@ std::set<std::string> Intl::BuildLocaleSet(
+       }
+     }
+     locales.insert(locale);
++    if (is_posix) {
++      continue;
++    }
+     std::string shortened_locale;
+     if (RemoveLocaleScriptTag(locale, &shortened_locale)) {
+       std::replace(shortened_locale.begin(), shortened_locale.end(), '_', '-');

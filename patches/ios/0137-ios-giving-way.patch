@@ -1,0 +1,107 @@
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index b72ad3d1..88dd9600 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -28,6 +28,12 @@
+ #include "build/blink_buildflags.h"
+ #include "build/build_config.h"
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: whether the current thread gives way to other programs goes by its
++// name (//venetium_ios/compat/giving_way.c).
++extern "C" void vi_thread_named(const char* name);
++#endif
++
+ namespace base {
+ 
+ namespace {
+@@ -82,6 +88,9 @@ void PlatformThreadBase::SetName(const std::string& name) {
+   // pthread_setname() fails (harmlessly) in the sandbox, ignore when it does.
+   // See https://crbug.com/47058
+   pthread_setname_np(shortened_name.c_str());
++#if BUILDFLAG(IS_IOS)
++  vi_thread_named(shortened_name.c_str());
++#endif
+ }
+ 
+ // Whether optimized real-time thread config should be used for audio.
+diff --git a/net/base/network_activity_monitor.cc b/net/base/network_activity_monitor.cc
+index 715b5cf2..3c7496f2 100644
+--- a/net/base/network_activity_monitor.cc
++++ b/net/base/network_activity_monitor.cc
+@@ -14,6 +14,9 @@ namespace {
+ 
+ constinit std::atomic<uint64_t> g_bytes_received = 0;
+ 
++constinit std::atomic<int> g_requests = 0;
++constinit void (*g_requests_observer)(int) = nullptr;
++
+ }  // namespace
+ 
+ void IncrementBytesReceived(uint64_t bytes_received) {
+@@ -31,4 +34,16 @@ void ResetBytesReceivedForTesting() {
+   g_bytes_received = 0;
+ }
+ 
++void SetRequestsObserver(void (*observer)(int requests)) {
++  g_requests_observer = observer;
++}
++
++void AddRequests(int change) {
++  const int requests =
++      g_requests.fetch_add(change, std::memory_order_relaxed) + change;
++  if (g_requests_observer) {
++    g_requests_observer(requests);
++  }
++}
++
+ }  // namespace net::activity_monitor
+diff --git a/net/base/network_activity_monitor.h b/net/base/network_activity_monitor.h
+index 319e255b..d7803ff6 100644
+--- a/net/base/network_activity_monitor.h
++++ b/net/base/network_activity_monitor.h
+@@ -23,9 +23,17 @@ namespace net::activity_monitor {
+ // Free functions are used instead of a singleton, to avoid memory barriers
+ // associated with singleton initialization.
+ void NET_EXPORT_PRIVATE IncrementBytesReceived(uint64_t bytes_received);
+-uint64_t NET_EXPORT_PRIVATE GetBytesReceived();
++uint64_t NET_EXPORT GetBytesReceived();
+ void NET_EXPORT_PRIVATE ResetBytesReceivedForTesting();
+ 
++// Venetium: has |observer| called with the number of requests under way over
++// the network whenever it changes, on the thread where it does. One observer,
++// set before the first request.
++void NET_EXPORT SetRequestsObserver(void (*observer)(int requests));
++
++// From a network transaction's beginning (1) and end (-1).
++void NET_EXPORT_PRIVATE AddRequests(int change);
++
+ }  // namespace net::activity_monitor
+ 
+ #endif  // NET_BASE_NETWORK_ACTIVITY_MONITOR_H_
+diff --git a/net/http/http_network_transaction.cc b/net/http/http_network_transaction.cc
+index 60a14ae0..436559c6 100644
+--- a/net/http/http_network_transaction.cc
++++ b/net/http/http_network_transaction.cc
+@@ -41,6 +41,7 @@
+ #include "net/base/load_timing_info.h"
+ #include "net/base/load_timing_internal_info.h"
+ #include "net/base/net_errors.h"
++#include "net/base/network_activity_monitor.h"
+ #include "net/base/proxy_chain.h"
+ #include "net/base/proxy_server.h"
+ #include "net/base/transport_info.h"
+@@ -342,9 +343,12 @@ HttpNetworkTransaction::HttpNetworkTransaction(RequestPriority priority,
+     : io_callback_(base::BindRepeating(&HttpNetworkTransaction::OnIOComplete,
+                                        base::Unretained(this))),
+       session_(session),
+-      priority_(priority) {}
++      priority_(priority) {
++  activity_monitor::AddRequests(1);
++}
+ 
+ HttpNetworkTransaction::~HttpNetworkTransaction() {
++  activity_monitor::AddRequests(-1);
+   if (retry_attempts_on_connection_errors_ > 0) {
+     base::UmaHistogramExactLinear(
+         "Net.NetworkTransaction.RetryAttemptsOnConnectionErrors",
