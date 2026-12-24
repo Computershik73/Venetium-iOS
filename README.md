@@ -123,11 +123,12 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   only once all of it is there. A line `--vi-service-workers` in a file `flags`
   in `/var/mobile/Library/Venetium` turns them on.
 - **Videos of 1080 lines at 60 frames a second** lose frames on an iPad 2:
-  about every fifth of YouTube's with .10. 720 lines at 60 play without a
-  fault with the video's own layer, which .11 has on iOS 6 without being asked
-  (Settings → *Engine switches*, `--vi-video-layer=off`, should a video not
-  show; `--vi-video-layer` turns it on elsewhere). .11 also decodes 1080 lines
-  in a better way; how much that gives is not measured yet.
+  about every twentieth of YouTube's with .11, every fifth with .10. (Apple
+  names 30 a second as that iPad's most for 1080 lines, and its screen has
+  768.) 720 lines at 60 play without a fault with the video's own layer, which
+  .11 has on iOS 6 without being asked (Settings → *Engine switches*,
+  `--vi-video-layer=off`, should a video not show; `--vi-video-layer` turns it
+  on elsewhere).
 - YouTube's fullscreen player had a reported problem on an iPhone 4S. A
   fullscreen page is laid out anew since 150.7871.222.2; whether that
   mended it is not confirmed.

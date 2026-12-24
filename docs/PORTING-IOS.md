@@ -905,10 +905,12 @@ than the clock only by a little falls behind all the same. .11 has against that:
   before it was 86 % and a stop every few seconds. At 80 % it is 76 % instead of
   64 %. The same holds for FFmpeg on iOS 5. `--vi-late-video=0` decodes them all.
 
-Nothing of that has been measured on a device yet. The log tells what became of
-the frames, if more than one of a hundred were lost: how many the decoder left
-out, how many came late, for how many beats of the screen there was none, how
-long pictures take to decode, and why a video stopped.
+With .11 the iPad 2's user saw about every twentieth frame lost instead of every
+fifth. Which of these gave how much is not measured, nor what the rest is due
+to. (Apple names 30 pictures of 1080 lines a second as that iPad's most.) The
+log tells what became of the frames, if more than one of a hundred were lost:
+how many the decoder left out, how many came late, for how many beats of the
+screen there was none, how long pictures take to decode, and why a video stopped.
 
 `--trace-startup=viz,media,gpu` with `--trace-startup-duration=`, `-format=json`
 and `-file=` writes Chromium's own trace of a video's frames.
