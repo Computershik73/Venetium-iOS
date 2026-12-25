@@ -1,0 +1,170 @@
+diff --git a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+index 7611d1d3..2b2ee70f 100644
+--- a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
++++ b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+@@ -8,13 +8,18 @@
+ #include <optional>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/containers/circular_deque.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
+ #include "cc/base/features.h"
+ #include "cc/metrics/event_metrics.h"
+ #include "cc/trees/proxy_main.h"
+@@ -24,6 +29,10 @@
+ #include "third_party/blink/public/common/input/web_input_event_attribution.h"
+ #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include "base/ios/old_processor.h"
++#endif
++
+ namespace blink {
+ 
+ namespace {
+@@ -69,6 +78,33 @@ bool IsGestureScroll(WebInputEvent::Type type) {
+   }
+ }
+ 
++// How long the start of a touch waits for the page's thread to begin with it.
++// On old processors one of the page's tasks takes seconds, and the page did
++// not move under the finger until the browser's own limit had passed, a
++// second later (which also takes the rest of the touch away from the page).
++// So a touch that finds the thread busy waits for this long only, and then is
++// as one that stops a fling: the page has it later, and cannot cancel it. As
++// long as Chrome gives a page not made for phones to answer, and longer than
++// a game's frame. (--vi-busy-touch=MILLISECONDS: another time, 0 for none.)
++base::TimeDelta WaitOfTouchForBusyPage() {
++  static const base::TimeDelta wait = [] {
++    int milliseconds = 0;
++    if (base::StringToInt(
++            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                "vi-busy-touch"),
++            &milliseconds)) {
++      return base::Milliseconds(milliseconds);
++    }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    if (base::ios::GetOldProcessor() != base::ios::OldProcessor::kNone) {
++      return base::Milliseconds(200);
++    }
++#endif
++    return base::TimeDelta();
++  }();
++  return wait;
++}
++
+ }  // namespace
+ 
+ class QueuedWebInputEvent : public MainThreadEventQueueTask {
+@@ -535,6 +571,9 @@ void MainThreadEventQueue::HandleEvent(
+     TRACE_EVENT_INSTANT("input", "Blocking");
+     event_callback = std::move(callback);
+   }
++  const bool touch_waits =
++      is_blocking && is_touch &&
++      static_cast<const WebTouchEvent&>(event->Event()).IsTouchSequenceStart();
+ 
+   if (has_pointerrawupdate_handlers_.load(std::memory_order_relaxed)) {
+     if (event->Event().GetType() == WebInputEvent::Type::kMouseMove) {
+@@ -576,12 +615,75 @@ void MainThreadEventQueue::HandleEvent(
+ 
+   QueueEvent(std::move(queued_event));
+ 
++  if (touch_waits && WaitOfTouchForBusyPage().is_positive()) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE,
++        base::BindOnce(&MainThreadEventQueue::UnblockTouchesOfBusyPage, this),
++        WaitOfTouchForBusyPage());
++  }
++
+   if (callback) {
+     std::move(callback).Run(ack_result, cloned_latency_info, nullptr,
+                             std::nullopt);
+   }
+ }
+ 
++void MainThreadEventQueue::UnblockTouchesOfBusyPage() {
++  Vector<QueuedWebInputEvent::CallbackInfo> callbacks;
++  {
++    base::AutoLock lock(shared_state_lock_);
++
++    // (Of a touch whose start the page's thread has taken already, the rest
++    // waits on: the page's answer to the start decides.)
++    bool start_waits = false;
++    for (size_t i = 0; i < shared_state_.events_.size(); ++i) {
++      MainThreadEventQueueTask* task = shared_state_.events_.at(i).get();
++      if (!task->IsWebInputEvent()) {
++        continue;
++      }
++      auto* queued_event = static_cast<QueuedWebInputEvent*>(task);
++      WebInputEvent* event =
++          queued_event->mutable_coalesced_event()->EventPointer();
++      if (!WebInputEvent::IsTouchEventType(event->GetType())) {
++        continue;
++      }
++      auto* touch_event = static_cast<WebTouchEvent*>(event);
++      start_waits = start_waits || touch_event->IsTouchSequenceStart();
++      if (!start_waits || touch_event->dispatch_type !=
++                              WebInputEvent::DispatchType::kBlocking) {
++        continue;
++      }
++      touch_event->dispatch_type =
++          touch_event->touch_start_or_first_touch_move
++              ? WebInputEvent::DispatchType::
++                    kListenersForcedNonBlockingDueToFling
++              : WebInputEvent::DispatchType::kEventNonBlocking;
++      queued_event->TakeCallbacksInto(callbacks);
++    }
++    if (!start_waits) {
++      return;
++    }
++
++    // What of the newest touch is still to come does not wait either.
++    shared_state_.unblock_touch_sequence_start_count_ =
++        GetCompositorThreadOnly().touch_sequence_start_enqueued_count;
++  }
++  GetCompositorThreadOnly().last_touch_start_forced_nonblocking_due_to_fling =
++      true;
++
++  if (callbacks.empty()) {
++    return;
++  }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  LOG(WARNING) << "vi: a touch goes on without the page, whose thread is busy";
++#endif
++  for (auto& info : callbacks) {
++    std::move(info.callback)
++        .Run(mojom::blink::InputEventResultState::kSetNonBlockingDueToFling,
++             info.latency_info, nullptr, std::nullopt);
++  }
++}
++
+ void MainThreadEventQueue::QueueClosure(base::OnceClosure closure) {
+   bool needs_post_task = false;
+   std::unique_ptr<QueuedClosure> item(new QueuedClosure(std::move(closure)));
+diff --git a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h
+index d42add7e..6fe5a17d 100644
+--- a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h
++++ b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h
+@@ -183,6 +183,11 @@ class PLATFORM_EXPORT MainThreadEventQueue
+       const WebInputEvent& dispatched_event,
+       mojom::blink::InputEventResultState ack_result);
+ 
++  // On the compositor thread, a while after a touch began: when its start is
++  // in the queue still, the page's thread being busy with something else, the
++  // touch waits for the page no longer.
++  void UnblockTouchesOfBusyPage();
++
+   friend class QueuedWebInputEvent;
+   friend class MainThreadEventQueueTest;
+   friend class MainThreadEventQueueInitializationTest;

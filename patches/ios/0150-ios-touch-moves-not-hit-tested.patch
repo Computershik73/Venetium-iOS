@@ -1,0 +1,22 @@
+diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+index 502dec20..994d8ab4 100644
+--- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
++++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+@@ -1610,7 +1610,16 @@ InputHandlerProxy::EventDisposition InputHandlerProxy::HandleTouchMove(
+                touch_result_.has_value() ? touch_result_.value() : -1,
+                "is_start_or_first",
+                touch_event.touch_start_or_first_touch_move);
+-  if (touch_event.touches_length == 1) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (A finger's move is the scrollbars' business while one of them is dragged.
++  // Else it is the page's layers gone through, at each move of a scroll, for
++  // what a mouse does over a scrollbar.)
++  const bool may_drag_scrollbar = touch_event.touches_length == 1 &&
++                                  input_handler_->ScrollbarScrollIsActive();
++#else
++  const bool may_drag_scrollbar = touch_event.touches_length == 1;
++#endif
++  if (may_drag_scrollbar) {
+     cc::InputHandlerPointerResult pointer_result = HandlePointerMove(
+         event_with_callback, touch_event.touches[0].PositionInWidget(),
+         false /* should_cancel_scrollbar_drag */);

@@ -1,0 +1,30 @@
+diff --git a/third_party/blink/renderer/core/frame/csp/csp_directive_list.cc b/third_party/blink/renderer/core/frame/csp/csp_directive_list.cc
+index f2c1f4f9..5de41758 100644
+--- a/third_party/blink/renderer/core/frame/csp/csp_directive_list.cc
++++ b/third_party/blink/renderer/core/frame/csp/csp_directive_list.cc
+@@ -795,6 +795,14 @@ bool CSPDirectiveListAllowInline(
+       CSPDirectiveListAllowDynamic(csp, type)) {
+     return true;
+   }
++  // (What the policy allows needs no digest, which is only for the message
++  // about what it does not: an A4 hashes 25 MB a second, and pages have inline
++  // scripts of megabytes.)
++  if (!directive.source_list ||
++      CSPSourceListAllowAllInline(directive.type, inline_type,
++                                  *directive.source_list)) {
++    return true;
++  }
+   if (reporting_disposition == ReportingDisposition::kReport) {
+     String hash_value;
+     switch (inline_type) {
+@@ -816,9 +824,7 @@ bool CSPDirectiveListAllowInline(
+                                          inline_type, hash_value, type);
+   }
+ 
+-  return !directive.source_list ||
+-         CSPSourceListAllowAllInline(directive.type, inline_type,
+-                                     *directive.source_list);
++  return false;
+ }
+ 
+ bool CSPDirectiveListShouldCheckEval(

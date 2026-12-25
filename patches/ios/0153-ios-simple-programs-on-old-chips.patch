@@ -1,0 +1,611 @@
+diff --git a/gpu/command_buffer/service/skia_utils.cc b/gpu/command_buffer/service/skia_utils.cc
+index 4016c69a..0af8bb06 100644
+--- a/gpu/command_buffer/service/skia_utils.cc
++++ b/gpu/command_buffer/service/skia_utils.cc
+@@ -31,6 +31,7 @@
+ #include "third_party/skia/include/gpu/graphite/Context.h"
+ #include "third_party/skia/include/gpu/graphite/GraphiteTypes.h"
+ #include "third_party/skia/include/gpu/graphite/Recorder.h"
++#include "third_party/skia/src/gpu/ganesh/GrSimplePrograms.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/gfx/color_space.h"
+ #include "ui/gfx/geometry/size.h"
+@@ -38,6 +39,10 @@
+ #include "ui/gl/gl_gl_api_implementation.h"
+ #include "ui/gl/gl_version_info.h"
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include "base/ios/old_processor.h"
++#endif
++
+ #if BUILDFLAG(ENABLE_VULKAN)
+ #include "components/viz/common/gpu/vulkan_context_provider.h"
+ #include "components/viz/common/resources/shared_image_format.h"
+@@ -125,6 +130,22 @@ GrContextOptions GetDefaultGrContextOptions() {
+   // fSupportBilerpFromGlyphAtlas is needed for Raw Draw.
+   options.fSupportBilerpFromGlyphAtlas = features::IsUsingRawDraw();
+ 
++  // Venetium: few and short programs on the graphics chips of A4 to A6 (see
++  // GrSimplePrograms.h). --vi-simple-programs=0 or 1, to compare.
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  bool simple_programs =
++      base::ios::GetOldProcessor() != base::ios::OldProcessor::kNone;
++#else
++  bool simple_programs = false;
++#endif
++  const std::string asked =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "vi-simple-programs");
++  if (!asked.empty()) {
++    simple_programs = asked != "0";
++  }
++  GrSetSimplePrograms(simple_programs);
++
+   return options;
+ }
+ 
+diff --git a/third_party/skia/src/gpu/ganesh/Device_drawTexture.cpp b/third_party/skia/src/gpu/ganesh/Device_drawTexture.cpp
+index 763a57b6..2e552cdb 100644
+--- a/third_party/skia/src/gpu/ganesh/Device_drawTexture.cpp
++++ b/third_party/skia/src/gpu/ganesh/Device_drawTexture.cpp
+@@ -50,6 +50,7 @@
+ #include "src/gpu/ganesh/GrPaint.h"
+ #include "src/gpu/ganesh/GrRecordingContextPriv.h"
+ #include "src/gpu/ganesh/GrSamplerState.h"
++#include "src/gpu/ganesh/GrSimplePrograms.h"
+ #include "src/gpu/ganesh/GrSurfaceProxy.h"
+ #include "src/gpu/ganesh/GrSurfaceProxyPriv.h"
+ #include "src/gpu/ganesh/GrSurfaceProxyView.h"
+@@ -311,6 +312,11 @@ void Device::drawEdgeAAImage(const SkImage* image,
+     }
+ 
+     bool restrictToSubset = SkCanvas::kStrict_SrcRectConstraint == constraint;
++    // Venetium: a picture of YUV planes is a photograph, not a sheet of small
++    // pictures: half a pixel from beside the wanted part does it no harm.
++    if (ib->isYUVA() && GrSimplePrograms()) {
++        restrictToSubset = false;
++    }
+ 
+     // If we have to outset for AA then we will generate texture coords outside the src rect. The
+     // same happens for any mask filter that extends the bounds rendered in the dst.
+diff --git a/third_party/skia/src/gpu/ganesh/GrBlurUtils.cpp b/third_party/skia/src/gpu/ganesh/GrBlurUtils.cpp
+index 7b17fe7b..7ccb601f 100644
+--- a/third_party/skia/src/gpu/ganesh/GrBlurUtils.cpp
++++ b/third_party/skia/src/gpu/ganesh/GrBlurUtils.cpp
+@@ -70,6 +70,7 @@
+ #include "src/gpu/ganesh/GrRecordingContextPriv.h"
+ #include "src/gpu/ganesh/GrSamplerState.h"
+ #include "src/gpu/ganesh/GrShaderCaps.h"
++#include "src/gpu/ganesh/GrSimplePrograms.h"
+ #include "src/gpu/ganesh/GrStyle.h"
+ #include "src/gpu/ganesh/GrSurfaceProxy.h"
+ #include "src/gpu/ganesh/GrSurfaceProxyView.h"
+@@ -94,6 +95,7 @@
+ #include <memory>
+ #include <tuple>
+ #include <utility>
++#include <vector>
+ 
+ namespace GrBlurUtils {
+ 
+@@ -1986,17 +1988,26 @@ static std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> reexpand(
+     }
+ 
+     GrPaint paint;
+-    auto fp = GrTextureEffect::MakeSubset(std::move(srcView),
+-                                          srcAlphaType,
+-                                          SkMatrix::I(),
+-                                          GrSamplerState::Filter::kLinear,
++    std::unique_ptr<GrFragmentProcessor> fp;
++    if (GrSimplePrograms()) {
++        // (Around what is drawn there is a pixel more, for the filter.)
++        fp = GrTextureEffect::Make(std::move(srcView),
++                                   srcAlphaType,
++                                   SkMatrix::I(),
++                                   GrSamplerState::Filter::kLinear);
++    } else {
++        fp = GrTextureEffect::MakeSubset(std::move(srcView),
++                                         srcAlphaType,
++                                         SkMatrix::I(),
++                                         GrSamplerState::Filter::kLinear,
+ #if defined(SK_USE_PADDED_BLUR_UPSCALE)
+-                                          srcContent,
++                                         srcContent,
+ #else
+-                                          srcBounds,
+-                                          srcBounds,
++                                         srcBounds,
++                                         srcBounds,
+ #endif
+-                                          *rContext->priv().caps());
++                                         *rContext->priv().caps());
++    }
+     paint.setColorFragmentProcessor(std::move(fp));
+     paint.setPorterDuffXPFactory(SkBlendMode::kSrc);
+ 
+@@ -2133,6 +2144,201 @@ static std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> two_pass_gaussian(
+                              fit);
+ }
+ 
++// Venetium, for the graphics chips of A4 to A6. Skia's own passes work out the
++// place of every sample for every pixel, and where the picture ends as well, by
++// a program for each number of samples and each kind of end: on an SGX 535, 0.7
++// to 2 s to compile, 180 to 500 ms for 512x512 pixels. Here the places come from
++// the corners of what is drawn, so the chip fetches the samples ahead, and what
++// is around the picture (nothing, its edge, or itself again) is drawn around it
++// first: 0.1 s and 35 ms.
++static std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> simple_gaussian(
++        GrRecordingContext* rContext,
++        GrSurfaceProxyView srcView,
++        GrColorType srcColorType,
++        SkAlphaType srcAlphaType,
++        const sk_sp<SkColorSpace>& colorSpace,
++        SkIRect srcBounds,
++        SkIRect dstBounds,
++        float sigmaX,
++        float sigmaY,
++        int radiusX,
++        int radiusY,
++        SkTileMode mode,
++        SkBackingFit fit) {
++    SkASSERT(radiusX || radiusY);
++    const SkIRect needed = dstBounds.makeOutset(radiusX, radiusY);
++    const int maxSize = rContext->priv().caps()->maxRenderTargetSize();
++    if (needed.width() > maxSize || needed.height() > maxSize) {
++        return nullptr;
++    }
++    auto makeTarget = [&](SkISize size, SkBackingFit targetFit) {
++        return skgpu::ganesh::SurfaceDrawContext::Make(rContext,
++                                                       srcColorType,
++                                                       colorSpace,
++                                                       targetFit,
++                                                       size,
++                                                       SkSurfaceProps(),
++                                                       /*label=*/"SimpleGaussian",
++                                                       /* sampleCnt= */ 1,
++                                                       skgpu::Mipmapped::kNo,
++                                                       srcView.proxy()->isProtected(),
++                                                       srcView.origin());
++    };
++
++    // The hardware repeats the edges of a texture that is the picture whole.
++    const bool repeatsItself =
++            mode == SkTileMode::kClamp &&
++            srcBounds.contains(SkIRect::MakeSize(srcView.proxy()->backingStoreDimensions()));
++    if (!repeatsItself && !srcBounds.contains(needed)) {
++        auto around = makeTarget(needed.size(), SkBackingFit::kApprox);
++        if (!around) {
++            return nullptr;
++        }
++        auto draw = [&](const SkRect& src, const SkIRect& dst) {
++            around->drawTexture(nullptr,
++                                srcView,
++                                srcAlphaType,
++                                GrSamplerState::Filter::kNearest,
++                                GrSamplerState::MipmapMode::kNone,
++                                SkBlendMode::kSrc,
++                                SK_PMColor4fWHITE,
++                                src,
++                                SkRect::Make(dst.makeOffset(-needed.topLeft())),
++                                GrQuadAAFlags::kNone,
++                                SkCanvas::kFast_SrcRectConstraint,
++                                SkMatrix::I(),
++                                nullptr);
++        };
++        // What of the source goes where, along one side of the picture.
++        struct Span {
++            int from, to;
++            float srcFrom, srcTo;
++        };
++        auto spans = [mode](int from, int to, int first, int last) {
++            std::vector<Span> out;
++            auto add = [&](int a, int b, float srcA, float srcB) {
++                if (a < b) {
++                    out.push_back({a, b, srcA, srcB});
++                }
++            };
++            if (mode == SkTileMode::kDecal || mode == SkTileMode::kClamp) {
++                const int a = std::max(from, first), b = std::min(to, last);
++                add(a, b, a, b);
++                if (mode == SkTileMode::kClamp) {
++                    // Half of the edge's pixel, stretched.
++                    add(from, std::min(to, first), first + .25f, first + .75f);
++                    add(std::max(from, last), to, last - .75f, last - .25f);
++                }
++                return out;
++            }
++            // The picture again and again, or every second time mirrored.
++            const int size = last - first;
++            for (int k = sk_float_floor2int(float(from - first) / size);; ++k) {
++                const int start = first + k * size;
++                if (start >= to) {
++                    return out;
++                }
++                const int a = std::max(from, start), b = std::min(to, start + size);
++                if (mode == SkTileMode::kMirror && k % 2) {
++                    add(a, b, last - (a - start), last - (b - start));
++                } else {
++                    add(a, b, first + (a - start), first + (b - start));
++                }
++            }
++        };
++        if (needed.width() / 16 > srcBounds.width() || needed.height() / 16 > srcBounds.height()) {
++            return nullptr;  // A crumb, many times over: not by hand.
++        }
++        if (mode == SkTileMode::kDecal) {
++            around->clear(SK_PMColor4fTRANSPARENT);
++        }
++        const auto across =
++                spans(needed.left(), needed.right(), srcBounds.left(), srcBounds.right());
++        for (const Span& y :
++             spans(needed.top(), needed.bottom(), srcBounds.top(), srcBounds.bottom())) {
++            for (const Span& x : across) {
++                draw(SkRect::MakeLTRB(x.srcFrom, y.srcFrom, x.srcTo, y.srcTo),
++                     SkIRect::MakeLTRB(x.from, y.from, x.to, y.to));
++            }
++        }
++        srcView = around->readSurfaceView();
++        dstBounds.offset(-needed.topLeft());
++    }
++
++    static constexpr int kSamples = 7;
++    static_assert(3 * kMaxSimpleSigma + 1 <= kSamples);
++    static const SkRuntimeEffect* effect = SkMakeRuntimeEffect(
++            SkRuntimeEffect::MakeForShader,
++            "uniform half4 a;"
++            "uniform half4 b;"
++            "uniform shader s0;"
++            "uniform shader s1;"
++            "uniform shader s2;"
++            "uniform shader s3;"
++            "uniform shader s4;"
++            "uniform shader s5;"
++            "uniform shader s6;"
++            "half4 main(float2 p) {"
++                "return s0.eval(p) * a.x + s1.eval(p) * a.y + s2.eval(p) * a.z +"
++                       "s3.eval(p) * a.w + s4.eval(p) * b.x + s5.eval(p) * b.y +"
++                       "s6.eval(p) * b.z;"
++            "}");
++    auto pass = [&](const SkIRect& bounds, SkVector direction, int radius, float sigma,
++                    SkBackingFit targetFit) -> std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> {
++        SkASSERT(skgpu::BlurLinearKernelWidth(radius) <= kSamples);
++        auto target = makeTarget(bounds.size(), targetFit);
++        if (!target) {
++            return nullptr;
++        }
++        std::array<SkV4, skgpu::kMaxBlurSamples / 2> offsetsAndKernel;
++        skgpu::Compute1DBlurLinearKernel(sigma, radius, offsetsAndKernel);
++        auto sample = [&](int i) {
++            const SkV4& two = offsetsAndKernel[i / 2];
++            const float offset = i % 2 ? two.z : two.x;
++            return GrTextureEffect::Make(srcView,
++                                         srcAlphaType,
++                                         SkMatrix::Translate(bounds.left() + offset * direction.fX,
++                                                             bounds.top() + offset * direction.fY),
++                                         GrSamplerState::Filter::kLinear);
++        };
++        auto weight = [&](int i) {
++            const SkV4& two = offsetsAndKernel[i / 2];
++            return i % 2 ? two.w : two.y;
++        };
++        auto fp = GrSkSLFP::Make(effect,
++                                 "SimpleGaussian",
++                                 /*inputFP=*/nullptr,
++                                 GrSkSLFP::OptFlags::kCompatibleWithCoverageAsAlpha,
++                                 "a", SkV4{weight(0), weight(1), weight(2), weight(3)},
++                                 "b", SkV4{weight(4), weight(5), weight(6), 0.f},
++                                 "s0", sample(0),
++                                 "s1", sample(1),
++                                 "s2", sample(2),
++                                 "s3", sample(3),
++                                 "s4", sample(4),
++                                 "s5", sample(5),
++                                 "s6", sample(6));
++        target->fillRectWithFP(SkIRect::MakeSize(bounds.size()), std::move(fp));
++        return target;
++    };
++
++    std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> result;
++    if (radiusX) {
++        // (With the rows above and below that the other pass reads.)
++        const SkIRect rows = dstBounds.makeOutset(0, radiusY);
++        result = pass(rows, {1.f, 0.f}, radiusX, sigmaX, radiusY ? SkBackingFit::kApprox : fit);
++        if (!result) {
++            return nullptr;
++        }
++        srcView = result->readSurfaceView();
++        dstBounds.offset(-rows.topLeft());
++    }
++    if (radiusY) {
++        result = pass(dstBounds, {0.f, 1.f}, radiusY, sigmaY, fit);
++    }
++    return result;
++}
++
+ std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> GaussianBlur(GrRecordingContext* rContext,
+                                                                 GrSurfaceProxyView srcView,
+                                                                 GrColorType srcColorType,
+@@ -2233,13 +2439,31 @@ std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> GaussianBlur(GrRecordingConte
+     // Any sigma higher than the limit for the 1D linear-filtered Gaussian blur is downsampled. If
+     // the sigma in X and Y just so happen to fit in the 2D limit, we'll use that. The 2D limit is
+     // always less than the linear blur sigma limit.
+-    static constexpr float kMaxSigma = skgpu::kMaxLinearBlurSigma;
++    const float kMaxSigma = GrSimplePrograms() ? kMaxSimpleSigma : skgpu::kMaxLinearBlurSigma;
+     if (sigmaX <= kMaxSigma && sigmaY <= kMaxSigma) {
++        if (GrSimplePrograms()) {
++            if (auto result = simple_gaussian(rContext,
++                                              srcView,
++                                              srcColorType,
++                                              srcAlphaType,
++                                              colorSpace,
++                                              srcBounds,
++                                              dstBounds,
++                                              sigmaX,
++                                              sigmaY,
++                                              radiusX,
++                                              radiusY,
++                                              mode,
++                                              fit)) {
++                return result;
++            }
++        }
+         // For really small blurs (certainly no wider than 5x5 on desktop GPUs) it is faster to just
+         // launch a single non separable kernel vs two launches.
+         const int kernelSize = skgpu::BlurKernelWidth(radiusX) * skgpu::BlurKernelWidth(radiusY);
+         if (radiusX > 0 && radiusY > 0 &&
+             kernelSize <= skgpu::kMaxBlurSamples &&
++            !GrSimplePrograms() &&
+             !rContext->priv().caps()->reducedShaderMode()) {
+             // Apply the proxy offset to src bounds and offset directly
+             return convolve_gaussian_2d(rContext,
+diff --git a/third_party/skia/src/gpu/ganesh/GrBlurUtils.h b/third_party/skia/src/gpu/ganesh/GrBlurUtils.h
+index 1f84751d..72fa4e41 100644
+--- a/third_party/skia/src/gpu/ganesh/GrBlurUtils.h
++++ b/third_party/skia/src/gpu/ganesh/GrBlurUtils.h
+@@ -105,6 +105,10 @@ void DrawShapeWithMaskFilter(GrRecordingContext*,
+  * @param fit             backing fit for the returned render target context
+  * @return                The surfaceDrawContext containing the blurred result.
+  */
++// (Venetium: with GrSimplePrograms(), by one short program up to the sigma
++// below; above it the picture is made smaller.)
++inline constexpr float kMaxSimpleSigma = 2.f;
++
+ std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> GaussianBlur(
+         GrRecordingContext*,
+         GrSurfaceProxyView srcView,
+diff --git a/third_party/skia/src/gpu/ganesh/GrSimplePrograms.h b/third_party/skia/src/gpu/ganesh/GrSimplePrograms.h
+new file mode 100644
+index 00000000..81232b1d
+--- /dev/null
++++ b/third_party/skia/src/gpu/ganesh/GrSimplePrograms.h
+@@ -0,0 +1,21 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef GrSimplePrograms_DEFINED
++#define GrSimplePrograms_DEFINED
++
++#include "include/private/base/SkAPI.h"
++
++// Whether programs are to be few and short, for some of their exactness: for
++// the graphics chips of A4 to A6 (PowerVR SGX). Their driver compiles a program
++// for the hardware at its first draw, on the thread that draws, with the page
++// standing still meanwhile, and runs a long one slowly. On an SGX 535, a
++// gradient of three colours takes 0.1 to 0.5 s to compile and 33 ms for a
++// quarter of a million pixels, a blur 0.7 to 2 s and 180 to 500 ms, a picture
++// 13 ms and 1 ms.
++SK_API bool GrSimplePrograms();
++// (Before the first context is made.)
++SK_API void GrSetSimplePrograms(bool simple);
++
++#endif
+diff --git a/third_party/skia/src/gpu/ganesh/SkGr.cpp b/third_party/skia/src/gpu/ganesh/SkGr.cpp
+index 97fed5fa..25e046f1 100644
+--- a/third_party/skia/src/gpu/ganesh/SkGr.cpp
++++ b/third_party/skia/src/gpu/ganesh/SkGr.cpp
+@@ -42,6 +42,7 @@
+ #include "src/gpu/ganesh/GrPaint.h"
+ #include "src/gpu/ganesh/GrProxyProvider.h"
+ #include "src/gpu/ganesh/GrRecordingContextPriv.h"
++#include "src/gpu/ganesh/GrSimplePrograms.h"
+ #include "src/gpu/ganesh/GrSurfaceProxy.h"
+ #include "src/gpu/ganesh/GrSurfaceProxyView.h"
+ #include "src/gpu/ganesh/GrTextureProxy.h"
+@@ -313,7 +314,7 @@ static std::unique_ptr<GrFragmentProcessor> make_dither_effect(
+         return inputFP;
+     }
+ 
+-    if (caps->avoidDithering()) {
++    if (caps->avoidDithering() || GrSimplePrograms()) {
+         return inputFP;
+     }
+ 
+diff --git a/third_party/skia/src/gpu/ganesh/gradients/GrGradientBitmapCache.cpp b/third_party/skia/src/gpu/ganesh/gradients/GrGradientBitmapCache.cpp
+index 3c158198..7be8aefa 100644
+--- a/third_party/skia/src/gpu/ganesh/gradients/GrGradientBitmapCache.cpp
++++ b/third_party/skia/src/gpu/ganesh/gradients/GrGradientBitmapCache.cpp
+@@ -170,7 +170,7 @@ void GrGradientBitmapCache::getGradient(const SkPMColor4f* colors,
+     //       determined by interpolation and dstColorSpace.
+     static_assert(sizeof(SkPMColor4f) % sizeof(int32_t) == 0, "");
+     const int colorsAsIntCount = count * sizeof(SkPMColor4f) / sizeof(int32_t);
+-    SkASSERT(count > 2);  // Otherwise, we should have used the single-interval colorizer
++    SkASSERT(count >= 2);
+     const int keyCount = 1 +                      // count
+                          colorsAsIntCount +       // colors
+                          (count - 2) +            // positions
+diff --git a/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.cpp b/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.cpp
+index 44d256f9..d4bbcbfd 100644
+--- a/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.cpp
++++ b/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.cpp
+@@ -43,6 +43,7 @@
+ #include "src/gpu/ganesh/GrFragmentProcessor.h"
+ #include "src/gpu/ganesh/GrSamplerState.h"
+ #include "src/gpu/ganesh/GrShaderCaps.h"
++#include "src/gpu/ganesh/GrSimplePrograms.h"
+ #include "src/gpu/ganesh/SkGr.h"
+ #include "src/gpu/ganesh/SurfaceDrawContext.h"
+ #include "src/gpu/ganesh/effects/GrMatrixEffect.h"
+@@ -811,6 +812,23 @@ static std::unique_ptr<GrFragmentProcessor> make_interpolated_to_dst(
+                                          dstColorSpace, dstAlphaType);
+ }
+ 
++static bool gSimplePrograms = false;
++
++bool GrSimplePrograms() { return gSimplePrograms; }
++
++void GrSetSimplePrograms(bool simple) { gSimplePrograms = simple; }
++
++// Whether the strip of 256 colours does for a gradient: not where two stops are
++// so near each other (a hard edge, above all) that it would smear them.
++static bool strip_does(const SkScalar* positions, int count) {
++    for (int i = 1; i < count; ++i) {
++        if (positions[i] - positions[i - 1] < 4.f / kGradientTextureSize) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ namespace GrGradientShader {
+ 
+ /**
+@@ -837,7 +855,8 @@ std::unique_ptr<GrFragmentProcessor> MakeGradientFP(const SkGradientBaseShader&
+                                                     const GrFPArgs& args,
+                                                     const SkShaders::MatrixRec& mRec,
+                                                     std::unique_ptr<GrFragmentProcessor> layout,
+-                                                    const SkMatrix* overrideMatrix) {
++                                                    const SkMatrix* overrideMatrix,
++                                                    bool isLinear) {
+     // No shader is possible if a layout couldn't be created, e.g. a layout-specific Make() returned
+     // null.
+     if (layout == nullptr) {
+@@ -875,6 +894,41 @@ std::unique_ptr<GrFragmentProcessor> MakeGradientFP(const SkGradientBaseShader&
+         }
+     }
+ 
++    // Venetium: for old chips a strip of the gradient's colours is a picture,
++    // and outside of its ends the hardware repeats the first and the last.
++    if (gSimplePrograms && shader.getTileMode() == SkTileMode::kClamp &&
++        (isLinear || layout->preservesOpaqueInput()) && strip_does(positions, colorCount)) {
++        if (auto strip = make_textured_colorizer(colors,
++                                                 positions,
++                                                 colorCount,
++                                                 allOpaque,
++                                                 shader.interpolation(),
++                                                 xformedColors.fIntermediateColorSpace.get(),
++                                                 args.fDstColorInfo->colorSpace(),
++                                                 args)) {
++            if (isLinear) {
++                // The place along the gradient is the picture's own coordinate.
++                std::tie(success, strip) =
++                        apply_matrix(std::move(strip), mRec, *overrideMatrix);
++                return success ? std::move(strip) : nullptr;
++            }
++            // (The texture alone, without the matrix over it, takes coordinates
++            // from 0 to 1.)
++            static const SkRuntimeEffect* effect = SkMakeRuntimeEffect(
++                    SkRuntimeEffect::MakeForShader,
++                    "uniform shader strip;"
++                    "uniform shader gradLayout;"
++                    "half4 main(float2 coord) {"
++                        "return strip.eval(float2(gradLayout.eval(coord).x, 0.5));"
++                    "}");
++            return GrSkSLFP::Make(effect, "StripGradient", /*inputFP=*/nullptr,
++                                  allOpaque ? GrSkSLFP::OptFlags::kPreservesOpaqueInput
++                                            : GrSkSLFP::OptFlags::kNone,
++                                  "strip", strip->childProcessor(0)->clone(),
++                                  "gradLayout", std::move(layout));
++        }
++    }
++
+     // All gradients are colorized the same way, regardless of layout
+     std::unique_ptr<GrFragmentProcessor> colorizer = make_uniform_colorizer(
+             colors, positions, colorCount, shader.interpolateInPremul(), args);
+@@ -980,7 +1034,8 @@ std::unique_ptr<GrFragmentProcessor> MakeLinear(const SkLinearGradient& shader,
+     // The linear gradient never rejects a pixel so it doesn't change opacity
+     auto fp = GrSkSLFP::Make(effect, "LinearLayout", /*inputFP=*/nullptr,
+                              GrSkSLFP::OptFlags::kPreservesOpaqueInput);
+-    return MakeGradientFP(shader, args, mRec, std::move(fp));
++    return MakeGradientFP(shader, args, mRec, std::move(fp), /*overrideMatrix=*/nullptr,
++                          /*isLinear=*/true);
+ }
+ 
+ #if defined(GPU_TEST_UTILS)
+diff --git a/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.h b/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.h
+index eace420a..084277f1 100644
+--- a/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.h
++++ b/third_party/skia/src/gpu/ganesh/gradients/GrGradientShader.h
+@@ -32,7 +32,8 @@ std::unique_ptr<GrFragmentProcessor> MakeGradientFP(const SkGradientBaseShader&
+                                                     const GrFPArgs& args,
+                                                     const SkShaders::MatrixRec&,
+                                                     std::unique_ptr<GrFragmentProcessor> layout,
+-                                                    const SkMatrix* overrideMatrix = nullptr);
++                                                    const SkMatrix* overrideMatrix = nullptr,
++                                                    bool isLinear = false);
+ 
+ std::unique_ptr<GrFragmentProcessor> MakeLinear(const SkLinearGradient& shader,
+                                                 const GrFPArgs& args,
+diff --git a/third_party/skia/src/gpu/ganesh/image/GrImageUtils.cpp b/third_party/skia/src/gpu/ganesh/image/GrImageUtils.cpp
+index 8fd9ea6a..1fad386f 100644
+--- a/third_party/skia/src/gpu/ganesh/image/GrImageUtils.cpp
++++ b/third_party/skia/src/gpu/ganesh/image/GrImageUtils.cpp
+@@ -40,6 +40,7 @@
+ #include "src/gpu/SkBackingFit.h"
+ #include "src/gpu/Swizzle.h"
+ #include "src/gpu/ganesh/Device.h"
++#include "src/gpu/ganesh/GrBlurUtils.h"
+ #include "src/gpu/ganesh/GrCaps.h"
+ #include "src/gpu/ganesh/GrColorSpaceXform.h"
+ #include "src/gpu/ganesh/GrFragmentProcessor.h"
+@@ -47,6 +48,7 @@
+ #include "src/gpu/ganesh/GrProxyProvider.h"
+ #include "src/gpu/ganesh/GrRecordingContextPriv.h"
+ #include "src/gpu/ganesh/GrSamplerState.h"
++#include "src/gpu/ganesh/GrSimplePrograms.h"
+ #include "src/gpu/ganesh/GrSurfaceProxy.h"
+ #include "src/gpu/ganesh/GrSurfaceProxyView.h"
+ #include "src/gpu/ganesh/GrTextureProxy.h"
+@@ -806,6 +808,42 @@ public:
+         return this;
+     }
+ 
++    // Venetium: old chips have a blur of their own (GrBlurUtils.cpp).
++    float maxSigma() const override {
++        return GrSimplePrograms() ? GrBlurUtils::kMaxSimpleSigma
++                                  : SkShaderBlurAlgorithm::maxSigma();
++    }
++
++    sk_sp<SkSpecialImage> blur(SkSize sigma,
++                               sk_sp<SkSpecialImage> src,
++                               const SkIRect& srcRect,
++                               SkTileMode tileMode,
++                               const SkIRect& dstRect) const override {
++        if (!GrSimplePrograms()) {
++            return SkShaderBlurAlgorithm::blur(sigma, std::move(src), srcRect, tileMode, dstRect);
++        }
++        const SkIPoint at = src->subset().topLeft();
++        auto sdc = GrBlurUtils::GaussianBlur(fContext.get(),
++                                             SkSpecialImages::AsView(fContext.get(), src),
++                                             SkColorTypeToGrColorType(src->colorType()),
++                                             kPremul_SkAlphaType,
++                                             src->colorInfo().refColorSpace(),
++                                             dstRect.makeOffset(at),
++                                             srcRect.makeOffset(at),
++                                             sigma.width(),
++                                             sigma.height(),
++                                             tileMode);
++        if (!sdc) {
++            return nullptr;
++        }
++        return SkSpecialImages::MakeDeferredFromGpu(fContext.get(),
++                                                    SkIRect::MakeSize(dstRect.size()),
++                                                    kNeedNewImageUniqueID_SpecialImage,
++                                                    sdc->readSurfaceView(),
++                                                    sdc->colorInfo(),
++                                                    this->surfaceProps());
++    }
++
+     // SkShaderBlurAlgorithm
+     sk_sp<SkDevice> makeDevice(const SkImageInfo& imageInfo) const override {
+         return fContext->priv().createDevice(skgpu::Budgeted::kYes,

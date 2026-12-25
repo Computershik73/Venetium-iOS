@@ -1,0 +1,221 @@
+diff --git a/cc/trees/layer_tree_host.cc b/cc/trees/layer_tree_host.cc
+index 94ef96ee..ae62c921 100644
+--- a/cc/trees/layer_tree_host.cc
++++ b/cc/trees/layer_tree_host.cc
+@@ -163,6 +163,12 @@ LayerTreeHost::LayerTreeHost(InitParams params, CompositorMode mode)
+       (mode == CompositorMode::THREADED);
+   pending_commit_state_->needs_full_tree_sync = true;
+   pending_commit_state_->debug_state = settings_.initial_debug_state;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (A page begins with the browser's controls shown, as Blink's
++  // BrowserControls do.)
++  pending_commit_state_->top_controls_shown_ratio = 1.f;
++  pending_commit_state_->bottom_controls_shown_ratio = 1.f;
++#endif
+ 
+   rendering_stats_instrumentation_->set_record_rendering_stats(
+       pending_commit_state_->debug_state.RecordRenderingStats());
+diff --git a/cc/trees/layer_tree_impl.cc b/cc/trees/layer_tree_impl.cc
+index 7adc8b26..a8719e66 100644
+--- a/cc/trees/layer_tree_impl.cc
++++ b/cc/trees/layer_tree_impl.cc
+@@ -28,6 +28,7 @@
+ #include "base/timer/elapsed_timer.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/trace_event/traced_value.h"
++#include "build/build_config.h"
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+ #include "cc/base/histograms.h"
+@@ -526,9 +527,39 @@ void LayerTreeImpl::UpdateViewportContainerSizes() {
+   // for changes in the size (e.g. browser controls) since the last resize from
+   // Blink.
+   gfx::Vector2dF bounds_delta(0.f, delta_from_top_controls);
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // The controls move the page's view, which goes past the screen's edge by as
++  // much of them as shows, or lie over that much of it. The page is drawn there
++  // too: else what comes to light as they go is blank until the frame after.
++  const float covered = min_page_scale_factor() > 0.f
++                            ? (top_content_offset + bottom_content_offset) /
++                                  min_page_scale_factor()
++                            : 0.f;
+   if (property_trees->inner_viewport_container_bounds_delta() == bounds_delta) {
++    if (auto* outer_clip = covered > 0 ? OuterViewportClipNode() : nullptr) {
++      const float height =
++          outer_viewport_scroll_node->container_bounds.height() +
++          property_trees->outer_viewport_container_bounds_delta().y() + covered;
++      if (outer_clip->clip.height() < height) {
++        outer_clip->clip.set_height(height);
++        auto& clip_tree = property_trees->clip_tree_mutable();
++        for (auto* node = clip_tree.MutableParent(outer_clip);
++             node && node->id != kRootPropertyNodeId;
++             node = clip_tree.MutableParent(node)) {
++          node->clip.Union(outer_clip->clip);
++        }
++        clip_tree.set_needs_update(true);
++        set_needs_update_draw_properties();
++      }
++    }
+     return;
+   }
++#else
++  constexpr float covered = 0;
++  if (property_trees->inner_viewport_container_bounds_delta() == bounds_delta) {
++    return;
++  }
++#endif
+ 
+   property_trees->SetInnerViewportContainerBoundsDelta(bounds_delta);
+ 
+@@ -550,7 +581,7 @@ void LayerTreeImpl::UpdateViewportContainerSizes() {
+   if (auto* outer_clip_node = OuterViewportClipNode()) {
+     float adjusted_container_height =
+         OuterViewportScrollNode()->container_bounds.height() +
+-        scaled_bounds_delta.y();
++        scaled_bounds_delta.y() + covered;
+     outer_clip_node->clip.set_height(adjusted_container_height);
+ 
+     // Expand all clips between the outer viewport and the inner viewport.
+diff --git a/content/browser/web_contents/web_contents_view_ios.mm b/content/browser/web_contents/web_contents_view_ios.mm
+index 4fc29ba9..d552dfde 100644
+--- a/content/browser/web_contents/web_contents_view_ios.mm
++++ b/content/browser/web_contents/web_contents_view_ios.mm
+@@ -262,9 +262,14 @@ void WebContentsViewIOS::RenderViewHostChanged(RenderViewHost* old_host,
+           gfx::NativeView());
+     }
+   }
++#if defined(ARCH_CPU_32_BITS)
++  // (A page begins with the browser's controls shown: BrowserControls.)
++  constexpr auto kAtFirst = cc::BrowserControlsState::kShown;
++#else
++  constexpr auto kAtFirst = cc::BrowserControlsState::kHidden;
++#endif
+   web_contents_->UpdateBrowserControlsState(cc::BrowserControlsState::kBoth,
+-                                            cc::BrowserControlsState::kHidden,
+-                                            false, std::nullopt);
++                                            kAtFirst, false, std::nullopt);
+ }
+ 
+ void WebContentsViewIOS::SetOverscrollControllerEnabled(bool enabled) {}
+diff --git a/content/shell/browser/shell.cc b/content/shell/browser/shell.cc
+index f0150877..a9a53eed 100644
+--- a/content/shell/browser/shell.cc
++++ b/content/shell/browser/shell.cc
+@@ -733,6 +733,31 @@ void Shell::RendererUnresponsive(
+   LOG(WARNING) << "renderer unresponsive";
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++namespace {
++int g_top_controls_height = 0;
++int g_bottom_controls_height = 0;
++}  // namespace
++
++// static
++void Shell::SetControlsHeights(int top, int bottom) {
++  g_top_controls_height = top;
++  g_bottom_controls_height = bottom;
++}
++
++int Shell::GetTopControlsHeight() {
++  return g_top_controls_height;
++}
++
++int Shell::GetBottomControlsHeight() {
++  return g_bottom_controls_height;
++}
++
++bool Shell::DoBrowserControlsShrinkRendererSize(WebContents* contents) {
++  return controls_shrink_page_;
++}
++#endif  // BUILDFLAG(IS_IOS)
++
+ void Shell::ActivateContents(WebContents* contents) {
+ #if !BUILDFLAG(IS_MAC)
+   // TODO(danakj): Move this to ShellPlatformDelegate.
+diff --git a/content/shell/browser/shell.h b/content/shell/browser/shell.h
+index ec969112..09f8f214 100644
+--- a/content/shell/browser/shell.h
++++ b/content/shell/browser/shell.h
+@@ -171,6 +171,19 @@ class Shell : public WebContentsDelegate, public WebContentsObserver {
+       base::RepeatingClosure hang_monitor_restarter) override;
+   void ActivateContents(WebContents* contents) override;
+ #if BUILDFLAG(IS_IOS)
++  // Venetium: a toolbar that goes as the page scrolls is slid by the page's
++  // compositor, as Chrome's is on Android, over a page whose view keeps its
++  // size: one that takes another needs new buffers for the screen, and the page
++  // a new layout, in the middle of a scroll.
++  int GetTopControlsHeight() override;
++  int GetBottomControlsHeight() override;
++  bool DoBrowserControlsShrinkRendererSize(WebContents* contents) override;
++  // The toolbar's heights, in the screen's pixels, for all the windows: 0 where
++  // it does not slide.
++  static void SetControlsHeights(int top, int bottom);
++  // Whether the page is laid out in the room beside the toolbar.
++  void set_controls_shrink_page(bool shrink) { controls_shrink_page_ = shrink; }
++  bool controls_shrink_page() const { return controls_shrink_page_; }
+   void FindReply(WebContents* web_contents,
+                  int request_id,
+                  int number_of_matches,
+@@ -266,6 +279,7 @@ class Shell : public WebContentsDelegate, public WebContentsObserver {
+   base::WeakPtr<ShellDevToolsFrontend> devtools_frontend_;
+ 
+   bool is_fullscreen_ = false;
++  bool controls_shrink_page_ = true;
+ 
+   gfx::Size content_size_;
+ 
+diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
+index 8e36f79f..dd30b57b 100644
+--- a/third_party/blink/renderer/core/exported/web_view_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
+@@ -3780,6 +3780,12 @@ void WebViewImpl::DidCommitLoad(bool is_new_navigation,
+ 
+     if (is_new_navigation)
+       GetPageScaleConstraintsSet().SetNeedsReset(true);
++
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // (The next page of the same site has this one's BrowserControls, and shows
++    // the toolbar at first all the same.)
++    GetBrowserControls().SetShownRatio(1, 1);
++#endif
+   }
+ 
+   last_page_lifecycle_state_update_restored_from_bfcache_ = false;
+diff --git a/third_party/blink/renderer/core/frame/browser_controls.cc b/third_party/blink/renderer/core/frame/browser_controls.cc
+index 054d48fc..e1f5ea4c 100644
+--- a/third_party/blink/renderer/core/frame/browser_controls.cc
++++ b/third_party/blink/renderer/core/frame/browser_controls.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>  // for std::min and std::max
+ 
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/core/frame/frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+@@ -13,10 +14,22 @@
+ 
+ namespace blink {
+ 
++namespace {
++
++// Venetium's toolbar shows over a page until the page is scrolled. (Chromium's
++// browsers tell each page so, once it is there to be told.)
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++constexpr float kShownAtFirst = 1;
++#else
++constexpr float kShownAtFirst = 0;
++#endif
++
++}  // namespace
++
+ BrowserControls::BrowserControls(Page& page)
+     : page_(&page),
+-      top_shown_ratio_(0),
+-      bottom_shown_ratio_(0),
++      top_shown_ratio_(kShownAtFirst),
++      bottom_shown_ratio_(kShownAtFirst),
+       baseline_top_content_offset_(0),
+       baseline_bottom_content_offset_(0),
+       accumulated_scroll_delta_(0),

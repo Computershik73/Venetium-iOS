@@ -1,0 +1,438 @@
+diff --git a/cc/layers/picture_layer_impl.cc b/cc/layers/picture_layer_impl.cc
+index 64ca5bfe..79b6c164 100644
+--- a/cc/layers/picture_layer_impl.cc
++++ b/cc/layers/picture_layer_impl.cc
+@@ -2020,6 +2020,23 @@ void PictureLayerImpl::InvalidatePaintWorklets(
+   }
+ }
+ 
++void PictureLayerImpl::InvalidatePaintWorklets(
++    const PaintWorkletInput::PropertyKey& key) {
++  for (auto& entry : paint_worklet_records_) {
++    if (std::ranges::contains(entry.first->GetPropertyKeys(), key)) {
++      entry.second.second = std::nullopt;
++    }
++  }
++}
++
++bool PictureLayerImpl::IsImageInRect(PaintImage::Id paint_image_id,
++                                     const gfx::Rect& rect) const {
++  return discardable_image_map_ &&
++         std::ranges::any_of(
++             discardable_image_map_->GetRectsForImage(paint_image_id),
++             [&rect](const gfx::Rect& r) { return r.Intersects(rect); });
++}
++
+ PictureLayerImpl::TileUpdateSet PictureLayerImpl::TakeUpdatedTiles() {
+   TileUpdateSet updates;
+   updates.swap(updated_tiles_);
+diff --git a/cc/layers/picture_layer_impl.h b/cc/layers/picture_layer_impl.h
+index a2915489..89415620 100644
+--- a/cc/layers/picture_layer_impl.h
++++ b/cc/layers/picture_layer_impl.h
+@@ -172,6 +172,14 @@ class CC_EXPORT PictureLayerImpl
+   void InvalidatePaintWorklets(const PaintWorkletInput::PropertyKey& key,
+                                const PaintWorkletInput::PropertyValue& prev,
+                                const PaintWorkletInput::PropertyValue& next);
++  // The same whatever the values are: for PaintWorklets that were left as they
++  // were for a while.
++  void InvalidatePaintWorklets(const PaintWorkletInput::PropertyKey& key);
++
++  // Whether an image of the layer (each PaintWorklet is one) is drawn anywhere
++  // in |rect|, which is in the layer's space.
++  bool IsImageInRect(PaintImage::Id paint_image_id,
++                     const gfx::Rect& rect) const;
+ 
+   void set_has_non_animated_image_update_rect() {
+     has_non_animated_image_update_rect_ = true;
+diff --git a/cc/scheduler/scheduler_state_machine.cc b/cc/scheduler/scheduler_state_machine.cc
+index ae87756c..93825448 100644
+--- a/cc/scheduler/scheduler_state_machine.cc
++++ b/cc/scheduler/scheduler_state_machine.cc
+@@ -32,6 +32,13 @@ namespace {
+ // Surfaces and CompositorTimingHistory don't support more than 1 pending swap.
+ const int kMaxPendingSubmitFrames = 1;
+ 
++// Venetium: for how many beats of the screen to wait for a main frame that was
++// asked for. While a page loads its thread is busy with one script for tenths
++// of a second, and a beat takes 1.5 ms of an A4's only core, as three threads
++// hand it on: a twelfth of the time, for nothing. (The frame that comes later
++// has the next beat asked for when it is there.)
++const int kMostBeatsForMainFrame = 6;
++
+ bool IsEligibleToThrottleMainFrameRate() {
+ #if BUILDFLAG(IS_ANDROID)
+   // Still requires balancing tradeoffs for desktop Android, not enabled yet.
+@@ -1176,8 +1183,14 @@ bool SchedulerStateMachine::BeginFrameRequiredForAction() const {
+   if (forced_redraw_state_ == ForcedRedrawOnTimeoutState::WAITING_FOR_DRAW)
+     return true;
+ 
++  // (A main frame can only be asked for once the last one has come.)
++  const bool late_main_frame =
++      begin_main_frame_state_ == BeginMainFrameState::SENT &&
++      current_frame_number_ - last_frame_number_begin_main_frame_sent_ >=
++          kMostBeatsForMainFrame;
+   return needs_redraw_ || needs_one_begin_impl_frame_ ||
+-         (needs_begin_main_frame_ && !defer_begin_main_frame_) ||
++         (needs_begin_main_frame_ && !defer_begin_main_frame_ &&
++          !late_main_frame) ||
+          needs_impl_side_invalidation_;
+ }
+ 
+@@ -1198,8 +1211,12 @@ bool SchedulerStateMachine::ProactiveBeginFrameWanted() const {
+   // not provide the needed commit (and will wake up the process when it could
+   // stay idle).
+   if ((begin_main_frame_state_ != BeginMainFrameState::IDLE) &&
+-      !defer_begin_main_frame_)
++      !defer_begin_main_frame_ &&
++      (begin_main_frame_state_ != BeginMainFrameState::SENT ||
++       current_frame_number_ - last_frame_number_begin_main_frame_sent_ <
++           kMostBeatsForMainFrame)) {
+     return true;
++  }
+ 
+   // If the pending tree activates quickly, we'll want a BeginImplFrame soon
+   // to draw the new active tree.
+diff --git a/cc/trees/client_layer_tree_host_impl.cc b/cc/trees/client_layer_tree_host_impl.cc
+index b7ed9476..d5f4b8e1 100644
+--- a/cc/trees/client_layer_tree_host_impl.cc
++++ b/cc/trees/client_layer_tree_host_impl.cc
+@@ -4,7 +4,9 @@
+ 
+ #include "cc/trees/client_layer_tree_host_impl.h"
+ 
++#include <algorithm>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/check.h"
+ #include "base/logging.h"
+@@ -219,6 +221,10 @@ void ClientLayerTreeHostImpl::CommitComplete() {
+       used_properties.insert(property_keys.begin(), property_keys.end());
+     }
+   }
++  base::EraseIf(paint_worklets_behind_,
++                [&used_properties](const PaintWorkletInput::PropertyKey& key) {
++                  return !used_properties.contains(key);
++                });
+   paint_worklet_tracker_.ClearUnusedInputProperties(std::move(used_properties));
+ 
+   // Start animations before UpdateDrawProperties and PrepareTiles, as they can
+@@ -380,34 +386,7 @@ void ClientLayerTreeHostImpl::
+       pending_invalidation_raster_inducing_scrolls_);
+   pending_invalidation_raster_inducing_scrolls_.clear();
+ 
+-  base::flat_map<PaintWorkletInput::PropertyKey,
+-                 std::pair<PaintWorkletInput::PropertyValue,
+-                           PaintWorkletInput::PropertyValue>>
+-      animated_properties =
+-          paint_worklet_tracker_.TakeAndResetAnimatedProperties();
+-  bool worklets_invalidated = false;
+-
+-  for (auto* layer : sync_tree()->picture_layers_with_paint_worklets()) {
+-    for (const auto& map_entry : layer->GetPaintWorkletRecords()) {
+-      for (const auto& property_key : map_entry.first->GetPropertyKeys()) {
+-        const auto& it = animated_properties.find(property_key);
+-        if (it != animated_properties.end()) {
+-          worklets_invalidated = true;
+-          layer->InvalidatePaintWorklets(property_key, it->second.first,
+-                                         it->second.second);
+-        }
+-      }
+-    }
+-  }
+-
+-  if (worklets_invalidated) {
+-    delegate_->SetNeedsImplSideInvalidation(
+-        true /* needs_first_draw_on_activation */);
+-    if (sync_tree()->property_change_forces_commit_criteria() ==
+-        PropertyChangeForcesCommitCriteria::kAny) {
+-      SetNeedsCommit();
+-    }
+-  }
++  InvalidateAnimatedPaintWorklets();
+ 
+   PaintImageIdFlatSet dirty_paint_worklet_ids;
+   PaintWorkletJobMap dirty_paint_worklets =
+@@ -462,6 +441,90 @@ void ClientLayerTreeHostImpl::
+                                            std::move(done_callback));
+ }
+ 
++void ClientLayerTreeHostImpl::InvalidateAnimatedPaintWorklets() {
++  using PropertyKey = PaintWorkletInput::PropertyKey;
++  const AnimatedPaintWorkletTracker::PropertyChangeMap animated_properties =
++      paint_worklet_tracker_.TakeAndResetAnimatedProperties();
++  if (animated_properties.empty() && paint_worklets_behind_.empty()) {
++    paint_worklets_out_of_reach_ = false;
++    return;
++  }
++
++  // The screen and half a screen around it.
++  const gfx::Size screen = active_tree()->GetDeviceViewport().size();
++  const int reach = std::max(screen.width(), screen.height()) / 2;
++  std::vector<PropertyKey> keys;
++  for (const PictureLayerImpl* layer :
++       sync_tree()->picture_layers_with_paint_worklets()) {
++    gfx::Rect rect = layer->visible_layer_rect();
++    if (rect.IsEmpty() || !layer->HasValidTilePriorities()) {
++      continue;
++    }
++    rect.Outset(reach);
++    for (const auto& [input, painted] : layer->GetPaintWorkletRecordMap()) {
++      if (layer->IsImageInRect(painted.first, rect)) {
++        keys.insert(keys.end(), input->GetPropertyKeys().begin(),
++                    input->GetPropertyKeys().end());
++      }
++    }
++  }
++  const base::flat_set<PropertyKey> in_reach(std::move(keys));
++
++  bool invalidated = false;
++  bool out_of_reach = false;
++  std::vector<PropertyKey> behind;
++  for (PictureLayerImpl* layer :
++       sync_tree()->picture_layers_with_paint_worklets()) {
++    for (const auto& map_entry : layer->GetPaintWorkletRecordMap()) {
++      for (const PropertyKey& key : map_entry.first->GetPropertyKeys()) {
++        const auto it = animated_properties.find(key);
++        if (it == animated_properties.end()) {
++          // (An animation that has ended out of reach: this is how it stays.)
++          if (paint_worklets_behind_.contains(key)) {
++            layer->InvalidatePaintWorklets(key);
++            invalidated = true;
++          }
++        } else if (!in_reach.contains(key)) {
++          behind.push_back(key);
++          out_of_reach = true;
++        } else {
++          if (paint_worklets_behind_.contains(key)) {
++            layer->InvalidatePaintWorklets(key);
++          } else {
++            layer->InvalidatePaintWorklets(key, it->second.first,
++                                           it->second.second);
++          }
++          invalidated = true;
++        }
++      }
++    }
++  }
++  paint_worklets_behind_ = base::flat_set<PropertyKey>(std::move(behind));
++
++  // Once none is within reach, or one is again, the next frame is due at
++  // another time than was asked for when the animations went on.
++  if (const bool all_out_of_reach = out_of_reach && !invalidated;
++      all_out_of_reach != paint_worklets_out_of_reach_) {
++    paint_worklets_out_of_reach_ = all_out_of_reach;
++    if (invalidated || out_of_reach) {
++      SetNeedsFrameForAnimations();
++    }
++  }
++
++  if (invalidated || out_of_reach) {
++    if (animations_wait_ && !delayed_animation_frame_time_.is_null()) {
++      invalidate_in_delayed_animation_frame_ = true;
++    } else {
++      delegate_->SetNeedsImplSideInvalidation(
++          true /* needs_first_draw_on_activation */);
++    }
++  }
++  if (invalidated && sync_tree()->property_change_forces_commit_criteria() ==
++                         PropertyChangeForcesCommitCriteria::kAny) {
++    SetNeedsCommit();
++  }
++}
++
+ void ClientLayerTreeHostImpl::OnPaintWorkletResultsReady(
+     PaintWorkletJobMap results) {
+ #if DCHECK_IS_ON()
+diff --git a/cc/trees/client_layer_tree_host_impl.h b/cc/trees/client_layer_tree_host_impl.h
+index 68b1f6e9..5a49732d 100644
+--- a/cc/trees/client_layer_tree_host_impl.h
++++ b/cc/trees/client_layer_tree_host_impl.h
+@@ -61,10 +61,17 @@ class CC_EXPORT ClientLayerTreeHostImpl : public LayerTreeHostImpl {
+  private:
+   void PullLayerTreeHostPropertiesFrom(const CommitState&);
+   void UpdateSyncTreeAfterCommitOrImplSideInvalidation();
++  // Has the PaintWorklets painted anew whose properties have changed, but for
++  // those that go on changing out of the screen's reach.
++  void InvalidateAnimatedPaintWorklets();
+   PaintWorkletJobMap GatherDirtyPaintWorklets(
+       PaintImageIdFlatSet* dirty_paint_worklet_ids) const;
+   void OnPaintWorkletResultsReady(PaintWorkletJobMap results);
+   void NotifyPendingTreeFullyPainted();
++
++  // The properties whose PaintWorklets are not painted as they should be now,
++  // since they were out of the screen's reach when the properties changed.
++  base::flat_set<PaintWorkletInput::PropertyKey> paint_worklets_behind_;
+ };
+ 
+ }  // namespace cc
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index 973a980d..8a338cff 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -14,6 +14,7 @@
+ #include <optional>
+ #include <string>
+ #include <string_view>
++#include <utility>
+ #include <vector>
+ 
+ #include "base/auto_reset.h"
+@@ -176,6 +177,35 @@ constexpr auto kHasInputResetDelay = base::Milliseconds(250);
+ // a row go on this often, until something does change.
+ constexpr int kFramesWithoutDamageBeforeThrottling = 30;
+ constexpr auto kThrottledAnimationFrameInterval = base::Milliseconds(100);
++// And this often those without an end that only paint things anew, all of them
++// out of the screen's reach: they cannot come into it by themselves.
++constexpr auto kOutOfReachAnimationFrameInterval = base::Seconds(1);
++
++// How long animations without an end, which are ornaments, are left alone after
++// a frame of theirs: those that are only drawn anew, or, what costs as much
++// here as on the page's thread, painted anew.
++base::TimeDelta OrnamentPause(bool painted) {
++  static const std::pair<base::TimeDelta, base::TimeDelta> pauses = [] {
++    std::pair<base::TimeDelta, base::TimeDelta> result;
++#if BUILDFLAG(IS_IOS)
++    result = {base::ios::OrnamentPauseOnCompositor(),
++              base::ios::OrnamentPauseOnPageThread()};
++#endif
++    // (To compare others: --vi-ornament-pauses=39,180, in milliseconds.)
++    const std::vector<std::string> given = base::SplitString(
++        base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++            "vi-ornament-pauses"),
++        ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
++    int drawn = 0;
++    int painted_anew = 0;
++    if (given.size() == 2 && base::StringToInt(given[0], &drawn) &&
++        base::StringToInt(given[1], &painted_anew)) {
++      result = {base::Milliseconds(drawn), base::Milliseconds(painted_anew)};
++    }
++    return result;
++  }();
++  return painted ? pauses.second : pauses.first;
++}
+ 
+ // Threshold for accumulated scroll delta to trigger flash of scrollbars.
+ constexpr float kScrollDeltaThreshold = 25.f;
+@@ -749,7 +779,12 @@ void LayerTreeHostImpl::AnimateInternal() {
+   }
+ 
+   did_animate |= AnimatePageScale(monotonic_time);
+-  did_animate |= AnimateLayers(monotonic_time, /* is_active_tree */ true);
++  // (Each frame that is drawn has another one come after it, for whatever may
++  // be next. Were the animations to go on in that one, they would never wait.)
++  if (!animations_wait_ || delayed_animation_frame_time_.is_null() ||
++      IsScrollingInAnyWay()) {
++    did_animate |= AnimateLayers(monotonic_time, /* is_active_tree */ true);
++  }
+   did_animate |= AnimateScrollbars(monotonic_time);
+   did_animate |= AnimateBrowserControls(monotonic_time);
+ 
+@@ -5173,24 +5208,37 @@ void LayerTreeHostImpl::UpdateAnimationState(bool start_ready_animations) {
+   }
+ }
+ 
++base::TimeDelta LayerTreeHostImpl::DelayOfNextAnimationFrame() const {
++  const base::TimeDelta interval = mutator_host_->MinimumTickInterval();
++  const bool endless = !interval.is_zero() && !interval.is_max();
++  // (Animations of colours and the like, not of transforms or opacity.)
++  const bool only_painted = !mutator_host_->HasNativePropertyAnimation();
++  if (only_painted && paint_worklets_out_of_reach_) {
++    return endless ? kOutOfReachAnimationFrameInterval
++                   : kThrottledAnimationFrameInterval;
++  }
++  base::TimeDelta delay =
++      endless ? OrnamentPause(only_painted) : base::TimeDelta();
++  if (consecutive_frames_without_damage_ >=
++      kFramesWithoutDamageBeforeThrottling) {
++    delay = std::max(delay, kThrottledAnimationFrameInterval);
++  }
++  return delay;
++}
++
++bool LayerTreeHostImpl::IsScrollingInAnyWay() const {
++  return mutator_host_->HasImplOnlyScrollAnimatingElement() ||
++         (input_delegate_ && input_delegate_->IsCurrentlyScrolling());
++}
++
+ void LayerTreeHostImpl::SetNeedsFrameForAnimations() {
+-  base::TimeDelta delay;
+-  if (!mutator_host_->HasImplOnlyScrollAnimatingElement() &&
+-      !(input_delegate_ && input_delegate_->IsCurrentlyScrolling())) {
+-    if (consecutive_frames_without_damage_ >=
+-        kFramesWithoutDamageBeforeThrottling) {
+-      delay = kThrottledAnimationFrameInterval;
+-    }
+-#if BUILDFLAG(IS_IOS)
+-    else if (const base::TimeDelta pause =
+-                 base::ios::OrnamentPauseOnCompositor();
+-             !pause.is_zero()) {
+-      const base::TimeDelta interval = mutator_host_->MinimumTickInterval();
+-      if (!interval.is_zero() && !interval.is_max()) {
+-        delay = pause;
+-      }
+-    }
+-#endif
++  base::TimeDelta delay = DelayOfNextAnimationFrame();
++  animations_wait_ = !delay.is_zero();
++  if (IsScrollingInAnyWay()) {
++    // (What is painted anew waits all the same; and what was out of reach may
++    // soon be within it.)
++    SetNeedsOneBeginImplFrame();
++    delay = std::min(delay, kThrottledAnimationFrameInterval);
+   }
+   if (delay.is_zero()) {
+     SetNeedsOneBeginImplFrame();
+@@ -5213,6 +5261,10 @@ void LayerTreeHostImpl::OnDelayedAnimationFrame(base::TimeTicks time) {
+   if (time == delayed_animation_frame_time_) {
+     delayed_animation_frame_time_ = base::TimeTicks();
+     SetNeedsOneBeginImplFrame();
++    if (std::exchange(invalidate_in_delayed_animation_frame_, false)) {
++      delegate_->SetNeedsImplSideInvalidation(
++          true /* needs_first_draw_on_activation */);
++    }
+   }
+ }
+ 
+@@ -5227,6 +5279,7 @@ void LayerTreeHostImpl::ActivateAnimations() {
+     // (It may well be one that is seen: from its first frame on, not from the
+     // next one of those that are not.)
+     consecutive_frames_without_damage_ = 0;
++    animations_wait_ = false;
+     // Request another frame to run the next tick of the animation.
+     SetNeedsOneBeginImplFrame();
+   }
+diff --git a/cc/trees/layer_tree_host_impl.h b/cc/trees/layer_tree_host_impl.h
+index 9560511e..ad3a6f46 100644
+--- a/cc/trees/layer_tree_host_impl.h
++++ b/cc/trees/layer_tree_host_impl.h
+@@ -941,8 +941,12 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
+   // Asks for the frame in which the animations that run here go on: the next
+   // one, but while they change nothing that is seen (a spinner below the end
+   // of the screen, for example), one a few times a second; and where none of
+-  // them has an end, every second one on a slow processor.
++  // them has an end, every second one or fewer on a slow processor. What they
++  // have painted anew is so in the same frames.
+   void SetNeedsFrameForAnimations();
++  base::TimeDelta DelayOfNextAnimationFrame() const;
++  // Whether everything is to move in each frame since the page does.
++  bool IsScrollingInAnyWay() const;
+   void OnDelayedAnimationFrame(base::TimeTicks time);
+ 
+   void RenewTreePriority();
+@@ -1232,6 +1236,14 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
+   // and when a task will ask for the next one, if one is to.
+   int consecutive_frames_without_damage_ = 0;
+   base::TimeTicks delayed_animation_frame_time_;
++  // Whether the last call put the animations' next frame off (they stay as they
++  // are in those that come before it), and whether that frame is to have
++  // PaintWorklets painted anew.
++  bool animations_wait_ = false;
++  bool invalidate_in_delayed_animation_frame_ = false;
++  // Whether every PaintWorklet that is animated is too far from the screen to
++  // be painted: see ClientLayerTreeHostImpl::InvalidateAnimatedPaintWorklets().
++  bool paint_worklets_out_of_reach_ = false;
+ 
+   std::unique_ptr<Viewport> viewport_;
+ 

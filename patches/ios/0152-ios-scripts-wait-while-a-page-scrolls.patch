@@ -1,0 +1,1045 @@
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+index 7b1d3478..db65ee2a 100644
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -2249,6 +2249,7 @@ component("base") {
+       "ios/ns_range.h",
+       "ios/device_memory.h",
+       "ios/old_processor.h",
++      "ios/scroll_meter.h",
+       "message_loop/message_pump_semaphore_ios.cc",
+       "message_loop/message_pump_semaphore_ios.h",
+       "process/process_metrics_ios.cc",
+diff --git a/base/ios/scroll_meter.h b/base/ios/scroll_meter.h
+new file mode 100644
+index 00000000..09f5ce69
+--- /dev/null
++++ b/base/ios/scroll_meter.h
+@@ -0,0 +1,124 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_SCROLL_METER_H_
++#define BASE_IOS_SCROLL_METER_H_
++
++#include <stdint.h>
++
++#include <atomic>
++
++#include "base/time/time.h"
++
++namespace base::ios {
++
++// Venetium for iOS: how a page scrolled, for the log its users send: the
++// pictures shown while it did, how many of them had parts of the page missing,
++// and the longest time from a finger's move to a picture after it. The main
++// thread begins and ends it and tells of the moves, the GPU's thread and the
++// page's compositor count.
++class ScrollMeter {
++ public:
++  static ScrollMeter& Get() {
++    static ScrollMeter meter;
++    return meter;
++  }
++
++  // With `leave_beats`, LeavesBeat() may say so.
++  void Begin(bool leave_beats) {
++    leave_beats_ = leave_beats;
++    shown_ = blank_ = not_painted_ = longest_ = moved_ = 0;
++    leave_beat_ = false;
++    told_ = false;
++    began_ = InMs(TimeTicks::Now());
++    on_ = true;
++  }
++
++  // Whether a page scrolls now.
++  bool on() const { return on_; }
++
++  // The pictures shown so far.
++  int32_t shown() const { return shown_; }
++
++  // The page's compositor has moved the page as the finger did at `when`.
++  void Moved(TimeTicks when) {
++    int32_t shown = 0;
++    if (on_) {
++      moved_.compare_exchange_strong(shown, InMs(when));
++    }
++  }
++
++  void Shown() {
++    if (!on_) {
++      return;
++    }
++    ++shown_;
++    if (const int32_t moved = moved_.exchange(0)) {
++      const int32_t late = InMs(TimeTicks::Now()) - moved;
++      if (late > longest_) {
++        longest_ = late;
++      }
++    }
++  }
++
++  // With `not_painted`, the page's thread had not come to paint them.
++  void HasBlankParts(bool not_painted) {
++    if (on_) {
++      ++blank_;
++      not_painted_ += not_painted;
++      leave_beat_ = leave_beats_.load();
++    }
++  }
++
++  // Whether the next beat of the screen is for the page's missing parts: true
++  // once after a picture that had some.
++  bool LeavesBeat() { return on_ && leave_beat_.exchange(false); }
++
++  // For how many milliseconds the page has not followed the finger: since the
++  // first move that no picture was shown after.
++  int32_t StandsStill() const {
++    const int32_t moved = moved_;
++    return on_ && moved ? InMs(TimeTicks::Now()) - moved : 0;
++  }
++
++  // The same, once in a scroll and only from half a second on; else 0.
++  int32_t TellsStandstill() {
++    const int32_t still = StandsStill();
++    return still >= 500 && !told_.exchange(true) ? still : 0;
++  }
++
++  struct Result {
++    int32_t lasted;  // Milliseconds, as is the next.
++    int32_t longest;
++    int32_t shown;
++    int32_t blank;
++    int32_t not_painted;  // Of those.
++  };
++  Result End() {
++    on_ = false;
++    return {InMs(TimeTicks::Now()) - began_, longest_, shown_, blank_,
++            not_painted_};
++  }
++
++ private:
++  static int32_t InMs(TimeTicks time) {
++    return static_cast<int32_t>((time - TimeTicks()).InMilliseconds() &
++                                0x3fffffff);
++  }
++
++  std::atomic<bool> on_ = false;
++  std::atomic<bool> leave_beats_ = false;
++  std::atomic<bool> leave_beat_ = false;
++  std::atomic<bool> told_ = false;
++  std::atomic<int32_t> shown_ = 0;
++  std::atomic<int32_t> blank_ = 0;
++  std::atomic<int32_t> not_painted_ = 0;
++  std::atomic<int32_t> longest_ = 0;
++  std::atomic<int32_t> moved_ = 0;  // The first move not shown yet, or 0.
++  int32_t began_ = 0;
++};
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_SCROLL_METER_H_
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index 88dd9600..250f251e 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -14,14 +14,18 @@
+ 
+ #include <algorithm>
+ #include <atomic>
++#include <optional>
++#include <vector>
+ 
+ #include "base/apple/foundation_util.h"
+ #include "base/apple/mach_logging.h"
++#include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+ #include "base/lazy_instance.h"
+ #include "base/logging.h"
+ #include "base/mac/mac_util.h"
+ #include "base/metrics/histogram_functions.h"
++#include "base/no_destructor.h"
+ #include "base/system/sys_info.h"
+ #include "base/threading/thread_id_name_manager.h"
+ #include "base/threading/threading_features.h"
+@@ -347,6 +351,103 @@ BASE_EXPORT void SetCurrentThreadTireless() {
+       THREAD_EXTENDED_POLICY, reinterpret_cast<thread_policy_t>(&policy),
+       THREAD_EXTENDED_POLICY_COUNT);
+ }
++
++#if defined(ARCH_CPU_32_BITS)
++namespace {
++
++std::atomic<thread_t> g_scripts_thread = THREAD_NULL;
++
++// What is added to a thread's priority, nullopt if it cannot be told.
++std::optional<integer_t> GetImportance(thread_t thread) {
++  thread_precedence_policy_data_t policy = {0};
++  mach_msg_type_number_t count = THREAD_PRECEDENCE_POLICY_COUNT;
++  boolean_t get_default = FALSE;
++  if (thread_policy_get(thread, THREAD_PRECEDENCE_POLICY,
++                        reinterpret_cast<thread_policy_t>(&policy), &count,
++                        &get_default) != KERN_SUCCESS) {
++    return std::nullopt;
++  }
++  return policy.importance;
++}
++
++bool SetImportance(thread_t thread, integer_t importance) {
++  thread_precedence_policy_data_t policy = {importance};
++  return thread_policy_set(thread, THREAD_PRECEDENCE_POLICY,
++                           reinterpret_cast<thread_policy_t>(&policy),
++                           THREAD_PRECEDENCE_POLICY_COUNT) == KERN_SUCCESS;
++}
++
++}  // namespace
++
++// Venetium: the current thread is the one that runs pages' scripts. (Declared
++// by its caller.)
++BASE_EXPORT void SetCurrentThreadRunsScripts() {
++  g_scripts_thread =
++      pthread_mach_thread_np(PlatformThread::CurrentHandle().platform_handle());
++}
++
++// Venetium: for the time of a scroll, the threads of the pool come before those
++// of the device's other programs, and the one that runs scripts after both.
++// The pool draws what a scroll brings into sight. Its threads have less than
++// the scripts else (compat's vi_thread_importance), and next to the frames of a
++// scroll, which take nearly all of an iPhone 4's time, they had none: up to
++// nine of ten pictures had parts missing. Before iOS 8; on later ones a
++// thread's class is for the thread itself to change. (On the main thread.
++// Declared by its caller.)
++BASE_EXPORT void SetScrolling(bool scrolling) {
++  constexpr integer_t kPool = -4;
++  constexpr integer_t kPoolInScroll = 8;
++  constexpr integer_t kScriptsInScroll = -8;
++  static bool scrolls = false;
++  static std::optional<integer_t> scripts;
++  // (With a right to each, so that none's name is another's by the end.)
++  static NoDestructor<std::vector<thread_t>> pool;
++  if (scrolling == scrolls || kCFCoreFoundationVersionNumber >= 1129) {
++    return;
++  }
++  scrolls = scrolling;
++  const thread_t scripts_thread = g_scripts_thread;
++  const mach_port_t task = mach_task_self();
++  if (!scrolling) {
++    if (scripts) {
++      SetImportance(scripts_thread, *scripts);
++      scripts.reset();
++    }
++    for (const thread_t thread : *pool) {
++      // (One that has taken up something else since has another.)
++      if (GetImportance(thread) == kPoolInScroll) {
++        SetImportance(thread, kPool);
++      }
++      mach_port_deallocate(task, thread);
++    }
++    pool->clear();
++    return;
++  }
++  if (scripts_thread != THREAD_NULL) {
++    scripts = GetImportance(scripts_thread);
++    if (scripts && (*scripts <= kScriptsInScroll ||
++                    !SetImportance(scripts_thread, kScriptsInScroll))) {
++      scripts.reset();
++    }
++  }
++  thread_act_array_t threads = nullptr;
++  mach_msg_type_number_t count = 0;
++  if (task_threads(task, &threads, &count) != KERN_SUCCESS) {
++    return;
++  }
++  for (mach_msg_type_number_t i = 0; i < count; ++i) {
++    const thread_t thread = UNSAFE_TODO(threads[i]);
++    if (GetImportance(thread) == kPool &&
++        SetImportance(thread, kPoolInScroll)) {
++      pool->push_back(thread);
++    } else {
++      mach_port_deallocate(task, thread);
++    }
++  }
++  vm_deallocate(task, reinterpret_cast<vm_address_t>(threads),
++                count * sizeof(thread_t));
++}
++#endif  // defined(ARCH_CPU_32_BITS)
+ #endif
+ 
+ namespace internal {
+diff --git a/cc/scheduler/scheduler.cc b/cc/scheduler/scheduler.cc
+index a54556c8..39e3c854 100644
+--- a/cc/scheduler/scheduler.cc
++++ b/cc/scheduler/scheduler.cc
+@@ -5,6 +5,7 @@
+ #include "cc/scheduler/scheduler.h"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <memory>
+ #include <utility>
+ #include <vector>
+@@ -17,11 +18,13 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/rand_util.h"
++#include "base/system/sys_info.h"
+ #include "base/task/delay_policy.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/trace_event/traced_value.h"
++#include "build/build_config.h"
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+ #include "cc/metrics/begin_main_frame_metrics.h"
+@@ -38,9 +41,20 @@
+ #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
+ #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_compositor_scheduler_state.pbzero.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/scroll_meter.h"
++#include "base/logging.h"
++#endif
++
+ namespace cc {
+ 
+ namespace {
++
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// The last picture's DrawResult, for the log.
++std::atomic<int> g_last_draw_result = 0;
++std::atomic<bool> g_can_draw = false;
++#endif
+ // This is a fudge factor we subtract from the deadline to account
+ // for message latency and kernel scheduling variability.
+ const base::TimeDelta kDeadlineFudgeFactor = base::Microseconds(1000);
+@@ -134,6 +148,9 @@ void Scheduler::SetShouldWarmUp() {
+ }
+ 
+ void Scheduler::SetCanDraw(bool can_draw) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  g_can_draw = can_draw;
++#endif
+   state_machine_->SetCanDraw(can_draw);
+   ProcessScheduledActions();
+ }
+@@ -485,6 +502,38 @@ bool Scheduler::OnBeginFrameDerivedImpl(const viz::BeginFrameArgs& args) {
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // With one processor the frames of a scroll take nearly all of its time, and
++  // what draws the parts that come into sight gets behind. So a frame that had
++  // some missing is followed by none: half the frames, with all there is to
++  // see, until the drawing has caught up.
++  static const bool one_processor = base::SysInfo::NumberOfProcessors() < 2;
++  if (const int still = base::ios::ScrollMeter::Get().TellsStandstill()) {
++    // (What a user's log is to tell of a page that hangs under the finger.)
++    LOG(WARNING) << "vi: the page has not followed the finger for " << still
++                 << " ms: redraw " << state_machine_->RedrawPending()
++                 << ", last draw " << g_last_draw_result << " (can "
++                 << g_can_draw << "), frames at viz "
++                 << state_machine_->pending_submit_frames() << ", pending tree "
++                 << state_machine_->has_pending_tree() << " (ready "
++                 << state_machine_->pending_tree_is_ready_for_activation()
++                 << "), active tree's first draw "
++                 << state_machine_->active_tree_needs_first_draw()
++                 << ", main frame "
++                 << static_cast<int>(state_machine_->begin_main_frame_state())
++                 << " (late "
++                 << state_machine_->main_thread_missed_last_deadline()
++                 << "), impl frame "
++                 << static_cast<int>(state_machine_->begin_impl_frame_state())
++                 << ", visible " << state_machine_->visible();
++  }
++  if (one_processor && base::ios::ScrollMeter::Get().LeavesBeat()) {
++    TRACE_EVENT_INSTANT("cc", "Scheduler::BeginFrameLeftToRaster");
++    SendDidNotProduceFrame(args, FrameSkippedReason::kRecoverLatency);
++    return false;
++  }
++#endif
++
+   // Trace this begin frame time through the Chrome stack
+   TRACE_EVENT(
+       TRACE_DISABLED_BY_DEFAULT("cc.debug.scheduler.frames"),
+@@ -931,6 +980,9 @@ void Scheduler::DrawIfPossible() {
+   compositor_timing_history_->WillDraw();
+   state_machine_->WillDraw();
+   DrawResult result = client_->ScheduledActionDrawIfPossible();
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  g_last_draw_result = static_cast<int>(result);
++#endif
+   state_machine_->DidDraw(result);
+   compositor_timing_history_->DidDraw();
+ }
+diff --git a/cc/trees/image_animation_controller.cc b/cc/trees/image_animation_controller.cc
+index 9d17cd63..f42ec90e 100644
+--- a/cc/trees/image_animation_controller.cc
++++ b/cc/trees/image_animation_controller.cc
+@@ -15,6 +15,7 @@
+ #include "build/build_config.h"
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/scroll_meter.h"
+ #endif
+ #include "cc/base/features.h"
+ #include "cc/paint/image_animation_count.h"
+@@ -631,11 +632,17 @@ void ImageAnimationController::InvalidationScheduler::Schedule(
+   // on together, about 10 times a second (an A5). One image or two may be what
+   // the page is about: up to 30 times.
+   if (!last_animation_time_.is_null()) {
+-    animation_time =
+-        std::max(animation_time,
+-                 last_animation_time_ +
+-                     (images > 2 ? base::ios::OrnamentPauseOnPageThread()
+-                                 : base::ios::OrnamentPauseOnCompositor()));
++    base::TimeDelta pause = images > 2 ? base::ios::OrnamentPauseOnPageThread()
++                                       : base::ios::OrnamentPauseOnCompositor();
++#if defined(ARCH_CPU_32_BITS)
++    // (Each step of an image is a new tree of all the page's layers, and a
++    // scroll wants all the time there is. Safari on iOS up to 7 stops images
++    // altogether while a page scrolls.)
++    if (!pause.is_zero() && base::ios::ScrollMeter::Get().on()) {
++      pause = base::Seconds(1);
++    }
++#endif
++    animation_time = std::max(animation_time, last_animation_time_ + pause);
+   }
+ #endif
+ 
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index 8a338cff..a1fa376f 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -51,6 +51,7 @@
+ #include "build/chromeos_buildflags.h"
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/scroll_meter.h"
+ #endif
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+@@ -180,6 +181,10 @@ constexpr auto kThrottledAnimationFrameInterval = base::Milliseconds(100);
+ // And this often those without an end that only paint things anew, all of them
+ // out of the screen's reach: they cannot come into it by themselves.
+ constexpr auto kOutOfReachAnimationFrameInterval = base::Seconds(1);
++// And while a page scrolls, where such animations wait at all: for each time a
++// tree of all the page's layers is made, activated and its tiles looked
++// through, which takes an A4 as long as two pictures of the scroll.
++constexpr auto kPaintedOrnamentPauseInScroll = base::Seconds(1);
+ 
+ // How long animations without an end, which are ornaments, are left alone after
+ // a frame of theirs: those that are only drawn anew, or, what costs as much
+@@ -434,6 +439,11 @@ void LayerTreeHostImpl::DidEndScroll() {
+     prioritize_new_content_due_to_checkerboarding_ = false;
+   }
+ 
++  if (animations_wait_ && !delayed_animation_frame_time_.is_null()) {
++    // (Not as long as in the scroll any more.)
++    SetNeedsFrameForAnimations();
++  }
++
+   if (!settings().single_thread_proxy_scheduler) {
+     delegate_->SetHasActiveThreadedScroll(false);
+     delegate_->SetWaitingForScrollEvent(false);
+@@ -609,6 +619,18 @@ LayerTreeHostImpl::LayerTreeHostImpl(
+       *this, viz::BeginFrameArgs(), new SyncedScale, new SyncedBrowserControls,
+       new SyncedBrowserControls);
+   active_tree_->property_trees()->set_is_active(true);
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (The browser's controls show at first: LayerTreeHost begins so too. Else
++  // the browser's word that they do is a change, a page that has nothing to
++  // draw yet is to be drawn anew for it, and takes each beat of the screen
++  // until it has: a tenth of an iPhone 4's time while the page loads.)
++  for (SyncedBrowserControls* ratio :
++       {active_tree_->top_controls_shown_ratio(),
++        active_tree_->bottom_controls_shown_ratio()}) {
++    ratio->PushMainToPending(1.f);
++    ratio->PushPendingToActive();
++  }
++#endif
+ 
+   viewport_ = Viewport::Create(this);
+ 
+@@ -1332,6 +1354,28 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+ 
+         num_missing_tiles += append_quads_data.num_missing_tiles;
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++        // (--vi-scrolls=where: whose they are.)
++        if (append_quads_data.num_missing_tiles > 0 &&
++            base::ios::ScrollMeter::Get().on()) {
++          static const bool tell =
++              base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                  "vi-scrolls") == "where";
++          static int told = 0;
++          if (tell && told++ % 16 == 0) {
++            LOG(WARNING) << "vi: " << append_quads_data.num_missing_tiles
++                         << " tiles missing in layer " << layer->id() << " of "
++                         << layer->bounds().ToString() << ", at "
++                         << layer->visible_layer_rect().ToString() << " of it, "
++                         << layer->draw_properties()
++                                .visible_drawable_content_rect.ToString()
++                         << " of the screen"
++                         << (layer->ComputeCheckerboardedNeedsRecord()
++                                 ? ", not painted yet"
++                                 : "");
++          }
++        }
++#endif
+         if (append_quads_data.num_missing_tiles > 0) {
+           have_missing_animated_tiles |=
+               layer->screen_space_transform_is_animating();
+@@ -1373,11 +1417,29 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+   frame->has_layers_with_tracked_element =
+       has_layers_with_tracked_element_rects;
+ 
++  bool gives_up = true;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // A draw that is given up has cost as much as one that is shown, and left as
++  // little time for the tiles it is given up for. And the scheduler goes on so,
++  // at each beat, until the page's thread has come to its next frame: a page
++  // that was busy hung under the finger for seconds. So one that scrolls shows
++  // what there is, and any other does after a quarter of a second.
++  static base::TimeTicks waits_since;
++  if (!have_missing_animated_tiles) {
++    waits_since = base::TimeTicks();
++  } else if (waits_since.is_null()) {
++    waits_since = base::TimeTicks::Now();
++  } else if (base::TimeTicks::Now() - waits_since > base::Milliseconds(250)) {
++    have_missing_animated_tiles = false;
++  }
++  gives_up = !base::ios::ScrollMeter::Get().on();
++#endif
++
+   // If CommitsToActiveTree() is true, then we wait to draw until
+   // NotifyReadyToDraw. That means we're in as good shape as is possible now,
+   // so there's no reason to stop the draw now (and this is not supported by
+   // SingleThreadProxy).
+-  if (have_missing_animated_tiles && !CommitsToActiveTree()) {
++  if (have_missing_animated_tiles && gives_up && !CommitsToActiveTree()) {
+     if (expects_to_draw) {
+       // Force drawing, but assert in DCHECK builds.
+       DCHECK(false) << "crbug.com/454680865: Has checkerboarded animations "
+@@ -1391,7 +1453,7 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+   // not cause the scheduler to do a main frame, instead it will continue to try
+   // drawing until we finally complete, so the copy request will not be lost.
+   if (frame->checkerboarded_needs_raster) {
+-    if (RequiresHighResToDraw()) {
++    if (RequiresHighResToDraw() && gives_up) {
+       if (expects_to_draw) {
+         // Force drawing, but assert in DCHECK builds.
+         DCHECK(false) << "crbug.com/454680865: Is missing high res content "
+@@ -1456,6 +1518,13 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+     }
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  if (num_missing_tiles > 0) {
++    base::ios::ScrollMeter::Get().HasBlankParts(
++        frame->checkerboarded_needs_record);
++  }
++#endif
++
+   if (output_frame_data) {
+     RemoveRenderPasses(frame);
+   }
+@@ -2642,12 +2711,17 @@ RenderFrameMetadata LayerTreeHostImpl::MakeRenderFrameMetadata(
+ #else
+         last_draw_render_frame_metadata_->top_controls_height !=
+             metadata.top_controls_height ||
+-        last_draw_render_frame_metadata_->top_controls_shown_ratio !=
+-            metadata.top_controls_shown_ratio ||
+         last_draw_render_frame_metadata_->bottom_controls_height !=
+             metadata.bottom_controls_height ||
++#if !defined(ARCH_CPU_32_BITS)
++        // (Where the browser puts its controls beside the page in a frame of
++        // its own, which waits for the page's. Venetium moves UIKit's views,
++        // and a surface for each step of theirs is more work than the step.)
++        last_draw_render_frame_metadata_->top_controls_shown_ratio !=
++            metadata.top_controls_shown_ratio ||
+         last_draw_render_frame_metadata_->bottom_controls_shown_ratio !=
+             metadata.bottom_controls_shown_ratio ||
++#endif
+         last_draw_render_frame_metadata_->selection != metadata.selection ||
+         last_draw_render_frame_metadata_->has_transparent_background !=
+             metadata.has_transparent_background;
+@@ -3518,6 +3592,13 @@ bool LayerTreeHostImpl::WillBeginImplFrame(const viz::BeginFrameArgs& args) {
+   //
+   // However when using a synchronous compositor we skip this throttling
+   // completely.
++  //
++  // Venetium does too: until there is a picture of the new size, viz shows the
++  // surface before it, with all that is drawn into that one meanwhile. A page
++  // has a new height each time the browser's toolbar has gone or come back, and
++  // its thread, busy with its scripts, may take seconds to lay it out. For so
++  // long the page did not move under the finger.
++#if !(BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS))
+   if (!settings_.using_synchronous_renderer_compositor) {
+     const viz::LocalSurfaceId& upcoming_lsid =
+         pending_tree() ? pending_tree()->local_surface_id_from_parent()
+@@ -3526,6 +3607,7 @@ bool LayerTreeHostImpl::WillBeginImplFrame(const viz::BeginFrameArgs& args) {
+       return false;
+     }
+   }
++#endif
+ 
+   if (is_likely_to_require_a_draw_) {
+     // Optimistically schedule a draw. This will let us expect the tile manager
+@@ -3912,6 +3994,19 @@ void LayerTreeHostImpl::ActivateSyncTree() {
+             ctx, sync_tree()->trace_id(),
+             perfetto::protos::pbzero::MainFramePipeline::Step::ACTIVATE);
+       });
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Where the page stands, if its new size takes the browser's controls in or
++  // leaves them out.
++  std::optional<float> stood_at;
++  if (pending_tree_ && OuterViewportScrollNode() &&
++      pending_tree_->browser_controls_shrink_blink_size() !=
++          active_tree_->browser_controls_shrink_blink_size()) {
++    stood_at = active_tree_->property_trees()
++                   ->scroll_tree()
++                   .current_scroll_offset(OuterViewportScrollNode()->element_id)
++                   .y();
++  }
++#endif
+   if (pending_tree_) {
+     TRACE_EVENT_END("cc", /*"PendingTree:waiting"*/
+                     perfetto::Track::FromPointer(pending_tree_.get()),
+@@ -3989,6 +4084,25 @@ void LayerTreeHostImpl::ActivateSyncTree() {
+         ->scroll_tree_mutable()
+         .ClampScrollToMaxScrollOffset(*OuterViewportScrollNode(),
+                                       active_tree_.get());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // It stays there. At a page's end the page's thread moves it up for its new
++    // size, as was done here while the controls went. What it has not been told
++    // of that yet came on top, and hid the last lines of the page.
++    if (stood_at) {
++      const ScrollNode& page = *OuterViewportScrollNode();
++      ScrollTree& scroll_tree =
++          active_tree_->property_trees()->scroll_tree_mutable();
++      const float moved =
++          *stood_at - scroll_tree.current_scroll_offset(page.element_id).y();
++      if (moved != 0 &&
++          std::abs(moved) <= active_tree_->top_controls_height() +
++                                 active_tree_->bottom_controls_height()) {
++        scroll_tree.ScrollBy(page, gfx::Vector2dF(0, moved),
++                             active_tree_.get());
++        SetNeedsCommit();
++      }
++    }
++#endif
+   }
+ 
+   active_tree_->DidBecomeActive();
+@@ -5236,9 +5350,16 @@ void LayerTreeHostImpl::SetNeedsFrameForAnimations() {
+   animations_wait_ = !delay.is_zero();
+   if (IsScrollingInAnyWay()) {
+     // (What is painted anew waits all the same; and what was out of reach may
+-    // soon be within it.)
++    // soon be within it. What is only drawn anew goes on with each frame.)
+     SetNeedsOneBeginImplFrame();
+-    delay = std::min(delay, kThrottledAnimationFrameInterval);
++    const base::TimeDelta interval = mutator_host_->MinimumTickInterval();
++    if (!interval.is_zero() && !interval.is_max() &&
++        !OrnamentPause(/*painted=*/true).is_zero()) {
++      delay = kPaintedOrnamentPauseInScroll;
++      animations_wait_ = true;
++    } else {
++      delay = std::min(delay, kThrottledAnimationFrameInterval);
++    }
+   }
+   if (delay.is_zero()) {
+     SetNeedsOneBeginImplFrame();
+diff --git a/components/viz/service/display_embedder/skia_output_device_gl.cc b/components/viz/service/display_embedder/skia_output_device_gl.cc
+index cfe484ec..b983443a 100644
+--- a/components/viz/service/display_embedder/skia_output_device_gl.cc
++++ b/components/viz/service/display_embedder/skia_output_device_gl.cc
+@@ -36,6 +36,7 @@
+ #if BUILDFLAG(IS_IOS)
+ #include <algorithm>
+ 
++#include "base/ios/scroll_meter.h"
+ #include "components/viz/service/display_embedder/video_layer_ios.h"
+ #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
+ #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+@@ -327,6 +328,9 @@ void SkiaOutputDeviceGL::Present(const std::optional<gfx::Rect>& update_rect,
+ #endif
+ 
+   StartSwapBuffers({});
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  base::ios::ScrollMeter::Get().Shown();
++#endif
+ 
+   auto data = frame.data;
+   if (supports_async_swap_) {
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios.h b/content/browser/renderer_host/render_widget_host_view_ios.h
+index bbb2a9cf..2092e8ac 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios.h
++++ b/content/browser/renderer_host/render_widget_host_view_ios.h
+@@ -193,8 +193,13 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+       const cc::RenderFrameMetadata& metadata) override;
+   void OnRootScrollOffsetChanged(
+       const gfx::PointF& root_scroll_offset) override;
++#if defined(ARCH_CPU_32_BITS)
++  void OnRenderFrameMetadataChangedAfterActivation(
++      base::TimeTicks activation_time) override;
++#else
+   void OnRenderFrameMetadataChangedAfterActivation(
+       base::TimeTicks activation_time) override {}
++#endif
+   void OnRenderFrameSubmission() override {}
+   void OnLocalSurfaceIdChanged(
+       const cc::RenderFrameMetadata& metadata) override {}
+@@ -264,6 +269,13 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+   void ApplyRootScrollOffsetChanged(const gfx::PointF& root_scroll_offset,
+                                     bool force);
+   void UpdateFrameBounds();
++#if defined(ARCH_CPU_32_BITS)
++  // The size a page is to have: the view's, less the browser's controls while
++  // they are laid out beside the page. The page is told it anew if it is not
++  // what the page has: true then.
++  gfx::Size ComputePageSize();
++  bool UpdatePageSize();
++#endif
+   void ComputeDisplayFeature();
+ 
+   blink::mojom::FrameWidgetInputHandler*
+@@ -294,6 +306,12 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+ 
+   std::optional<gfx::PointF> last_root_scroll_offset_;
+   bool is_scrolling_ = false;
++#if defined(ARCH_CPU_32_BITS)
++  // The size the page was told last, and how much of the browser's controls the
++  // page's last frame has them show, from 0 to 1.
++  gfx::Size page_size_;
++  std::optional<float> controls_shown_;
++#endif
+ 
+   // This stores the underlying view bounds. The UIView might change size but
+   // we do not change its size during scroll.
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios.mm b/content/browser/renderer_host/render_widget_host_view_ios.mm
+index fb273257..57655094 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios.mm
+@@ -9,6 +9,8 @@
+ #include <cstdint>
+ 
+ #include "base/command_line.h"
++#include "base/ios/scroll_meter.h"
++#include "base/logging.h"
+ #include "build/ios_buildflags.h"
+ #include "cc/mojom/render_frame_metadata.mojom-shared.h"
+ #include "components/input/events_helper.h"
+@@ -79,6 +81,19 @@ gfx::Rect GetDefaultSizeForTesting() {
+ 
+ }  // namespace
+ 
++#if defined(ARCH_CPU_32_BITS)
++namespace base {
++// (base/threading/platform_thread_apple.mm)
++BASE_EXPORT void SetScrolling(bool scrolling);
++}  // namespace base
++
++// What the delegate of a page's scroll view may implement: how much of the
++// browser's controls is to show, from 0 to 1, as the page scrolls.
++@interface NSObject (VIPageControls)
++- (void)pageView:(UIScrollView*)view controlsShown:(CGFloat)shown;
++@end
++#endif
++
+ namespace content {
+ 
+ // This class holds strongly so we don't leak that in the header of the
+@@ -129,10 +144,14 @@ RenderWidgetHostViewIOS::RenderWidgetHostViewIOS(RenderWidgetHost* widget)
+   }
+ 
+   host()->render_frame_metadata_provider()->AddObserver(this);
++#if !defined(ARCH_CPU_32_BITS)
++  // (Not here, where nothing goes by the offset: it is a message to the main
++  // thread for each step of a scroll. See ApplyRootScrollOffsetChanged().)
+   host()
+       ->render_frame_metadata_provider()
+       ->UpdateRootScrollOffsetUpdateFrequency(
+           cc::mojom::RootScrollOffsetUpdateFrequency::kAllUpdates);
++#endif
+   host()->SetView(this);
+ }
+ 
+@@ -141,6 +160,13 @@ RenderWidgetHostViewIOS::~RenderWidgetHostViewIOS() {
+ }
+ 
+ void RenderWidgetHostViewIOS::Destroy() {
++#if defined(ARCH_CPU_32_BITS)
++  if (is_scrolling_) {
++    // (Nobody will say that it ends.)
++    base::ios::ScrollMeter::Get().End();
++    base::SetScrolling(false);
++  }
++#endif
+   [ui_view_->view_ removeView];
+   host()->render_frame_metadata_provider()->RemoveObserver(this);
+   if (text_input_manager_) {
+@@ -328,6 +354,13 @@ void RenderWidgetHostViewIOS::NotifyHostAndDelegateOnWasShown(
+ }
+ 
+ void RenderWidgetHostViewIOS::Hide() {
++#if defined(ARCH_CPU_32_BITS)
++  if (is_scrolling_) {
++    // (Its end may not be told any more.)
++    base::ios::ScrollMeter::Get().End();
++    base::SetScrolling(false);
++  }
++#endif
+   is_visible_ = false;
+   browser_compositor_->SetViewVisible(is_visible_);
+   browser_compositor_->SetRenderWidgetHostIsHidden(true);
+@@ -353,9 +386,46 @@ gfx::Rect RenderWidgetHostViewIOS::GetBoundsInRootWindow() {
+ }
+ 
+ gfx::Size RenderWidgetHostViewIOS::GetRequestedRendererSize() {
++#if defined(ARCH_CPU_32_BITS)
++  // (See UpdatePageSize().)
++  return page_size_.IsEmpty() ? ComputePageSize() : page_size_;
++#else
+   return GetViewBounds().size();
++#endif
++}
++
++#if defined(ARCH_CPU_32_BITS)
++gfx::Size RenderWidgetHostViewIOS::ComputePageSize() {
++  gfx::Size size = GetViewBounds().size();
++  // (A page's: the controls stand over the view, or move it.)
++  if (host()->owner_delegate() && host()->delegate()) {
++    const RenderViewHostDelegateView* controls =
++        host()->delegate()->GetDelegateView();
++    if (controls && controls->DoBrowserControlsShrinkRendererSize()) {
++      const int height =
++          base::ClampRound((controls->GetTopControlsHeight() +
++                            controls->GetBottomControlsHeight()) /
++                           GetDeviceScaleFactor());
++      size.set_height(std::max(0, size.height() - height));
++    }
++  }
++  return size;
+ }
+ 
++bool RenderWidgetHostViewIOS::UpdatePageSize() {
++  const gfx::Size size = ComputePageSize();
++  if (size == page_size_) {
++    return false;
++  }
++  page_size_ = size;
++  // The host sends a page no more sizes until it has a frame of another surface
++  // from it, so a new size goes with a surface of its own, and only so. The
++  // screen's buffers stay.
++  browser_compositor_->ForceNewSurfaceId();
++  return true;
++}
++#endif
++
+ #if !BUILDFLAG(IS_IOS_TVOS)
+ gfx::Size RenderWidgetHostViewIOS::GetVisibleViewportSize() {
+   int bottom_adjust =
+@@ -453,6 +523,14 @@ RenderWidgetHostViewIOS::CollectSurfaceIdsForEviction() {
+ }
+ 
+ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
++#if defined(ARCH_CPU_32_BITS)
++  // (The view's new size is the page's at once. It came to it after a frame of
++  // the new surface in the old size, for which a page in fullscreen, or on a
++  // turned device, waited.)
++  if (!is_scrolling_ && !IsTesting()) {
++    view_bounds_ = gfx::Rect([ui_view_->view_ bounds]);
++  }
++#endif
+   if (host()->delegate()) {
+     host()->delegate()->SendScreenRects();
+   }
+@@ -468,6 +546,11 @@ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
+       view_bounds_dips.size() != browser_compositor_->GetRendererSize();
+   screen_infos_ = std::move(new_screen_infos);
+ 
++#if defined(ARCH_CPU_32_BITS)
++  if (size_changed) {
++    page_size_ = ComputePageSize();
++  }
++#endif
+   if (!IsTesting() && (size_changed || screen_info_changed)) {
+     browser_compositor_->UpdateSurfaceFromUIView(view_bounds_dips.size());
+   }
+@@ -479,6 +562,12 @@ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
+   if (size_changed || screen_info_changed) {
+     host()->NotifyScreenInfoChanged();
+   }
++#if defined(ARCH_CPU_32_BITS)
++  if (!UpdatePageSize() && !size_changed && !screen_info_changed) {
++    // (The controls may have come, or gone, all the same.)
++    host()->SynchronizeVisualProperties();
++  }
++#endif
+ }
+ 
+ void RenderWidgetHostViewIOS::OnSynchronizedDisplayPropertiesChanged(
+@@ -895,6 +984,18 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+         host()->delegate()->SetTopControlsGestureScrollInProgress(true);
+       }
+       [[scrollView delegate] scrollViewWillBeginDragging:scrollView];
++#if defined(ARCH_CPU_32_BITS)
++      {
++        // (For trying: --vi-scrolls=threads and =beats do only that of the two,
++        // =plain neither.)
++        const std::string only =
++            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                "vi-scrolls");
++        base::ios::ScrollMeter::Get().Begin(
++            /*leave_beats=*/only != "threads" && only != "plain");
++        base::SetScrolling(only != "beats" && only != "plain");
++      }
++#endif
+       break;
+     case blink::WebInputEvent::Type::kGestureScrollUpdate:
+       // TODO(crbug.com/40274032): Since ScrollResultData has been removed from
+@@ -902,8 +1003,31 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+       // has also been eliminated for now. We should address the
+       // GestureScrollUpdate event after examining how the bug implements
+       // GestureEventAck.
++#if defined(ARCH_CPU_32_BITS)
++      if (ack_result == blink::mojom::InputEventResultState::kConsumed) {
++        base::ios::ScrollMeter::Get().Moved(event.TimeStamp());
++      }
++#endif
+       break;
+     case blink::WebInputEvent::Type::kGestureScrollEnd: {
++#if defined(ARCH_CPU_32_BITS)
++      base::SetScrolling(false);
++      // (With --vi-scrolls each is told, else a bad one. One that went on as
++      // the page was hidden has ended there.)
++      const bool measured = base::ios::ScrollMeter::Get().on();
++      if (const auto scroll = base::ios::ScrollMeter::Get().End();
++          is_scrolling_ && measured &&
++          (base::CommandLine::ForCurrentProcess()->HasSwitch("vi-scrolls") ||
++           (scroll.lasted >= 500 &&
++            (scroll.longest > 300 || scroll.blank * 4 > scroll.shown ||
++             scroll.shown * 1000 < 15 * scroll.lasted)))) {
++        LOG(WARNING) << "vi: a scroll of " << scroll.lasted
++                     << " ms: " << scroll.shown << " pictures, " << scroll.blank
++                     << " of them with blank parts (" << scroll.not_painted
++                     << " not painted by the page yet), up to "
++                     << scroll.longest << " ms after the finger";
++      }
++#endif
+       // Make sure our cached view bounds gets updated.
+       if (!IsTesting()) {
+         view_bounds_ = gfx::Rect([ui_view_->view_ bounds]);
+@@ -918,6 +1042,11 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+                                    targetContentOffset:&targetOffset];
+       [[scrollView delegate] scrollViewDidEndDragging:scrollView
+                                        willDecelerate:NO];
++#if defined(ARCH_CPU_32_BITS)
++      if (UpdatePageSize()) {
++        break;
++      }
++#endif
+       host()->SynchronizeVisualProperties();
+       break;
+     }
+@@ -940,8 +1069,13 @@ void RenderWidgetHostViewIOS::OnUnconfirmedTapConvertedToTap() {
+ }
+ 
+ void RenderWidgetHostViewIOS::UpdateFrameBounds() {
++#if defined(ARCH_CPU_32_BITS)
++  // (See ApplyRootScrollOffsetChanged().)
++  const gfx::PointF scrollOffset;
++#else
+   const gfx::PointF scrollOffset =
+       last_root_scroll_offset_.value_or(gfx::PointF());
++#endif
+   const CGRect parentBounds = [[ui_view_->view_ superview] bounds];
+ 
+   CGRect frameBounds;
+@@ -952,7 +1086,9 @@ void RenderWidgetHostViewIOS::UpdateFrameBounds() {
+   if (!is_scrolling_ && !IsTesting()) {
+     view_bounds_ = gfx::Rect(frameBounds);
+   }
+-  [ui_view_->view_ setFrame:frameBounds];
++  if (!CGRectEqualToRect([ui_view_->view_ frame], frameBounds)) {
++    [ui_view_->view_ setFrame:frameBounds];
++  }
+ }
+ 
+ void RenderWidgetHostViewIOS::ApplyRootScrollOffsetChanged(
+@@ -961,9 +1097,15 @@ void RenderWidgetHostViewIOS::ApplyRootScrollOffsetChanged(
+   if (last_root_scroll_offset_ != root_scroll_offset || force) {
+     last_root_scroll_offset_ = root_scroll_offset;
+     UpdateFrameBounds();
++#if !defined(ARCH_CPU_32_BITS)
++    // (Here both stay. The scroll view moved by the page's offset, and this
++    // view within it back to where it was, come to nothing on the screen, but
++    // to a transaction of Core Animation's for each step of a scroll: the main
++    // thread's time, and the screen put together once more.)
+     UIScrollView* scrollView = (UIScrollView*)[ui_view_->view_ superview];
+     [scrollView setContentOffset:root_scroll_offset.ToCGPoint()];
+     [[scrollView delegate] scrollViewDidScroll:scrollView];
++#endif
+   } else {
+     UpdateFrameBounds();
+   }
+@@ -981,6 +1123,32 @@ void RenderWidgetHostViewIOS::OnRenderFrameMetadataChangedBeforeActivation(
+   }
+ }
+ 
++#if defined(ARCH_CPU_32_BITS)
++// The browser's controls slide with the page: by its compositor, which knows of
++// the finger first, and this is where the browser is told how far, once the
++// page's frame is there which has them so.
++void RenderWidgetHostViewIOS::OnRenderFrameMetadataChangedAfterActivation(
++    base::TimeTicks activation_time) {
++  const cc::RenderFrameMetadata& metadata =
++      host()->render_frame_metadata_provider()->LastRenderFrameMetadata();
++  const bool on_top = metadata.top_controls_height > 0;
++  if (!on_top && metadata.bottom_controls_height <= 0) {
++    return;
++  }
++  const float shown = on_top ? metadata.top_controls_shown_ratio
++                             : metadata.bottom_controls_shown_ratio;
++  if (controls_shown_ == shown) {
++    return;
++  }
++  controls_shown_ = shown;
++  UIScrollView* scrollView = (UIScrollView*)[ui_view_->view_ superview];
++  if (id delegate = [scrollView delegate];
++      [delegate respondsToSelector:@selector(pageView:controlsShown:)]) {
++    [delegate pageView:scrollView controlsShown:shown];
++  }
++}
++#endif
++
+ void RenderWidgetHostViewIOS::OnRootScrollOffsetChanged(
+     const gfx::PointF& root_scroll_offset) {
+   ApplyRootScrollOffsetChanged(root_scroll_offset, /*force=*/false);
+diff --git a/content/renderer/in_process_renderer_thread.cc b/content/renderer/in_process_renderer_thread.cc
+index c4093d3a..8a903221 100644
+--- a/content/renderer/in_process_renderer_thread.cc
++++ b/content/renderer/in_process_renderer_thread.cc
+@@ -23,6 +23,9 @@
+ namespace base {
+ // Venetium: base/threading/platform_thread_apple.mm.
+ BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps);
++#if defined(ARCH_CPU_32_BITS)
++BASE_EXPORT void SetCurrentThreadRunsScripts();
++#endif
+ }  // namespace base
+ #endif
+ 
+@@ -77,6 +80,9 @@ void InProcessRendererThread::ThreadDelegate::BindToCurrentThread() {
+ #if BUILDFLAG(IS_IOS)
+   // Venetium: scripts wait for frames, not frames for scripts.
+   base::SetCurrentThreadLessUrgentBy(4);
++#if defined(ARCH_CPU_32_BITS)
++  base::SetCurrentThreadRunsScripts();
++#endif
+ #endif
+ 
+   // In single-process mode, we never enter the sandbox, so run the post-sandbox

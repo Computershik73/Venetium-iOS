@@ -119,14 +119,17 @@ bool IsPad() {
 // iOS stops an app suspended in the background with a lock on a file outside
 // an app's container (0xdead10cc), and all of an app's files are outside one
 // in /Applications: OpenGL ES's shader cache too (Library/Caches/BUNDLE/
-// com.apple.opengl/shaders.maps), which its driver keeps locked. A file in
-// the directory's place leaves the driver without a cache (shaders are
-// compiled anew each start; Chromium's own caches stay).
+// com.apple.opengl/shaders.maps), which its driver keeps locked.
 //
-// With |keep| (drivercache in Venetium's documents, being tried) the driver
-// has its cache, whose locks are let go of as the app enters the background
-// (content/gpu/in_process_gpu_thread_ios.mm).
-void BlockDriverShaderCache(const char* executable,
+// Its locks are let go of as the app enters the background (content/gpu/
+// in_process_gpu_thread_ios.mm), so the driver has its cache with |keep|: what
+// it compiles for the hardware at the first draws of a run is 1.5 s of an
+// iPhone 4's time, before the first picture of the first page. The cache lasts
+// until the device's next start.
+//
+// Otherwise a file in the directory's place leaves the driver without a cache
+// (shaders are compiled anew each start; Chromium's own caches stay).
+void SetUpDriverShaderCache(const char* executable,
                             const std::string& caches,
                             bool keep) {
   if (caches.empty() ||
@@ -1030,8 +1033,14 @@ int main(int argc, char** argv) {
   if (const char* home = getenv("HOME")) {
     documents = DocumentsDirectory(argv[0], home);
     const std::string caches = CachesDirectory(argv[0], home);
-    BlockDriverShaderCache(argv[0], caches,
-                           HasDocument(documents, "drivercache"));
+    // (Seen to go well on iOS 7 only: an app ended in the background is worse
+    // than one that starts later. A file in Venetium's documents turns it:
+    // nodrivercache there, drivercache on the others.)
+    const bool ios7 = kCFCoreFoundationVersionNumber >= 847.20 &&
+                      kCFCoreFoundationVersionNumber < 1140.1;
+    SetUpDriverShaderCache(argv[0], caches,
+                           ios7 ? !HasDocument(documents, "nodrivercache")
+                                : HasDocument(documents, "drivercache"));
     // Pages' fonts, unpacked and checked once, are used mapped from files
     // (Blink's KeptWebFonts; "Clear browsing data" removes them with the
     // cache).

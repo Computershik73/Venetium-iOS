@@ -434,8 +434,11 @@ the content layer) as one executable, `Venetium`:
   only in the process's lock table (as on Fuchsia), SQLite's locking NORMAL
   with a rollback journal (not WAL, whose -shm stays locked), the quota
   database without its transaction of 30 s (each statement commits itself),
-  and in place of OpenGL ES's shader cache directory (its driver keeps
-  shaders.maps locked) a file (shell/vi_main.cc);
+  and the locks that OpenGL ES's driver holds on the files of its shader cache
+  for as long as it runs are let go of when the app leaves the screen
+  (`UnlockDriverShaderCache`, content/gpu/in_process_gpu_thread_ios.mm).
+  But for iOS 7, where this has been tried, a file stands in place of the
+  cache's directory, so that there is no cache (shell/vi_main.cc);
 - a 32-bit process's address space runs out before an iPad 2's memory does
   (some 760 MB below the shared cache, 120 of them the binary). How much
   there is depends on the iOS: the shared region starts at 0x30000000 on
@@ -659,12 +662,28 @@ the content layer) as one executable, `Venetium`:
     venetium-w10m's): it rises over the keyboard while one types in it,
     with the suggestions above it, and the menu opens upwards.
   - "Hide the toolbar when scrolling" (venetium-w10m's) slides it away
-    while a page scrolls down and back when it scrolls up, reaches its top
-    or loads another page. The page's WebContents view is a UIScrollView
-    that RenderWidgetHostViewIOS keeps at the page's root scroll offset and
-    tells of the user's scrolls (its delegate's four calls); the browser is
-    that delegate. The page then gets the toolbar's room: one resize, at
-    the scroll's end.
+    while a page scrolls down and back when it scrolls up or loads another
+    page. It goes with the finger, as Chrome's does on Android and by the same
+    means, Chromium's browser controls: the page's compositor moves them ahead
+    of the page (`Shell::SetControlsHeights` tells it their height), each of
+    its frames says how much of them is to show, and RenderWidgetHostViewIOS
+    passes that on to its scroll view's delegate, the browser. The page's view
+    keeps the size it has without a toolbar. It is moved with one at the top,
+    past the screen's end, and one at the bottom lies over it; the compositor
+    draws the part that is covered too, so there is something to see when the
+    toolbar has gone. The page is laid out in its new room once the toolbar is
+    still. Up to .16 the view changed its height instead, which means new
+    buffers for the screen and a new layout in the middle of a scroll. Two
+    things Chromium leaves to the browser there:
+    - a page's compositor begins with the controls hidden. The browser's word
+      that they show was then a change to draw, for a page with nothing to draw
+      yet, and it took every beat of the screen until its first picture: a tenth
+      of an iPhone 4's time while a page loads, and all the time in an empty
+      tab. It begins with them shown now, as LayerTreeHost and Blink do;
+    - at a page's end the page's thread and its compositor each move the page up
+      for the room the controls leave, and what the one had not told the other
+      yet came on top: the last lines stayed out of sight. The compositor keeps
+      the page where it was (`LayerTreeHostImpl::ActivateSyncTree`).
   - The tab switcher is a grid of cards: each page's picture
     (`CopyFromSurface`), its title and a close button.
   - The new tab page is native: Venetium's name, a search box and the sites
@@ -802,6 +821,66 @@ the content layer) as one executable, `Venetium`:
     regions) waits for the page's main thread. Chromium gives up on that
     wait only on Android; Venetium's iOS does too (patch 0062): after
     200 ms, or 1 s on a page for phones, the swipe scrolls anyway.
+    That second was still long on an iPhone 4, where a page like habr.com has
+    tasks of 1 to 9 s while it loads. On an A4 to A6 the start of a touch that
+    finds the page's thread busy now waits 200 ms for it, and the swipe then
+    goes on as over a page in a fling: the page is told of it later and cannot
+    refuse it (patch 0148; `--vi-busy-touch=MS`, 0 for none).
+- a scroll costs less on one processor. Scrolling habr.com at rest kept an
+  iPhone 4's processor busy to the full, and its graphics chip to a third, so
+  what counts there is the work around each picture. Most of it was in vain
+  (patches 0149 to 0152):
+  - every task given to the main thread woke it with `CFRunLoopWakeUp`, which
+    sends a message with the run loop's lock held. The main thread is ahead of
+    whoever wakes it, runs at that very message, and into the lock: two more
+    turns of the kernel's. The waking took a third of the compositor thread's
+    time in a scroll, those turns half of that. The pump has a port of its own
+    to be woken by now (MessagePumpCFRunLoopBase);
+  - at each step the page's scroll view was moved by the page's offset and the
+    page's view within it moved back: nothing to see, but a transaction of Core
+    Animation's and a layout of the views each time, a third of the main
+    thread's time. Both stay now, and the offset is not told at all;
+  - the compositor went through the page's layers at each move of the finger for
+    a scrollbar under it, as a mouse would have it;
+  - the toolbar's leaving (see [the browser](#the-browser)).
+
+  With that, a page at rest scrolls there at some 55 pictures a second. Now the
+  frames took all of the processor's time, and what draws the parts of the page
+  that come into sight, in the thread pool, had none left: up to nine of ten
+  pictures of a scroll had parts missing. Two rules for the time of a scroll:
+  - `SetScrolling` (base/threading/platform_thread_apple.mm, before iOS 8): the
+    pool's threads come before the device's other programs, though after the
+    frames, and the page's scripts come after both, until the page stands still
+    again;
+  - cc/scheduler/scheduler.cc, with one processor: a picture with missing parts
+    is followed by a beat of the screen without one, which is for the drawing.
+    So a page moves at 60 or at 30 pictures a second, as what it shows allows.
+
+  The page's compositor goes on with the pictures of a page whose size has
+  changed (as the toolbar leaves or comes back) before the page's thread has
+  laid it out anew: a busy one may take seconds, and the page stood still for
+  so long under the finger.
+
+  A page's moving parts must not hold a scroll up either:
+  - each step of an animation is a new tree of all of the page's layers for the
+    compositor. The placeholders that pulse on habr.com while a comment's or an
+    advertisement's place is filled had it go through them 7 to 10 times a second,
+    a fifth of the time of a scroll. What only pulses, and images that move, go on
+    once a second while the page scrolls;
+  - cc draws no picture at all while a layer that an animation moves has parts
+    missing, or a layer newly shown has. While a page scrolls such a picture is
+    shown, and at rest it is waited for a quarter of a second at most.
+
+  What then still stopped a scroll, for 2 to 4 s at a time, was the graphics
+  driver, which compiles a program when it is first drawn with (see
+  [the graphics chip's programs](#the-graphics-chips-programs)).
+
+  The log tells how a scroll went if it went badly: how long, how many pictures,
+  how many of them with parts still missing, and the longest time from the finger
+  to the picture (`--vi-scrolls` for all of them; `base/ios/scroll_meter.h`). A
+  page that does not follow the finger for half a second is told of at once, with
+  what the scheduler waited for; with `--vi-scrolls=stall` so is what every thread
+  is at.
 - a built-in ad and tracker blocker, as venetium-w10m's (shell/vi_ad_block.h):
   - The lists are EasyList and EasyPrivacy, their network rules only.
     Chromium's ruleset_converter and subresource_indexing_tool, built for
@@ -1308,7 +1387,8 @@ and `-file=` writes Chromium's own trace of a video's frames.
   compositor runs 30 times a second, and those the page's thread has to draw
   10 times (an A4 20 and 5, an A6 60 and 25), unless something else needs the
   frames too (`base/ios/old_processor.h`). Scrolls, transitions and animations
-  that end keep every frame. SVG's own animations (`<animate>`), with an end or
+  that end keep every frame. While the page scrolls, those the compositor runs
+  wait for a second between two steps. SVG's own animations (`<animate>`), with an end or
   without, get some 20 a second on an A5 and 10 on an A4.
 - Animated images have a clock each, and a forum's page a dozen smileys in
   sight: some frame of one of them is due at nearly every refresh of the screen,
@@ -1317,7 +1397,7 @@ and `-file=` writes Chromium's own trace of a video's frames.
   and 5 on an A4 (`ImageAnimationController`); one or two, which the page may be
   about, up to 30 and 20 times. Images behind the time catch up, and one with a
   loop as short as the wait would come round to the same frame each time: such
-  go on by one frame at a time.
+  go on by one frame at a time. While the page scrolls they too wait for a second.
 - Many a page at rest asks for frames all the time, and nothing on the screen
   changes in them: a script looks at every frame where the page is, a
   carousel's timer measures its pictures fifty times a second, an animation
@@ -1403,11 +1483,19 @@ and `-file=` writes Chromium's own trace of a video's frames.
   start (`GrShaderCache` in the profile, up to 1 MB). content_shell names no
   directory for them, so each start made them all again. Not in the database
   Chromium 150 has for it (`GpuPersistentCache`): an error there ends the
-  GPU's process on purpose, and that is the app's here. What the driver
-  compiles them to is made anew each time still (see
-  [the browser](#the-browser) on its locks); with a file `drivercache` in
-  Venetium's directory it is kept too, and the driver's locks are let go of in
-  the background: to be tried on a device.
+  GPU's process on purpose, and that is the app's here.
+- What iOS's driver compiles them to is kept too, on iOS 7. It compiles a
+  program when something is first drawn with it, and on an iPhone 4 that was
+  1.4 s before the first picture of each start. Its own cache is in the app's
+  caches (`com.apple.opengl`) and holds until the device starts anew. It was of
+  no use before: it locks its files, for which iOS ends an app in the background
+  (see [the browser](#the-browser)), and it writes through stdio without a
+  flush, so an app that iOS ends leaves files that do not fit together, which
+  the next start throws away. Now the locks are let go of in the background, and
+  the files are flushed after each new program. A file `nodrivercache` in
+  Venetium's directory does without; on other versions of iOS, where nobody has
+  seen yet whether the app stays in the background, one named `drivercache` has
+  it tried.
 - On devices of less than 1 GB pages have no service workers
   (`base/ios/left_out.h`). Each is a thread with a V8 of its own: 3 to 5 MB and
   0.3 to 0.4 s of an A4's time at each start, and its site's page cannot load
@@ -1444,6 +1532,46 @@ and `-file=` writes Chromium's own trace of a video's frames.
   a link that does not start its page again. Those meant for more processors and
   more memory are not (pictures decoded before they are in sight, layers that are
   kept in the GPU's process as well).
+
+### The graphics chip's programs
+
+Skia makes a GL program for each kind of thing it draws, and the driver of a
+PowerVR SGX compiles it for the hardware when something is first drawn with it:
+on the one thread that draws everything, 10 ms to 1.4 s for each on an iPhone 4.
+No picture is shown meanwhile. habr.com takes some 40 programs, which were 9 s of
+its first minute, and so a scroll there stood still for 2 to 4 s at a time. What
+is kept of them (see [Pages](#pages)) spares that from the second time on, but
+after a restart of the device, and at each start on another iOS than 7, all are
+compiled anew. The long ones also run slowly: a picture of 512x512 pixels is drawn
+in 1 ms, a gradient in 33, one pass of a blur in 180 to 500.
+
+So Skia has few and short programs on the graphics chips of A4 to A6
+(patch 0153, `GrSimplePrograms.h`; `--vi-simple-programs=0` is Skia's own way):
+
+- a gradient without hard edges is drawn as what it is, a strip of 256 colours,
+  by the program that draws pictures. Skia's own works out for each pixel between
+  which stops it is, in the colour space the page asks for, and is another one for
+  each number of stops and each kind of end;
+- every blur (filters, backdrops, shadows) has one program of seven samples. Where
+  the samples are is computed at the corners of what is drawn, not for each pixel,
+  so that the chip fetches them ahead. What is around the picture, which is
+  nothing, its edge or its mirror image, is drawn around it first, not worked out
+  for each sample. A larger blur than that has a smaller picture, as Skia does it
+  too. 35 ms for a pass of 512x512 pixels;
+- nothing is dithered, which was a part of each gradient's program;
+- a picture of YUV planes (a photograph) is not kept to its wanted part by the
+  program: half a pixel from beside it may show at an edge.
+
+With that, the same minute of habr.com took 5 s of compiling, not 9, and the
+longest standstill was 0.6 s. Side by side, pages of gradients, blurs, shadows and
+photographs differ by less than one level of 255 on the average, and in a few
+places of a strong blur by up to 18.
+
+What was learnt of an SGX 535 on the way: arithmetic in `mediump` takes six times
+as long as in `lowp`, but `lowp` moves a flat colour by up to three levels, so the
+blur stays in `mediump`; and reading a texture at a place that comes out of a
+varying as it is costs next to nothing, while a place worked out for each pixel
+made the same blur half as slow again.
 
 ### The network
 
@@ -1550,6 +1678,7 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   exception for expired.badssl.com lets wrong.host.badssl.com and
   untrusted-root.badssl.com through.
 - [ ] the address bar at the bottom, the toolbar hidden while scrolling
+  (on an iPhone 4: by the test command `scroll`, not by hand)
 - [x] V8's JIT on a jailbroken device (iPad 2, iOS 6.1.3): code pages
   writable and executable at once, without MAP_JIT (one region per process
   on iOS: PartitionAlloc's and V8's own mappings skip it on 32-bit iOS);

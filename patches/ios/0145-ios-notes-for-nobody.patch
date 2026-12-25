@@ -1,0 +1,62 @@
+diff --git a/services/metrics/public/cpp/ukm_entry_builder_base.cc b/services/metrics/public/cpp/ukm_entry_builder_base.cc
+index 4213d83a..28d48420 100644
+--- a/services/metrics/public/cpp/ukm_entry_builder_base.cc
++++ b/services/metrics/public/cpp/ukm_entry_builder_base.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <memory>
+ 
++#include "build/build_config.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
+ #include "services/metrics/public/mojom/ukm_interface.mojom.h"
+ 
+@@ -40,6 +41,11 @@ void UkmEntryBuilderBase::SetMetricInternal(uint64_t metric_hash,
+ }
+ 
+ void UkmEntryBuilderBase::Record(UkmRecorder* recorder) {
++#if BUILDFLAG(IS_IOS)
++  // Venetium: nobody collects these, but each was sent through the IO thread to
++  // the browser's to be told so.
++  recorder = nullptr;
++#endif
+   if (recorder)
+     recorder->AddEntry(std::move(entry_));
+   else
+diff --git a/third_party/blink/renderer/platform/scheduler/common/frame_or_worker_scheduler.cc b/third_party/blink/renderer/platform/scheduler/common/frame_or_worker_scheduler.cc
+index 1fb28f7c..9923fe6b 100644
+--- a/third_party/blink/renderer/platform/scheduler/common/frame_or_worker_scheduler.cc
++++ b/third_party/blink/renderer/platform/scheduler/common/frame_or_worker_scheduler.cc
+@@ -13,6 +13,7 @@
+ #include "base/observer_list.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/renderer/platform/bindings/source_location.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "v8/include/v8-isolate.h"
+ 
+ namespace blink {
+@@ -92,6 +93,13 @@ FrameOrWorkerScheduler::SchedulingAffectingFeatureHandle
+ FrameOrWorkerScheduler::RegisterFeature(SchedulingPolicy::Feature feature,
+                                         SchedulingPolicy policy) {
+   DCHECK(!scheduler::IsFeatureSticky(feature));
++  if (!RuntimeEnabledFeatures::BackForwardCacheEnabled()) {
++    // Venetium: then nobody asks what keeps a page out of that cache, nor which
++    // line of which script does. (Each request does while it is under way.)
++    policy.disable_back_forward_cache = false;
++    return SchedulingAffectingFeatureHandle(feature, policy, nullptr,
++                                            GetFrameOrWorkerSchedulerWeakPtr());
++  }
+   // Check if V8 is currently running an isolate.
+   // CaptureSourceLocation() detects the location of JS blocking BFCache if JS
+   // is running.
+@@ -108,6 +116,11 @@ void FrameOrWorkerScheduler::RegisterStickyFeature(
+     SchedulingPolicy::Feature feature,
+     SchedulingPolicy policy) {
+   DCHECK(scheduler::IsFeatureSticky(feature));
++  if (!RuntimeEnabledFeatures::BackForwardCacheEnabled()) {
++    policy.disable_back_forward_cache = false;
++    OnStartedUsingStickyFeature(feature, policy, nullptr);
++    return;
++  }
+   auto* source_location = CaptureSourceLocation();
+   if (source_location && !source_location->IsUnknown()) {
+     OnStartedUsingStickyFeature(feature, policy, source_location);

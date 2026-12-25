@@ -1,0 +1,82 @@
+diff --git a/content/gpu/in_process_gpu_thread_ios.mm b/content/gpu/in_process_gpu_thread_ios.mm
+index e3eed1bb..7cee940b 100644
+--- a/content/gpu/in_process_gpu_thread_ios.mm
++++ b/content/gpu/in_process_gpu_thread_ios.mm
+@@ -7,6 +7,7 @@
+ #import <UIKit/UIKit.h>
+ #include <fcntl.h>
+ #include <limits.h>
++#include <stdio.h>
+ #include <sys/file.h>
+ #include <unistd.h>
+ 
+@@ -82,6 +83,9 @@ void Park() {
+   if (gl::GLContext::GetCurrent()) {
+     glFinish();
+   }
++  // (The driver writes its cache's files through stdio, and leaves the last of
++  // it there: gpu/command_buffer/service/gr_shader_cache.cc.)
++  fflush(nullptr);
+   UnlockDriverShaderCache();
+   BackgroundGate& gate = Gate();
+   std::unique_lock<std::mutex> hold(gate.lock);
+diff --git a/gpu/command_buffer/service/gr_shader_cache.cc b/gpu/command_buffer/service/gr_shader_cache.cc
+index 17aba542..9851efca 100644
+--- a/gpu/command_buffer/service/gr_shader_cache.cc
++++ b/gpu/command_buffer/service/gr_shader_cache.cc
+@@ -5,12 +5,14 @@
+ #include "gpu/command_buffer/service/gr_shader_cache.h"
+ 
+ #include <inttypes.h>
++#include <stdio.h>
+ 
+ #include <algorithm>
+ #include <cmath>
+ 
+ #include "base/base64.h"
+ #include "base/feature_list.h"
++#include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/memory_coordinator/memory_coordinator_features.h"
+ #include "base/memory_coordinator/utils.h"
+@@ -68,8 +70,40 @@ GrShaderCache::~GrShaderCache() {
+       this);
+ }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++namespace {
++
++// What OpenGL ES's driver compiles for the hardware, at a program's first draw,
++// it keeps in files of its own (Library/Caches/BUNDLE/com.apple.opengl). On an
++// SGX 535 it is worth 1.5 s before the first picture of a run. The driver
++// writes the files through stdio and leaves its last write there: the table of
++// what they hold is one entry behind, until the next one or exit(), which an
++// app does not come to. Where that entry had made the table's file longer, the
++// next start finds a file of the wrong length and drops the whole cache, and
++// the same pages come to the same length again each time. So a while after a
++// new program the files are written out.
++void WriteOutDriverShaderCacheSoon() {
++  static bool soon = false;
++  if (soon) {
++    return;
++  }
++  soon = true;
++  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
++      FROM_HERE, base::BindOnce([] {
++        soon = false;
++        fflush(nullptr);
++      }),
++      base::Seconds(3));
++}
++
++}  // namespace
++#endif
++
+ sk_sp<SkData> GrShaderCache::load(const SkData& key) {
+   TRACE_EVENT0("gpu", "GrShaderCache::load");
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  WriteOutDriverShaderCacheSoon();
++#endif
+ 
+   // TODO(b/375264422): Temporary to debug potential shader cache entries
+   // mismatch.

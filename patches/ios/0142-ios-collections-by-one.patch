@@ -1,0 +1,283 @@
+diff --git a/third_party/blink/renderer/core/dom/container_node.cc b/third_party/blink/renderer/core/dom/container_node.cc
+index ce6cfca9..104b0904 100644
+--- a/third_party/blink/renderer/core/dom/container_node.cc
++++ b/third_party/blink/renderer/core/dom/container_node.cc
+@@ -1767,9 +1767,25 @@ void ContainerNode::InvalidateNodeListCachesInAncestors(
+ 
+   InvalidateNodeListCachesScope::Invalidate(GetDocument(), attr_name);
+ 
++  // Venetium: one element without children that came or went.
++  Element* single = nullptr;
++  if (change && (change->type == ChildrenChangeType::kElementInserted ||
++                 change->type == ChildrenChangeType::kElementRemoved)) {
++    single = DynamicTo<Element>(change->sibling_changed);
++    if (single && single->hasChildren()) {
++      single = nullptr;
++    }
++  }
++
+   for (ContainerNode* node = this; node; node = node->parentNode()) {
+-    if (NodeListsNodeData* lists = node->NodeLists())
+-      lists->InvalidateCaches(attr_name);
++    if (NodeListsNodeData* lists = node->NodeLists()) {
++      if (single) {
++        lists->ElementInsertedOrRemoved(
++            *single, change->type == ChildrenChangeType::kElementInserted);
++      } else {
++        lists->InvalidateCaches(attr_name);
++      }
++    }
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/dom/node_lists_node_data.cc b/third_party/blink/renderer/core/dom/node_lists_node_data.cc
+index 09ccb952..eb441516 100644
+--- a/third_party/blink/renderer/core/dom/node_lists_node_data.cc
++++ b/third_party/blink/renderer/core/dom/node_lists_node_data.cc
+@@ -31,6 +31,7 @@
+ #include "third_party/blink/renderer/core/dom/node_lists_node_data.h"
+ 
+ #include "third_party/blink/renderer/core/dom/live_node_list.h"
++#include "third_party/blink/renderer/core/html/html_collection.h"
+ 
+ namespace blink {
+ 
+@@ -45,6 +46,20 @@ void NodeListsNodeData::InvalidateCaches(const QualifiedName* attr_name) {
+     cache.value->InvalidateCache();
+ }
+ 
++void NodeListsNodeData::ElementInsertedOrRemoved(Element& element,
++                                                 bool inserted) {
++  for (const auto& cache : atomic_name_caches_) {
++    if (const auto* collection = DynamicTo<HTMLCollection>(cache.value.Get())) {
++      collection->ElementInsertedOrRemoved(element, inserted);
++    } else {
++      cache.value->InvalidateCache();
++    }
++  }
++  for (auto& cache : tag_collection_ns_caches_) {
++    cache.value->InvalidateCache();
++  }
++}
++
+ void NodeListsNodeData::Trace(Visitor* visitor) const {
+   ElementRareDataField::Trace(visitor);
+   visitor->Trace(child_node_list_);
+diff --git a/third_party/blink/renderer/core/dom/node_lists_node_data.h b/third_party/blink/renderer/core/dom/node_lists_node_data.h
+index 54a1e403..f1bf6d11 100644
+--- a/third_party/blink/renderer/core/dom/node_lists_node_data.h
++++ b/third_party/blink/renderer/core/dom/node_lists_node_data.h
+@@ -145,6 +145,9 @@ class NodeListsNodeData final : public GarbageCollected<NodeListsNodeData>,
+   NodeListsNodeData& operator=(const NodeListsNodeData&) = delete;
+ 
+   void InvalidateCaches(const QualifiedName* attr_name = nullptr);
++  // Venetium: |element|, which has no children, came into the tree here, or
++  // left it.
++  void ElementInsertedOrRemoved(Element& element, bool inserted);
+ 
+   bool IsEmpty() const {
+     return !child_node_list_ && atomic_name_caches_.empty() &&
+diff --git a/third_party/blink/renderer/core/html/html_collection.cc b/third_party/blink/renderer/core/html/html_collection.cc
+index 6fe67757..2f8d24f0 100644
+--- a/third_party/blink/renderer/core/html/html_collection.cc
++++ b/third_party/blink/renderer/core/html/html_collection.cc
+@@ -202,6 +202,98 @@ HTMLCollection::HTMLCollection(ContainerNode& owner_node,
+ 
+ HTMLCollection::~HTMLCollection() = default;
+ 
++void HTMLCollectionItemsCache::Invalidate() {
++  Base::Invalidate();
++  if (list_valid_) {
++    list_.Shrink(0);
++    list_valid_ = false;
++  }
++}
++
++ALWAYS_INLINE void HTMLCollectionItemsCache::Read(
++    const HTMLCollection& collection) {
++#if DCHECK_IS_ON()
++  if (!read_) {
++    // What was put in and taken out one by one is what there is.
++    wtf_size_t place = 0;
++    unsigned index = 0;
++    for (Element* element = collection.TraverseToFirst(); element;
++         element =
++             collection.TraverseForwardToOffset(index + 1, *element, index)) {
++      DCHECK_LT(place, list_.size());
++      DCHECK_EQ(element, list_[place]);
++      ++place;
++    }
++    DCHECK_EQ(place, list_.size());
++  }
++#endif
++  read_ = true;
++}
++
++unsigned HTMLCollectionItemsCache::NodeCount(const HTMLCollection& collection) {
++  if (IsCachedNodeCountValid()) {
++    if (list_valid_) {
++      Read(collection);
++    }
++    return CachedNodeCount();
++  }
++
++  unsigned index = 0;
++  for (Element* element = collection.TraverseToFirst(); element;
++       element =
++           collection.TraverseForwardToOffset(index + 1, *element, index)) {
++    list_.push_back(element);
++  }
++  SetCachedNodeCount(list_.size());
++  list_valid_ = true;
++  read_ = true;
++  return CachedNodeCount();
++}
++
++Element* HTMLCollectionItemsCache::NodeAt(const HTMLCollection& collection,
++                                          unsigned index) {
++  if (list_valid_) {
++    Read(collection);
++    return index < list_.size() ? list_[index].Get() : nullptr;
++  }
++  return Base::NodeAt(collection, index);
++}
++
++void HTMLCollectionItemsCache::ElementInserted(Element& element) {
++  if (!list_valid_ || !read_ || list_.Contains(&element)) {
++    Invalidate();
++    return;
++  }
++  // Its place by the order of the tree. The last one is asked first: most come
++  // after it.
++  wtf_size_t place = 0;
++  wtf_size_t end = list_.size();
++  for (wtf_size_t look = end - 1; place < end;
++       look = place + (end - place) / 2) {
++    if (list_[look]->compareDocumentPosition(&element) &
++        Node::kDocumentPositionFollowing) {
++      place = look + 1;
++    } else {
++      end = look;
++    }
++  }
++  list_.insert(place, &element);
++  SetCachedNodeCount(list_.size());
++  read_ = false;
++}
++
++void HTMLCollectionItemsCache::ElementRemoved(Element& element) {
++  const wtf_size_t place =
++      list_valid_ && read_ ? list_.ReverseFind(&element) : kNotFound;
++  if (place == kNotFound) {
++    Invalidate();
++    return;
++  }
++  list_.EraseAt(place);
++  SetCachedNodeCount(list_.size());
++  read_ = false;
++}
++
+ void HTMLCollection::InvalidateCache(Document* old_document) const {
+   collection_items_cache_.Invalidate();
+   InvalidateIdNameCacheMaps(old_document);
+@@ -328,6 +420,30 @@ inline bool HTMLCollection::ElementMatches(const Element& element) const {
+   return html_element && IsMatchingHTMLElement(*this, *html_element);
+ }
+ 
++void HTMLCollection::ElementInsertedOrRemoved(Element& element,
++                                              bool inserted) const {
++  switch (GetType()) {
++    case kTagCollectionType:
++    case kHTMLTagCollectionType:
++    case kClassCollectionType:
++    case kDocScripts:
++      // Which elements are in it depends on nothing but themselves.
++      break;
++    default:
++      InvalidateCache();
++      return;
++  }
++  if (!ElementMatches(element)) {
++    return;
++  }
++  InvalidateIdNameCacheMaps();
++  if (inserted) {
++    collection_items_cache_.ElementInserted(element);
++  } else {
++    collection_items_cache_.ElementRemoved(element);
++  }
++}
++
+ namespace {
+ 
+ template <class HTMLCollectionType>
+diff --git a/third_party/blink/renderer/core/html/html_collection.h b/third_party/blink/renderer/core/html/html_collection.h
+index 041fe7e3..3008d41c 100644
+--- a/third_party/blink/renderer/core/html/html_collection.h
++++ b/third_party/blink/renderer/core/html/html_collection.h
+@@ -69,6 +69,46 @@ class HTMLCollectionIterator {
+   unsigned index_ = 0;
+ };
+ 
++class HTMLCollection;
++
++// Venetium: as CollectionItemsCache, the elements in a list once they were
++// counted; and one that is put into the tree, or taken out of it, is put into
++// the list, or taken out of it. What loads a page's other scripts and styles
++// (Vite's and webpack's part of a site) looks through those that are there
++// before it adds the next one: for each of some hundred files the document was
++// gone through from the beginning to the end.
++class HTMLCollectionItemsCache final
++    : public CollectionIndexCache<HTMLCollection, Element> {
++  DISALLOW_NEW();
++
++  using Base = CollectionIndexCache<HTMLCollection, Element>;
++
++ public:
++  HTMLCollectionItemsCache() = default;
++
++  void Trace(Visitor* visitor) const override {
++    visitor->Trace(list_);
++    Base::Trace(visitor);
++  }
++
++  unsigned NodeCount(const HTMLCollection&);
++  Element* NodeAt(const HTMLCollection&, unsigned index);
++  void Invalidate();
++
++  // |element|, one of the collection's, came or went.
++  void ElementInserted(Element& element);
++  void ElementRemoved(Element& element);
++
++ private:
++  void Read(const HTMLCollection&);
++
++  HeapVector<Member<Element>> list_;
++  bool list_valid_ = false;
++  // Whether somebody has looked at the list since it changed. If not, the next
++  // change drops it: a script that only adds elements does not pay for it.
++  bool read_ = false;
++};
++
+ // blink::HTMLCollection implements HTMLCollection IDL interface.
+ class CORE_EXPORT HTMLCollection : public ScriptWrappable,
+                                    public LiveNodeListBase {
+@@ -86,6 +126,9 @@ class CORE_EXPORT HTMLCollection : public ScriptWrappable,
+   ~HTMLCollection() override;
+   void InvalidateCache(Document* old_document = nullptr) const override;
+   void InvalidateCacheForAttribute(const QualifiedName*) const;
++  // Venetium: |element|, which has no children, was put into the tree below the
++  // root of this collection, or taken out of it.
++  void ElementInsertedOrRemoved(Element& element, bool inserted) const;
+ 
+   // DOM API
+   unsigned length() const;
+@@ -222,7 +265,7 @@ class CORE_EXPORT HTMLCollection : public ScriptWrappable,
+   const unsigned overrides_item_after_ : 1;
+   const unsigned should_only_include_direct_children_ : 1;
+   mutable Member<NamedItemCache> named_item_cache_;
+-  mutable CollectionItemsCache<HTMLCollection, Element> collection_items_cache_;
++  mutable HTMLCollectionItemsCache collection_items_cache_;
+ };
+ 
+ template <>

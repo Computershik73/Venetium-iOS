@@ -28,13 +28,16 @@
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <string>
 
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/ios/device_memory.h"
+#include "base/ios/scroll_meter.h"
 #include "base/logging.h"
 #include "base/memory/memory_pressure_listener.h"
 #include "base/memory/raw_ptr.h"
@@ -42,9 +45,13 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
+#include "content/common/input/synthetic_smooth_scroll_gesture.h"
+#include "content/common/input/synthetic_smooth_scroll_gesture_params.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/screen_orientation_delegate.h"
 #include "content/public/browser/web_contents.h"
 #include "content/shell/browser/shell.h"
@@ -332,7 +339,9 @@ void LogPartitions() {
   }
 }
 
-void LogThreads(const char* why) {
+// What the threads are at; first what the process has of memory, which on an A4
+// takes more than a second to go through: not where the moment counts.
+void LogThreads(const char* why, bool with_memory = true) {
   LOG(ERROR) << "vi: threads, " << why << "; slide 0x" << std::hex
              << _dyld_get_image_vmaddr_slide(0);
   // The process's memory: what is in RAM, and its address space (a 32-bit
@@ -346,8 +355,10 @@ void LogThreads(const char* why) {
                << basic.resident_size / (1024 * 1024) << " MB, virtual "
                << basic.virtual_size / (1024 * 1024) << " MB";
   }
-  LogAddressSpace();
-  LogPartitions();
+  if (with_memory) {
+    LogAddressSpace();
+    LogPartitions();
+  }
   thread_act_array_t threads = nullptr;
   mach_msg_type_number_t thread_count = 0;
   if (task_threads(mach_task_self(), &threads, &thread_count) !=
@@ -539,6 +550,32 @@ void HandleDumpSignal() {
     });
   });
   dispatch_resume(source);
+}
+
+// --vi-scrolls=stall, for tests: every thread's stack when a page has had no
+// new picture for 400 ms in the middle of a scroll, and once more after 400.
+void WatchScrolls() {
+  if (base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+          "vi-scrolls") != "stall") {
+    return;
+  }
+  static dispatch_source_t timer = dispatch_source_create(
+      DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+      dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0));
+  dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC,
+                            10 * NSEC_PER_MSEC);
+  dispatch_source_set_event_handler(timer, ^{
+    static int shown = 0;
+    static int looks = 0;
+    const base::ios::ScrollMeter& meter = base::ios::ScrollMeter::Get();
+    if (!meter.on() || meter.shown() != shown) {
+      shown = meter.shown();
+      looks = 0;
+    } else if (++looks == 4 || looks == 8) {
+      LogThreads("a scroll stands still", /*with_memory=*/false);
+    }
+  });
+  dispatch_resume(timer);
 }
 
 // The address space's room: its gaps together (the room after the last
@@ -881,10 +918,38 @@ void VISayMemoryPressure() {
 
 namespace {
 
+// The page moves as under a finger (Chromium's own gesture for its measurements
+// of scrolling): |distance| points down the page, at |speed| points a second.
+// With |fling| it goes on as when the finger lets go of it moving.
+void ScrollPage(content::WebContents* contents,
+                float distance,
+                float speed,
+                bool fling) {
+  content::RenderWidgetHostView* view =
+      contents ? contents->GetRenderWidgetHostView() : nullptr;
+  if (!view || !distance || speed <= 0) {
+    return;
+  }
+  content::SyntheticSmoothScrollGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kTouchInput;
+  const gfx::Size size = view->GetVisibleViewportSize();
+  params.anchor = gfx::PointF(size.width() / 2, size.height() / 2);
+  params.distances.push_back(gfx::Vector2dF(0, -distance));
+  params.speed_in_pixels_s = speed;
+  params.prevent_fling = !fling;
+  static_cast<content::RenderWidgetHostImpl*>(view->GetRenderWidgetHost())
+      ->QueueSyntheticGesture(
+          std::make_unique<content::SyntheticSmoothScrollGesture>(params),
+          base::BindOnce([](content::SyntheticGesture::Result result) {
+            LOG(WARNING) << "vi: scrolled (" << result << ")";
+          }));
+}
+
 // SIGUSR2 (killall -USR2 Venetium over SSH): the commands a computer's test
 // wrote in Venetium's documents ("command"), one a line: "open ADDRESS", "type
-// TEXT" (as into the address bar), or a command of the interface
-// (VIBrowserController's performCommand:).
+// TEXT" (as into the address bar), "scroll DISTANCE SPEED [fling]" (points,
+// points a second), or a command of the interface (VIBrowserController's
+// performCommand:).
 void HandleCommandSignal() {
   signal(SIGUSR2, SIG_IGN);
   static dispatch_source_t source = dispatch_source_create(
@@ -913,6 +978,13 @@ void HandleCommandSignal() {
         }
       } else if ([command hasPrefix:@"type "]) {
         [browser navigateToText:[command substringFromIndex:5]];
+      } else if ([command hasPrefix:@"scroll "]) {
+        NSArray* words = [command componentsSeparatedByString:@" "];
+        content::Shell* shell = browser.selectedTab.shell;
+        if (shell && words.count >= 3) {
+          ScrollPage(shell->web_contents(), [words[1] floatValue],
+                     [words[2] floatValue], words.count > 3);
+        }
       } else {
         [browser performCommand:command];
       }
@@ -923,6 +995,7 @@ void HandleCommandSignal() {
 
 void StartHeartbeats() {
   HandleDumpSignal();
+  WatchScrolls();
   HandleCommandSignal();
   // (With Venetium's debug file only: vi_main.cc.)
   if (!getenv("VI_DEBUG")) {

@@ -25,6 +25,8 @@
 #include "base/task/current_thread.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "cc/input/browser_controls_offset_tag_modifications.h"
+#include "cc/input/browser_controls_state.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browsing_data_remover.h"
@@ -79,12 +81,10 @@ constexpr CGFloat kFieldHeight = 36;
 constexpr CGFloat kProgressHeight = 2.5;
 constexpr CGFloat kIconSize = 24;
 
-// "Hide the toolbar when scrolling": how far a page scrolls one way before
-// the toolbar goes or comes back, and how long after it moved the page's
-// offset is not heeded (the page's view changed its size, and a page at its
-// end scrolls back by as much).
-constexpr CGFloat kToolbarSlideDistance = 32;
-constexpr NSTimeInterval kToolbarSlideSettle = 0.4;
+// "Hide the toolbar when scrolling": how long (s) after the app has shown the
+// toolbar of itself the page's word for how much of it is to show is not taken
+// (it may be from before the page heard of it).
+constexpr CFTimeInterval kToolbarHeld = 0.3;
 
 // Connections made ahead: to so many servers at most, before the next typing;
 // and after so long in the background (s). After the longer time those from
@@ -234,6 +234,7 @@ UIView* PageView(content::Shell* shell) {
 @interface VIBrowserController (Tabs)
 - (void)tabChanged:(VITab*)tab;
 - (void)tabStartedNavigation:(VITab*)tab;
+- (void)tabShowsNewPage:(VITab*)tab;
 @end
 
 namespace {
@@ -292,6 +293,11 @@ class TabObserver : public content::WebContentsObserver {
                    << (answered_ - asked_).InMilliseconds() << " ms, begun "
                    << SinceMs(answered_) << " ms later" << GivenWay();
       loading_ = asked_;
+    }
+    if (VITab* tab = tab_; tab && handle->IsInPrimaryMainFrame() &&
+                           handle->HasCommitted() &&
+                           !handle->IsSameDocument()) {
+      [[VIBrowserController sharedController] tabShowsNewPage:tab];
     }
     if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
         !handle->IsErrorPage() && handle->GetURL().SchemeIsHTTPOrHTTPS()) {
@@ -744,6 +750,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   BOOL _saveScheduled;
 
   UIView* _toolbar;
+  // The status bar's strip over a toolbar that slides up beneath it.
+  UIView* _strip;
   UIView* _divider;
   UIView* _progress;
   UIButton* _back;
@@ -793,14 +801,15 @@ CGFloat VIStatusBarInset(UIView* view) {
   NSInteger _heldOrientation;
   CGFloat _keyboardHeight;
 
-  // "Hide the toolbar when scrolling": the toolbar slid away; the user
-  // scrolls the selected page (from its gesture's start to its fling's
-  // end), how far one way, from where, and when the toolbar last moved.
-  BOOL _toolbarHidden;
+  // "Hide the toolbar when scrolling": how much of the toolbar shows, from 0
+  // to 1; how much of it the selected page has last said is to show (NAN:
+  // nothing since the app showed it), and until when that is not taken; and
+  // whether the user scrolls the page (from its gesture's start to its
+  // fling's end).
+  CGFloat _toolbarShown;
+  CGFloat _toolbarAsked;
+  CFAbsoluteTime _toolbarHeldUntil;
   BOOL _pageDragging;
-  CGFloat _scrollTravel;
-  CGFloat _lastScrollY;
-  NSTimeInterval _toolbarMovedAt;
 }
 @end
 
@@ -816,6 +825,9 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (instancetype)init {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _tabs = [NSMutableArray array];
+    _toolbarShown = 1;
+    _toolbarAsked = NAN;
+    [self updateControlsHeights];
     _window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     _window.backgroundColor = [UIColor blackColor];
     _window.rootViewController = self;
@@ -883,6 +895,8 @@ CGFloat VIStatusBarInset(UIView* view) {
 
   _toolbar = [[UIView alloc] init];
   [root addSubview:_toolbar];
+  _strip = [[UIView alloc] init];
+  [root addSubview:_strip];
   _back = [self iconButton:VIIconBack action:@selector(goBack)];
   _forward = [self iconButton:VIIconForward action:@selector(goForward)];
   _reload = [self iconButton:VIIconReload action:@selector(reloadOrStop)];
@@ -1000,6 +1014,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   _address.textColor = palette.text;
   _address.keyboardAppearance =
       palette.dark ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
+  _strip.backgroundColor = palette.toolbar;
   _content.backgroundColor = palette.toolbar;
   _suggestions.backgroundColor = palette.menu;
   _suggestions.separatorColor = palette.divider;
@@ -1043,67 +1058,122 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self layout];
 }
 
+// Whether the toolbar goes as a page scrolls ("Hide the toolbar when
+// scrolling"), and comes back.
+- (BOOL)toolbarSlides {
+  return !_fullscreen && [VIStore sharedStore].hideToolbarOnScroll;
+}
+
+// The pages' compositors slide such a toolbar (Shell::SetControlsHeights), so
+// they are told of it: true if they knew otherwise.
+- (BOOL)updateControlsHeights {
+  static int told_top = 0;
+  static int told_bottom = 0;
+  const int height =
+      [self toolbarSlides]
+          ? static_cast<int>(kToolbarHeight * [UIScreen mainScreen].scale)
+          : 0;
+  const BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
+  if (told_top == (bottom ? 0 : height) &&
+      told_bottom == (bottom ? height : 0)) {
+    return NO;
+  }
+  told_top = bottom ? 0 : height;
+  told_bottom = bottom ? height : 0;
+  content::Shell::SetControlsHeights(told_top, told_bottom);
+  return YES;
+}
+
 // The toolbar at the top (under the status bar from iOS 7 on) or at the
 // bottom ("Address bar at the bottom"), where it rises over the keyboard
-// while one types in it; slid away while a page scrolls ("Hide the toolbar
-// when scrolling") or in fullscreen. The page takes the room left.
+// while one types in it; none in fullscreen. The page takes the room left. If
+// the toolbar slides, the page's view keeps the size it has without one: it
+// goes past the screen's end by as much of a toolbar at the top as shows, and
+// one at the bottom lies over it.
 - (void)layout {
   CGRect bounds = self.view.bounds;
   CGFloat width = bounds.size.width;
   CGFloat height = bounds.size.height;
   CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
   BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
-  BOOL typing = _editing || _finding;
-  BOOL slid = !typing && _toolbarHidden;
+  BOOL slides = [self toolbarSlides];
   CGFloat hairline = 1 / [UIScreen mainScreen].scale;
-  CGFloat top;
-  CGFloat end;
+  CGFloat room = _fullscreen ? height : height - inset - kToolbarHeight;
+  const BOOL told = [self updateControlsHeights];
+  if (!slides) {
+    _toolbarShown = 1;
+  }
   _toolbar.hidden = _fullscreen;
+  _strip.hidden = bottom || !slides;
+  _strip.frame = CGRectMake(0, 0, width, MAX(0, inset - kProgressHeight));
   if (!bottom) {
-    // (Slid up, it still colours the status bar's strip.)
-    _toolbar.frame = CGRectMake(0, slid ? -kToolbarHeight : 0, width,
-                                inset + kToolbarHeight);
+    _toolbar.bounds = CGRectMake(0, 0, width, inset + kToolbarHeight);
     [self layoutToolbarWidth:width top:inset];
     _divider.frame =
         CGRectMake(0, inset + kToolbarHeight - hairline, width, hairline);
-    top = _fullscreen ? 0 : slid ? inset : inset + kToolbarHeight;
-    end = height;
-    _suggestions.frame = CGRectMake(0, inset + kToolbarHeight, width,
-                                    MAX(0, height - inset - kToolbarHeight -
-                                               _keyboardHeight));
+    _suggestions.frame =
+        CGRectMake(0, inset + kToolbarHeight, width,
+                   MAX(0, height - inset - kToolbarHeight - _keyboardHeight));
     _findBar.frame = CGRectMake(0, inset, width, kToolbarHeight);
   } else {
-    CGFloat toolbarTop = typing ? height - _keyboardHeight - kToolbarHeight
-                         : slid ? height
-                                : height - kToolbarHeight;
-    _toolbar.frame = CGRectMake(0, toolbarTop, width, kToolbarHeight);
+    _toolbar.bounds = CGRectMake(0, 0, width, kToolbarHeight);
     [self layoutToolbarWidth:width top:0];
     _divider.frame = CGRectMake(0, 0, width, hairline);
-    top = inset;
-    end = _fullscreen || slid ? height : height - kToolbarHeight;
     _suggestions.frame =
-        CGRectMake(0, inset, width, MAX(0, toolbarTop - inset));
+        CGRectMake(0, inset, width,
+                   MAX(0, height - _keyboardHeight - kToolbarHeight - inset));
     _findBar.frame = CGRectMake(0, height - _keyboardHeight - kToolbarHeight,
                                 width, kToolbarHeight);
   }
   [self layoutProgress];
-  _content.frame = CGRectMake(0, top, width, MAX(0, end - top));
-  _ntp.frame = _content.bounds;
+  _content.bounds =
+      CGRectMake(0, 0, width, MAX(0, slides ? height - inset : room));
+  [self placeToolbar];
+  _ntp.frame = CGRectMake(0, 0, width, MAX(0, room));
   for (UIView* page in _content.subviews) {
     if (page != _ntp) {
       page.frame = _content.bounds;
     }
   }
+  if (told) {
+    [self layOutPage];
+  }
   [self layoutFindBar];
   _grid.frame = bounds;
   CGFloat noticeWidth = MIN(width - 24, 480);
   CGFloat noticeBottom = height - _keyboardHeight;
-  if (bottom && !slid && !_fullscreen) {
+  if (bottom && _toolbarShown > 0 && !_fullscreen) {
     noticeBottom = MIN(noticeBottom, height - kToolbarHeight);
   }
   _notice.frame = CGRectMake(floor((width - noticeWidth) / 2),
                              noticeBottom - 64, noticeWidth, 48);
   _noticeText.frame = CGRectInset(_notice.bounds, 16, 4);
+}
+
+// The toolbar where the page's scroll has it, and the page's view with it.
+// (Only moved, a few times in a scroll: nothing is laid out.)
+- (void)placeToolbar {
+  CGRect bounds = self.view.bounds;
+  CGFloat scale = [UIScreen mainScreen].scale;
+  CGFloat away = round(kToolbarHeight * (1 - _toolbarShown) * scale) / scale;
+  CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
+  CGFloat toolbarTop;
+  CGFloat contentTop = inset;
+  if (![VIStore sharedStore].toolbarAtBottom) {
+    // (Gone, it still colours the status bar's strip.)
+    toolbarTop = -away;
+    if (!_fullscreen) {
+      contentTop += kToolbarHeight - away;
+    }
+  } else if (_editing || _finding) {
+    toolbarTop = bounds.size.height - _keyboardHeight - kToolbarHeight;
+  } else {
+    toolbarTop = bounds.size.height - kToolbarHeight + away;
+  }
+  _toolbar.center = CGPointMake(CGRectGetMidX(bounds),
+                                toolbarTop + _toolbar.bounds.size.height / 2);
+  _content.center = CGPointMake(CGRectGetMidX(bounds),
+                                contentTop + _content.bounds.size.height / 2);
 }
 
 - (void)layoutToolbarWidth:(CGFloat)width top:(CGFloat)top {
@@ -1369,10 +1439,23 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self saveTabsSoon];
 }
 
-// A new page in a tab: its toolbar shows again.
+// A tab on its way to a new page: its toolbar shows again.
 - (void)tabStartedNavigation:(VITab*)tab {
   if (tab == _selected) {
-    [self setToolbarHidden:NO];
+    [self showToolbarAnimated:YES];
+  }
+}
+
+// The new page is there. (It has a view of its own, and begins with the toolbar
+// shown.)
+- (void)tabShowsNewPage:(VITab*)tab {
+  if (tab.shell) {
+    tab.shell->set_controls_shrink_page(true);
+  }
+  if (tab == _selected) {
+    _pageDragging = NO;
+    [self showToolbarAnimated:YES];
+    [self layOutPage];
   }
 }
 
@@ -1561,13 +1644,17 @@ CGFloat VIStatusBarInset(UIView* view) {
             UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [_content insertSubview:page belowSubview:_ntp];
       }
-      // (The page's scroll view, which follows its root scroller's offset,
-      // tells how the page scrolls: "Hide the toolbar when scrolling".)
+      // (Whose scroll view tells how the page scrolls: "Hide the toolbar when
+      // scrolling".)
       if ([page isKindOfClass:[UIScrollView class]]) {
         static_cast<UIScrollView*>(page).delegate = self;
       }
-      tab.shell->web_contents()->WasShown();
     }
+  }
+  [self showToolbarAnimated:NO];
+  if (tab.shell && !tab.ntp) {
+    [self layOutPage];
+    tab.shell->web_contents()->WasShown();
   }
   [self refreshChrome];
 }
@@ -1600,7 +1687,6 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self lockOrientations:0 forShell:nullptr];
     _selected = tab;
     _pageDragging = NO;
-    [self setToolbarHidden:NO animated:NO];
   }
   tab.lastShown = [NSDate timeIntervalSinceReferenceDate];
   if (!tab.shell && !tab.ntp && tab.url.length) {
@@ -1915,6 +2001,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   _editing = YES;
+  [self showToolbarAnimated:YES];
   [_connectedAhead removeAllObjects];
   VITab* tab = _selected;
   _address.text = tab.ntp || [tab.url isEqualToString:@"about:blank"]
@@ -1938,6 +2025,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   _editing = NO;
+  [self letToolbarSlide];
   _suggestions.hidden = YES;
   [UIView animateWithDuration:0.15
                    animations:^{
@@ -2113,8 +2201,10 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 // The scroll views' delegate: the suggestions', and a page's (its
-// WebContents' view, which RenderWidgetHostViewIOS scrolls with the page's
-// root scroller and tells of the user's scrolls; it calls these four).
+// WebContents' view, which does not scroll itself: RenderWidgetHostViewIOS
+// tells of the user's scrolls with the calls below, and with
+// pageView:controlsShown: how much of the toolbar the page's last frame leaves
+// room for).
 - (BOOL)isSelectedPage:(UIScrollView*)scrollView {
   return _selected.shell && !_selected.ntp &&
          PageView(_selected.shell) == scrollView;
@@ -2125,35 +2215,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     [_address resignFirstResponder];
   } else if ([self isSelectedPage:scrollView]) {
     _pageDragging = YES;
-    _scrollTravel = 0;
-    _lastScrollY = scrollView.contentOffset.y;
-  }
-}
-
-- (void)scrollViewDidScroll:(UIScrollView*)scrollView {
-  if (![self isSelectedPage:scrollView]) {
-    return;
-  }
-  CGFloat y = scrollView.contentOffset.y;
-  CGFloat delta = y - _lastScrollY;
-  _lastScrollY = y;
-  if (!_pageDragging || ![VIStore sharedStore].hideToolbarOnScroll ||
-      [NSDate timeIntervalSinceReferenceDate] - _toolbarMovedAt <
-          kToolbarSlideSettle) {
-    return;
-  }
-  if (y <= 0) {
-    [self setToolbarHidden:NO];
-    return;
-  }
-  if ((delta > 0) != (_scrollTravel > 0)) {
-    _scrollTravel = 0;
-  }
-  _scrollTravel += delta;
-  if (_scrollTravel > kToolbarSlideDistance) {
-    [self setToolbarHidden:YES];
-  } else if (_scrollTravel < -kToolbarSlideDistance) {
-    [self setToolbarHidden:NO];
+    _toolbarHeldUntil = 0;
   }
 }
 
@@ -2166,34 +2228,99 @@ CGFloat VIStatusBarInset(UIView* view) {
                   willDecelerate:(BOOL)decelerate {
   if ([self isSelectedPage:scrollView]) {
     _pageDragging = NO;
+    [self toolbarFollowsPage];
   }
 }
 
-- (void)setToolbarHidden:(BOOL)hidden {
-  [self setToolbarHidden:hidden animated:YES];
+- (void)pageView:(UIScrollView*)scrollView controlsShown:(CGFloat)shown {
+  if ([self isSelectedPage:scrollView]) {
+    _toolbarAsked = shown;
+    [self toolbarFollowsPage];
+  }
 }
 
-- (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated {
-  if (hidden && ![VIStore sharedStore].hideToolbarOnScroll) {
-    hidden = NO;
-  }
-  if (hidden == _toolbarHidden) {
+// The toolbar as the page has it: it slides with the page under the finger, and
+// the page's compositor sends it the rest of its way once the finger is off.
+- (void)toolbarFollowsPage {
+  if (isnan(_toolbarAsked) || _editing || _finding || ![self toolbarSlides] ||
+      CFAbsoluteTimeGetCurrent() < _toolbarHeldUntil) {
     return;
   }
-  _toolbarHidden = hidden;
-  _scrollTravel = 0;
-  _toolbarMovedAt = [NSDate timeIntervalSinceReferenceDate];
+  if (_toolbarShown != _toolbarAsked) {
+    _toolbarShown = _toolbarAsked;
+    [self placeToolbar];
+  }
+  if (!_pageDragging && (_toolbarShown == 0 || _toolbarShown == 1)) {
+    [self setPageBesideToolbar:_toolbarShown == 1];
+  }
+}
+
+// Whether the page is laid out in the room beside the toolbar, or in the whole
+// of its view. While the toolbar slides neither changes, only what the page's
+// compositor shows of it: a page is not laid out in the middle of a scroll.
+- (void)setPageBesideToolbar:(BOOL)beside {
+  content::Shell* shell = _selected.shell;
+  if (shell && shell->controls_shrink_page() != beside) {
+    shell->set_controls_shrink_page(beside);
+    [self layOutPage];
+  }
+}
+
+// The page is told its size, if that is another now: at once, with the change
+// itself.
+- (void)layOutPage {
+  if (!_selected.shell) {
+    return;
+  }
+  for (UIView* view in PageView(_selected.shell).subviews) {
+    [view setNeedsLayout];
+    [view layoutIfNeeded];
+  }
+}
+
+// The toolbar shown, however far the page is scrolled, and the page told so.
+- (void)showToolbarAnimated:(BOOL)animated {
+  _toolbarAsked = NAN;
+  _toolbarHeldUntil = CFAbsoluteTimeGetCurrent() + kToolbarHeld;
+  if ([self toolbarSlides] && _selected.shell) {
+    // (It stays while one types an address, or looks for words in the page.)
+    _selected.shell->web_contents()->UpdateBrowserControlsState(
+        _editing || _finding ? cc::BrowserControlsState::kShown
+                             : cc::BrowserControlsState::kBoth,
+        cc::BrowserControlsState::kShown, /*animate=*/false, std::nullopt);
+    [self setPageBesideToolbar:YES];
+    // (What the page says meanwhile holds after all: a finger may be on it.)
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 static_cast<int64_t>((kToolbarHeld + 0.05) *
+                                                      NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+                     [self toolbarFollowsPage];
+                   });
+  }
+  if (_toolbarShown == 1) {
+    return;
+  }
+  _toolbarShown = 1;
   if (!self.isViewLoaded) {
     return;
   }
   if (!animated) {
-    [self layout];
+    [self placeToolbar];
     return;
   }
   [UIView animateWithDuration:0.2
                    animations:^{
-                     [self layout];
+                     [self placeToolbar];
                    }];
+}
+
+// Typing, or looking for words, is over: the toolbar may go again.
+- (void)letToolbarSlide {
+  if ([self toolbarSlides] && _selected.shell) {
+    _selected.shell->web_contents()->UpdateBrowserControlsState(
+        cc::BrowserControlsState::kBoth, cc::BrowserControlsState::kBoth,
+        /*animate=*/false, std::nullopt);
+  }
 }
 
 - (void)keyboardWillShow:(NSNotification*)notification {
@@ -2232,6 +2359,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   _finding = YES;
+  [self showToolbarAnimated:YES];
   _findBar.hidden = NO;
   _findCount.text = @"";
   [self.view bringSubviewToFront:_findBar];
@@ -2241,6 +2369,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 
 - (void)hideFindBar {
   _finding = NO;
+  [self letToolbarSlide];
   _findBar.hidden = YES;
   [_findText resignFirstResponder];
   if (_selected.shell) {
@@ -2500,9 +2629,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)applyToolbarSettings {
-  if (![VIStore sharedStore].hideToolbarOnScroll) {
-    _toolbarHidden = NO;
-  }
+  [self showToolbarAnimated:NO];
   if (self.isViewLoaded) {
     [self layout];
   }
@@ -2777,6 +2904,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     view.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
   }
   [self layout];
+  [self showToolbarAnimated:NO];
 }
 
 - (void)didEnterBackground {

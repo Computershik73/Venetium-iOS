@@ -1,0 +1,163 @@
+diff --git a/base/message_loop/message_pump_apple.h b/base/message_loop/message_pump_apple.h
+index 148b5a14..24a36c65 100644
+--- a/base/message_loop/message_pump_apple.h
++++ b/base/message_loop/message_pump_apple.h
+@@ -42,6 +42,12 @@
+ #include "base/run_loop.h"
+ #include "build/build_config.h"
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include <mach/mach.h>
++
++#include "base/apple/scoped_mach_port.h"
++#endif
++
+ #if defined(__OBJC__)
+ #if BUILDFLAG(IS_IOS)
+ #import <Foundation/Foundation.h>
+@@ -169,6 +175,20 @@ class BASE_EXPORT MessagePumpCFRunLoopBase : public MessagePump {
+   static void RunWorkSource(void* info);
+   bool RunWork();
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // What ScheduleWork() wakes the loop with: a message to a port of the pump's
++  // own, one of those the loop waits for. CFRunLoopWakeUp() sends its message
++  // with the loop's lock held, and on one processor a main thread that is given
++  // it ahead of whoever wakes it runs at that very message, into the lock: two
++  // more turns of the kernel's for each task it is given. They were a sixth of
++  // the compositor thread's time in a scroll on an iPhone 4.
++  static mach_port_t GetWakePort(void* info);
++  static void* RunWakeSource(void* message,
++                             CFIndex size,
++                             CFAllocatorRef allocator,
++                             void* info);
++#endif
++
+   // Perform idle-priority work.  This is normally called by PreWaitObserver,
+   // but can also be invoked from RunNestingDeferredWork when returning from a
+   // nested loop.  When this function actually does perform idle work, it will
+@@ -231,6 +251,11 @@ class BASE_EXPORT MessagePumpCFRunLoopBase : public MessagePump {
+   // callbacks.
+   apple::ScopedCFTypeRef<CFRunLoopTimerRef> delayed_work_timer_;
+   apple::ScopedCFTypeRef<CFRunLoopSourceRef> work_source_;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  apple::ScopedMachReceiveRight wake_port_;
++  apple::ScopedMachSendRight wake_port_send_right_;
++  apple::ScopedCFTypeRef<CFRunLoopSourceRef> wake_source_;
++#endif
+   apple::ScopedCFTypeRef<CFRunLoopSourceRef> nesting_deferred_work_source_;
+   apple::ScopedCFTypeRef<CFRunLoopObserverRef> pre_wait_observer_;
+   apple::ScopedCFTypeRef<CFRunLoopObserverRef> after_wait_observer_;
+diff --git a/base/message_loop/message_pump_apple.mm b/base/message_loop/message_pump_apple.mm
+index c2b4b9b7..e0fe7eb7 100644
+--- a/base/message_loop/message_pump_apple.mm
++++ b/base/message_loop/message_pump_apple.mm
+@@ -38,6 +38,10 @@
+ #import <AppKit/AppKit.h>
+ #endif  // !BUILDFLAG(IS_IOS)
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include "base/apple/mach_logging.h"
++#endif
++
+ namespace base {
+ 
+ namespace {
+@@ -111,6 +115,9 @@ class MessagePumpCFRunLoopBase::ScopedModeEnabler {
+     CFRunLoopRef loop = owner_->run_loop_.get();
+     CFRunLoopAddTimer(loop, owner_->delayed_work_timer_.get(), mode());
+     CFRunLoopAddSource(loop, owner_->work_source_.get(), mode());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    CFRunLoopAddSource(loop, owner_->wake_source_.get(), mode());
++#endif
+     CFRunLoopAddSource(loop, owner_->nesting_deferred_work_source_.get(),
+                        mode());
+     CFRunLoopAddObserver(loop, owner_->pre_wait_observer_.get(), mode());
+@@ -130,6 +137,9 @@ class MessagePumpCFRunLoopBase::ScopedModeEnabler {
+     CFRunLoopRemoveObserver(loop, owner_->after_wait_observer_.get(), mode());
+     CFRunLoopRemoveSource(loop, owner_->nesting_deferred_work_source_.get(),
+                           mode());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    CFRunLoopRemoveSource(loop, owner_->wake_source_.get(), mode());
++#endif
+     CFRunLoopRemoveSource(loop, owner_->work_source_.get(), mode());
+     CFRunLoopRemoveTimer(loop, owner_->delayed_work_timer_.get(), mode());
+   }
+@@ -195,10 +205,44 @@ void MessagePumpCFRunLoopBase::OnDidQuit() {
+ 
+ // May be called on any thread.
+ void MessagePumpCFRunLoopBase::ScheduleWork() {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  mach_msg_header_t message = {};
++  message.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0);
++  message.msgh_size = sizeof(message);
++  message.msgh_remote_port = wake_port_.get();
++  const mach_msg_return_t result =
++      mach_msg(&message, MACH_SEND_MSG | MACH_SEND_TIMEOUT, sizeof(message), 0,
++               MACH_PORT_NULL, /*timeout=*/0, MACH_PORT_NULL);
++  if (result == MACH_MSG_SUCCESS) {
++    return;
++  }
++  mach_msg_destroy(&message);
++  if (result == MACH_SEND_TIMED_OUT) {
++    // The port holds one message, and one is there: the loop is to wake anyway.
++    return;
++  }
++#endif
+   CFRunLoopSourceSignal(work_source_.get());
+   CFRunLoopWakeUp(run_loop_.get());
+ }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// static
++mach_port_t MessagePumpCFRunLoopBase::GetWakePort(void* info) {
++  return static_cast<MessagePumpCFRunLoopBase*>(info)->wake_port_.get();
++}
++
++// Called from the run loop, as it wakes.
++// static
++void* MessagePumpCFRunLoopBase::RunWakeSource(void* message,
++                                              CFIndex size,
++                                              CFAllocatorRef allocator,
++                                              void* info) {
++  RunWorkSource(info);
++  return nullptr;  // (No answer.)
++}
++#endif
++
+ // Must be called on the run loop thread.
+ void MessagePumpCFRunLoopBase::ScheduleDelayedWork(
+     const Delegate::NextWorkInfo& next_work_info) {
+@@ -276,6 +320,32 @@ MessagePumpCFRunLoopBase::MessagePumpCFRunLoopBase(int initial_mode_mask) {
+   work_source_.reset(CFRunLoopSourceCreate(/*allocator=*/nullptr,
+                                            /*order=*/1,
+                                            /*context=*/&source_context));
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (Not with CreateMachPort(), whose mach_port_construct() is iOS 7's.)
++  const mach_port_t task = mach_task_self();
++  kern_return_t result = mach_port_allocate(
++      task, MACH_PORT_RIGHT_RECEIVE,
++      apple::ScopedMachReceiveRight::Receiver(wake_port_).get());
++  MACH_CHECK(result == KERN_SUCCESS, result) << "mach_port_allocate";
++  result = mach_port_insert_right(task, wake_port_.get(), wake_port_.get(),
++                                  MACH_MSG_TYPE_MAKE_SEND);
++  MACH_CHECK(result == KERN_SUCCESS, result) << "mach_port_insert_right";
++  wake_port_send_right_.reset(wake_port_.get());
++  mach_port_limits_t limits = {};
++  limits.mpl_qlimit = 1;
++  result = mach_port_set_attributes(
++      task, wake_port_.get(), MACH_PORT_LIMITS_INFO,
++      reinterpret_cast<mach_port_info_t>(&limits), MACH_PORT_LIMITS_INFO_COUNT);
++  MACH_CHECK(result == KERN_SUCCESS, result) << "mach_port_set_attributes";
++  CFRunLoopSourceContext1 wake_context = {};
++  wake_context.version = 1;
++  wake_context.info = this;
++  wake_context.getPort = GetWakePort;
++  wake_context.perform = RunWakeSource;
++  wake_source_.reset(CFRunLoopSourceCreate(
++      /*allocator=*/nullptr, /*order=*/1,
++      reinterpret_cast<CFRunLoopSourceContext*>(&wake_context)));
++#endif
+   source_context.perform = RunNestingDeferredWorkSource;
+   nesting_deferred_work_source_.reset(
+       CFRunLoopSourceCreate(/*allocator=*/nullptr,
