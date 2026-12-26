@@ -13,8 +13,8 @@ Android's interface drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.18, has run on that iPad 2 only, for short tests: how it does
-> on yours is [worth telling](#reporting-a-problem). See
+> 150.7871.222.18, has run on these two devices only, for short tests: how it
+> does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
 ## What it does
