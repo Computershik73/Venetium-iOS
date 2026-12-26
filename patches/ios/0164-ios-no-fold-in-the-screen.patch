@@ -1,0 +1,27 @@
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios.mm b/content/browser/renderer_host/render_widget_host_view_ios.mm
+index 57655094..0466d0d4 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios.mm
+@@ -1292,6 +1292,14 @@ void RenderWidgetHostViewIOS::ComputeDisplayFeature() {
+   }
+ 
+   display_feature_ = std::nullopt;
++#if defined(ARCH_CPU_32_BITS)
++  // Venetium: none of these devices folds. What follows takes the view itself
++  // for the fold, from the view's top on, and so the screen for one of two
++  // parts, the upper of which has no height. That is the height which the style
++  // of fullscreen elements gives them on such a screen (css/fullscreen.css):
++  // the screen went black.
++  return;
++#else
+   gfx::Rect view_bounds([ui_view_->view_ bounds]);
+   if (view_bounds.IsEmpty()) {
+     return;
+@@ -1312,6 +1320,7 @@ void RenderWidgetHostViewIOS::ComputeDisplayFeature() {
+                         transformed_display_feature.x(),
+                         transformed_display_feature.width()};
+   }
++#endif
+ }
+ 
+ }  // namespace content

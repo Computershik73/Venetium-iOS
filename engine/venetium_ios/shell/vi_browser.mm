@@ -807,6 +807,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   // its size while the window goes from one to another.
   BOOL _fullscreenWaits;
   BOOL _pageKeepsSize;
+  // The toolbar's heights are others than the page was told.
+  BOOL _controlsChanged;
   UIInterfaceOrientation _orientationBeforeLock;
   NSInteger _heldOrientation;
   CGFloat _keyboardHeight;
@@ -1145,7 +1147,11 @@ CGFloat VIStatusBarInset(UIView* view) {
       page.frame = _content.bounds;
     }
   }
-  if (told) {
+  // (A page that keeps its size for now is told of the toolbar with the new one:
+  // it would lay itself out twice.)
+  _controlsChanged |= told;
+  if (_controlsChanged && !_pageKeepsSize) {
+    _controlsChanged = NO;
     [self layOutPage];
   }
   [self layoutFindBar];

@@ -770,7 +770,20 @@ the content layer) as one executable, `Venetium`:
     the locked orientations supported; when the lock ends it turns to
     how the device is held then, which gravity tells (UIKit's
     accelerometer: UIKit itself says nothing of a device turned to the
-    orientation it was set to). Not tested on a device yet.
+    orientation it was set to).
+  - An element gone fullscreen had no height, up to .17: a video that fills
+    it, or is it, left the screen black. The style of such an element
+    (css/fullscreen.css) gives it the upper part of a screen that folds, and
+    Chromium's view for iOS takes the view itself for the fold
+    (`ComputeDisplayFeature`): a screen of two parts, the upper one of no
+    height. None of these devices folds (patch 0164). Players that set the
+    video's own size in pixels had it all the same.
+  - A page is laid out for one new size as it goes fullscreen on a phone held
+    upright, not for two: it asks for its lock as soon as it hears that it is
+    fullscreen, so the window waits up to 0.3 s for that, turns, and only then
+    gives the page its size, and the toolbar's leaving with it
+    (`_fullscreenWaits`, `_pageKeepsSize` in shell/vi_browser.mm). On the way
+    back the interface turns first.
   - Launch images (app/Resources/Default-*.png, made by
     tools/make-icons.py, named by Info.plist's UILaunchImages): iOS runs
     an app at a screen's own size only if it has a launch image of that
