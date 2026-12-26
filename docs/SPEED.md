@@ -217,6 +217,12 @@ place, and those are what a user sees.
   nothing between frames from then on; every frame has to be whole (0161).
 - A sharegroup for the context that compiles ahead: it holds up the one that draws.
 - With the driver's cache blocked, compiling ahead on another thread gives nothing.
+- Three guesses at why pikabu.ru and vc.ru stop at some 30 pictures a second. Small round
+  boxes that make Skia draw all tiles with the program for clipped edges: it keeps the
+  two kinds apart (`TextureOp::onCombineIfPossible`), and a page made so scrolls at 53
+  to 56 like one without. A layer that keeps the last picture (`--vi-fresh-layer`): 28
+  either way. A processor that is busy with memory beside the chip: 11 ms a frame either
+  way.
 - Moving classes between the spaces of Blink's heap: 0 to 6 %.
 - `sched_yield()` or a thread of the background class, to let a VPN's program run.
 
@@ -225,6 +231,14 @@ place, and those are what a user sees.
 - **A loop whose result nobody uses** is thrown out by the optimizing compiler, or not,
   by chance: 2300 or 27000 rounds a second for the same page. Use loads that keep
   their result (work's `jsbench.js`), and look at the rate second by second.
+- **Is it the page that moves?** A window over it (an offer to sign in, a notice about
+  cookies) may take the finger, or lie there half transparent and be drawn with every
+  picture. `--vi-scrolls` says what box was scrolled and from where; the places have to
+  follow each other as asked for. Without that line a run says nothing: rutube.ru gave
+  such void runs, and the owner of the iPhone 4 asked the same of pikabu.ru's (there it
+  was the page in all runs that had the line).
+- **A chip that waits looks busy.** glFinish() around a frame took 5 or 15 ms for the same
+  picture: the 10 are the wait for the screen to give a buffer back.
 - **The first run after changing the version** has cold shader caches: compare second
   runs, or make both cold on purpose (delete the driver's cache).
 - **A sampler slows a scroll down.** For speed, runs without one.
@@ -278,8 +292,12 @@ On the PC this was done on, in `work/` (not in git, as its logs hold browsed add
 
 ## Open
 
-- pikabu.ru scrolls at 28 pictures a second on the iPhone 4 (21 before 0168) with the
-  chip at 63 to 93 %.
+- pikabu.ru scrolls at 28 pictures a second on the iPhone 4 (21 before 0168). It is the
+  processor that is short, though the chip shows 63 to 93 %: a picture takes 33 ms of it
+  there and 14 on a page of two plain layers, which runs at 56. By thread, in ms
+  (pikabu, the plain page): compositor 9.3 and 3.8, viz 5.1 and 2.8, graphics 5.6 and
+  2.8, main 8.4 and 3.8 (that one goes by the touches, not by the pictures). The page
+  has 74 layers, 39 of them only because they lie over something animated.
 - `programs-543.bin`, the first list of GL programs for A5 and A6, is to be made on an
   iPad 2; .19 has not run on one yet.
 - The driver's cache is on by itself on iOS 6 and 7 only. Whether iOS 8 to 10 leave the
