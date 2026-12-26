@@ -1637,6 +1637,48 @@ longest standstill was 0.6 s. Side by side, pages of gradients, blurs, shadows a
 photographs differ by less than one level of 255 on the average, and in a few
 places of a strong blur by up to 18.
 
+That is what is left after each start of the device, when the driver's cache is
+empty, and at the first sight of each new kind of thing. But what the driver has
+compiled it has for every context of the app: six programs that took an iPhone 4's
+driver 4.4 s took it 0.1 s after a thread with a context of its own had compiled
+them, and that thread did not hold up the one that draws. So programs are made
+ahead:
+
+- ANGLE tells the app of each program that is drawn with, and in which way (patch
+  0165, `ProgramGL::noteDraw`). Tried one by one, the driver of an SGX 535 compiles
+  a program anew for three things of a draw's state only: whether it blends, which
+  channels it writes, and which channels its textures have (alpha, luminance, both,
+  or colours). Not for the target's format, the textures' filters, edges and sizes,
+  or how the corners' data is laid out;
+- the app keeps these programs, 2 KB of text each, in `GL Programs` among its
+  caches: the 120 that were needed most often and last (32 on 256 MB);
+- after the device's next start a thread has the driver compile each of them in
+  each of its ways, by drawing three corners with it that are all at one place, and
+  so no pixel (`shell/vi_programs_ahead.mm`). 77 programs took 10 s of an iPhone 4
+  that had nothing else to do. In the background the thread waits, as OpenGL ES may
+  not be used there;
+- it comes after every other thread of the device, those included that launchd keeps
+  in the background (a VPN's program). On one core such a thread may come to hold a
+  lock while others have work for seconds. So whoever goes to sleep over one of
+  base's or PartitionAlloc's locks lends it a place among the others until then
+  (compat/libsystem.c; iOS 10's own locks do that);
+- a device that has no such list begins with the app's: `app/Resources/
+  programs-535.bin` for A4, `programs-543.bin` for A5 and A6, made of the lists of
+  such devices by `tools/gl-programs.py`. If pages draw with none of its programs,
+  it is another build's, and is left alone.
+
+`--vi-programs-ahead=0` does without. In a minute of habr.com on an iPhone 4 as it
+is after a start of the phone, compiling then took 0.3 s, not 7.5.
+
+One program took the driver 2.6 s: SVG's noise (`feTurbulence`), which an
+advertisement uses, with `feDisplacementMap`, to give a box ragged edges. Such a
+program looks into a table some 24 times a pixel for each octave of the noise, and
+where a part of the box moves, it runs for each picture of the screen: 4 s each on
+an iPhone 4, 0.15 s on an iPad 2, for as long as the box is in sight. On A4 to A6
+noise is one colour, the mean of what it would be, and displaces nothing (patch
+0166; `--vi-noise=1` has it worked out). The box has straight edges, and grain over
+a picture is an even veil.
+
 What was learnt of an SGX 535 on the way: arithmetic in `mediump` takes six times
 as long as in `lowp`, but `lowp` moves a flat colour by up to three levels, so the
 blur stays in `mediump`; and reading a texture at a place that comes out of a

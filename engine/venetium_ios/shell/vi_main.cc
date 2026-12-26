@@ -40,6 +40,7 @@
 #include "net/base/network_activity_monitor.h"
 #include "venetium_ios/compat/giving_way.h"
 #include "venetium_ios/shell/vi_crash_log.h"
+#include "venetium_ios/shell/vi_programs_ahead.h"
 
 extern "C" int ContentAppMain(int argc, const char** argv);
 
@@ -1038,9 +1039,15 @@ int main(int argc, char** argv) {
     // it: nodrivercache there, drivercache on the others.)
     const bool seen = kCFCoreFoundationVersionNumber >= 793.00 &&
                       kCFCoreFoundationVersionNumber < 1140.1;
-    SetUpDriverShaderCache(argv[0], caches,
-                           seen ? !HasDocument(documents, "nodrivercache")
-                                : HasDocument(documents, "drivercache"));
+    const bool keeps = seen ? !HasDocument(documents, "nodrivercache")
+                            : HasDocument(documents, "drivercache");
+    SetUpDriverShaderCache(argv[0], caches, keeps);
+    // (Where the driver keeps nothing, nothing can be made ahead. An app that is
+    // not in /Applications has its files, and the driver's, in a container.)
+    if ((keeps || strncmp(argv[0], "/Applications/", 14) != 0) &&
+        !caches.empty() && !HasDocument(documents, "nogpu")) {
+      venetium::MakeProgramsAhead(caches + "/GL Programs");
+    }
     // Pages' fonts, unpacked and checked once, are used mapped from files
     // (Blink's KeptWebFonts; "Clear browsing data" removes them with the
     // cache).

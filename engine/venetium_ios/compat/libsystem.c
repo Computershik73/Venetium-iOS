@@ -205,6 +205,52 @@ static void ReturnWaiter(struct vi_waiter* waiter) {
   OSSpinLockUnlock(&g_idle_lock);
 }
 
+// The app's thread that comes after all others, while there is one (compat.h).
+// Whoever sleeps over a lock lends it a place among the others for that time: it
+// may be the one that holds the lock, and it would not come to release it as
+// long as any other thread has something to do.
+static thread_t g_last_thread;
+static int g_last_importance;
+static int g_lenders;
+static OSSpinLock g_lending;
+
+static void SetImportance(thread_t thread, integer_t importance) {
+  thread_precedence_policy_data_t policy = {importance};
+  thread_policy_set(thread, THREAD_PRECEDENCE_POLICY, (thread_policy_t)&policy,
+                    THREAD_PRECEDENCE_POLICY_COUNT);
+}
+
+VI_HIDDEN void vi_set_last_thread(thread_t thread, int importance) {
+  OSSpinLockLock(&g_lending);
+  g_last_importance = importance;
+  __atomic_store_n(&g_last_thread, thread, __ATOMIC_RELAXED);
+  if (thread && g_lenders == 0) {
+    SetImportance(thread, importance);
+  }
+  OSSpinLockUnlock(&g_lending);
+}
+
+static bool Lend(void) {
+  const thread_t last = __atomic_load_n(&g_last_thread, __ATOMIC_RELAXED);
+  if (!last || last == pthread_mach_thread_np(pthread_self())) {
+    return false;
+  }
+  OSSpinLockLock(&g_lending);
+  if (g_lenders++ == 0 && g_last_thread) {
+    SetImportance(g_last_thread, 0);
+  }
+  OSSpinLockUnlock(&g_lending);
+  return true;
+}
+
+static void TakeBack(void) {
+  OSSpinLockLock(&g_lending);
+  if (--g_lenders == 0 && g_last_thread) {
+    SetImportance(g_last_thread, g_last_importance);
+  }
+  OSSpinLockUnlock(&g_lending);
+}
+
 // Sleeps until the lock is released, unless it is no longer awaited. True if
 // it was handed over.
 static bool SleepOver(const vi_unfair_lock* lock, bool woken) {
@@ -233,9 +279,13 @@ static bool SleepOver(const vi_unfair_lock* lock, bool woken) {
   }
   OSSpinLockUnlock(&list->lock);
   if (sleep) {
+    const bool lent = Lend();
     while (semaphore_wait(waiter->semaphore) == KERN_ABORTED) {
     }
     __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    if (lent) {
+      TakeBack();
+    }
   }
   bool handed = waiter->handed;
   ReturnWaiter(waiter);
@@ -430,12 +480,6 @@ static integer_t ImportanceOf(unsigned int qos, int priority) {
   return vi_thread_importance[qos >= QOS_CLASS_DEFAULT   ? 0
                               : qos >= QOS_CLASS_UTILITY ? 1
                                                          : 2];
-}
-
-static void SetImportance(thread_t thread, integer_t importance) {
-  thread_precedence_policy_data_t policy = {importance};
-  thread_policy_set(thread, THREAD_PRECEDENCE_POLICY, (thread_policy_t)&policy,
-                    THREAD_PRECEDENCE_POLICY_COUNT);
 }
 
 VI_HIDDEN int pthread_set_qos_class_self_np(qos_class_t qos, int priority) {

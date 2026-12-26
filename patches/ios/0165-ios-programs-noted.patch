@@ -1,0 +1,213 @@
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/ContextGL.cpp b/third_party/angle/src/libANGLE/renderer/gl/ContextGL.cpp
+index 6f8f53de..d7800601 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/ContextGL.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/ContextGL.cpp
+@@ -359,6 +359,21 @@ angle::Result ContextGL::finish(const gl::Context *context)
+     return applyRecreateFboWorkaroundIfNeeded(context);
+ }
+ 
++namespace
++{
++// Venetium: (WebGL's programs are a page's own, and are not kept.)
++ANGLE_INLINE void NoteDraw(const gl::Context *context)
++{
++    if (vi_program_drawn != nullptr && !context->isWebGL())
++    {
++        if (const gl::Program *program = context->getState().getProgram())
++        {
++            GetImplAs<ProgramGL>(program)->noteDraw(context->getState());
++        }
++    }
++}
++}  // namespace
++
+ ANGLE_INLINE angle::Result ContextGL::setDrawArraysState(const gl::Context *context,
+                                                          GLint first,
+                                                          GLsizei count,
+@@ -461,6 +476,7 @@ angle::Result ContextGL::drawArrays(const gl::Context *context,
+ #endif
+ 
+     ANGLE_TRY(setDrawArraysState(context, first, count, instanceCount));
++    NoteDraw(context);
+     if (!executable->usesMultiview())
+     {
+         ANGLE_GL_TRY(context, getFunctions()->drawArrays(ToGLenum(mode), first, count));
+@@ -486,6 +502,7 @@ angle::Result ContextGL::drawArraysInstanced(const gl::Context *context,
+         GetInstancedDrawAdjustedInstanceCount(executable, instanceCount);
+ 
+     ANGLE_TRY(setDrawArraysState(context, first, count, adjustedInstanceCount));
++    NoteDraw(context);
+     ANGLE_GL_TRY(context, getFunctions()->drawArraysInstanced(ToGLenum(mode), first, count,
+                                                               adjustedInstanceCount));
+     mRenderer->markWorkSubmitted();
+@@ -626,6 +643,7 @@ angle::Result ContextGL::drawElements(const gl::Context *context,
+ #endif  // ANGLE_STATE_VALIDATION_ENABLED
+ 
+     ANGLE_TRY(setDrawElementsState(context, count, type, indices, instanceCount, &drawIndexPtr));
++    NoteDraw(context);
+     if (!executable->usesMultiview())
+     {
+         ANGLE_GL_TRY(context, getFunctions()->drawElements(ToGLenum(mode), count, ToGLenum(type),
+@@ -689,6 +707,7 @@ angle::Result ContextGL::drawElementsInstanced(const gl::Context *context,
+ 
+     ANGLE_TRY(setDrawElementsState(context, count, type, indices, adjustedInstanceCount,
+                                    &drawIndexPointer));
++    NoteDraw(context);
+     ANGLE_GL_TRY(context,
+                  getFunctions()->drawElementsInstanced(ToGLenum(mode), count, ToGLenum(type),
+                                                        drawIndexPointer, adjustedInstanceCount));
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.cpp b/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.cpp
+index 49696e1d..646a1e57 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.cpp
+@@ -31,6 +31,12 @@
+ #include "platform/PlatformMethods.h"
+ #include "platform/autogen/FeaturesGL_autogen.h"
+ 
++void (*vi_program_drawn)(const char *vertex,
++                         const char *fragment,
++                         const char *const *attributes,
++                         size_t attributeCount,
++                         uint32_t way) = nullptr;
++
+ namespace rx
+ {
+ namespace
+@@ -613,6 +619,92 @@ angle::Result ProgramGL::passthroughLinkJobImpl(const gl::Extensions &extensions
+     return angle::Result::Continue;
+ }
+ 
++namespace
++{
++// What a texture's channels are, to the driver: the numbers are kept in files
++// (venetium_ios/shell/vi_programs_ahead.mm makes such textures again).
++uint32_t ChannelsOf(const gl::Texture *texture)
++{
++    if (texture == nullptr || texture->getType() != gl::TextureType::_2D)
++    {
++        return 0;
++    }
++    const gl::InternalFormat &format = *texture->getFormat(gl::TextureTarget::_2D, 0).info;
++    const bool halfFloat             = format.type == GL_HALF_FLOAT_OES || format.type == GL_HALF_FLOAT;
++    switch (format.format)
++    {
++        case GL_ALPHA:
++            return 1;
++        case GL_LUMINANCE:
++            return 2;
++        case GL_LUMINANCE_ALPHA:
++            return 3;
++        case GL_RED:
++            return halfFloat ? 6 : 4;
++        case GL_RG:
++            return halfFloat ? 7 : 5;
++        default:
++            return halfFloat ? 8 : 0;
++    }
++}
++}  // namespace
++
++void ProgramGL::noteDraw(const gl::State &state)
++{
++    // Bit 0: it blends. Bits 1 and 2: all channels are written, all but alpha,
++    // none, or others. From bit 4 on, four bits for each texture it reads.
++    uint32_t way       = state.isBlendEnabled() ? 1 : 0;
++    const uint8_t mask = state.getBlendStateExt().getColorMaskIndexed(0);
++    way |= (mask == 0xf ? 0 : mask == 0x7 ? 1 : mask == 0 ? 2 : 3) << 1;
++    uint32_t shift = 4;
++    for (size_t unit : mState.getExecutable().getActiveSamplersMask())
++    {
++        if (shift == 32)
++        {
++            break;
++        }
++        way |= ChannelsOf(state.getActiveTexturesCache()[unit]) << shift;
++        shift += 4;
++    }
++    if (way == mLastWay)
++    {
++        return;
++    }
++    mLastWay = way;
++    if (std::find(mWays.begin(), mWays.end(), way) != mWays.end())
++    {
++        return;
++    }
++    mWays.push_back(way);
++    const gl::SharedCompiledShaderState &vertex   = mState.getAttachedShader(gl::ShaderType::Vertex);
++    const gl::SharedCompiledShaderState &fragment = mState.getAttachedShader(gl::ShaderType::Fragment);
++    if (!vertex || !fragment || !vertex->translatedSource || !fragment->translatedSource)
++    {
++        return;
++    }
++    // (By location, as linkJobImpl() binds them; nullptr for one that has none.)
++    std::vector<const char *> attributes;
++    for (const gl::ProgramInput &attribute : mState.getExecutable().getProgramInputs())
++    {
++        if (!attribute.isActive() || attribute.isBuiltIn())
++        {
++            continue;
++        }
++        const size_t location = static_cast<size_t>(attribute.getLocation());
++        if (location >= 16)
++        {
++            return;
++        }
++        if (attributes.size() <= location)
++        {
++            attributes.resize(location + 1, nullptr);
++        }
++        attributes[location] = attribute.mappedName.c_str();
++    }
++    vi_program_drawn(vertex->translatedSource->c_str(), fragment->translatedSource->c_str(),
++                     attributes.data(), attributes.size(), way);
++}
++
+ void ProgramGL::attachShaders()
+ {
+     if (mAttachedShaders[gl::ShaderType::Compute] != 0)
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.h b/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.h
+index a788d476..f7b6f341 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.h
++++ b/third_party/angle/src/libANGLE/renderer/gl/ProgramGL.h
+@@ -20,6 +20,15 @@ namespace angle
+ struct FeaturesGL;
+ }  // namespace angle
+ 
++// Venetium: told of each program that is drawn with, once for each way it is
++// drawn (see ProgramGL::noteDraw). Set by the app (venetium_ios/shell/
++// vi_programs_ahead.mm), nothing without it.
++extern "C" void (*vi_program_drawn)(const char *vertex,
++                                    const char *fragment,
++                                    const char *const *attributes,
++                                    size_t attributeCount,
++                                    uint32_t way);
++
+ namespace rx
+ {
+ 
+@@ -62,6 +71,13 @@ class ProgramGL : public ProgramImpl
+ 
+     void onUniformBlockBinding(gl::UniformBlockIndex uniformBlockIndex) override;
+ 
++    // Venetium: the driver of a PowerVR SGX compiles a program for the hardware
++    // when something is first drawn with it, and anew for some of the state it is
++    // drawn with: whether it blends, which channels are written, which of them
++    // the textures have. The app keeps the programs that pages were drawn with,
++    // and these ways, to have them compiled before they are needed.
++    void noteDraw(const gl::State &state);
++
+     const ProgramExecutableGL *getExecutable() const
+     {
+         return GetImplAs<ProgramExecutableGL>(&mState.getExecutable());
+@@ -112,6 +128,10 @@ class ProgramGL : public ProgramImpl
+     GLuint mProgramID;
+ 
+     std::shared_ptr<RendererGL> mRenderer;
++
++    // Venetium: the ways it has been drawn in, the last one first.
++    uint32_t mLastWay = ~0u;
++    std::vector<uint32_t> mWays;
+ };
+ 
+ }  // namespace rx

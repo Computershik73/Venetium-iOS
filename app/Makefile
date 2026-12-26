@@ -45,6 +45,8 @@ after-stage::
 	      "$(VI_OUT)/venetium_filters/LICENSE.txt" "$(APP_DIR)/filters/"; \
 	 else echo "no ad blocker lists: tools/build-filters.sh"; fi
 	@cp Resources/*.png "$(APP_DIR)/" 2>/dev/null || true
+# The GL programs that pages are drawn with (tools/gl-programs.py).
+	@cp Resources/programs-*.bin "$(APP_DIR)/" 2>/dev/null || true
 # iOS 5 and 6 show an icon from /Applications as its file is: round corners and
 # the shadow are in it (tools/make-icons.py).
 	@cp Icons-rounded/*.png "$(APP_DIR)/"

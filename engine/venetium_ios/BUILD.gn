@@ -99,6 +99,8 @@ executable("venetium") {
   sources = [
     "//content/shell/app/shell_main.cc",
     "shell/vi_main.cc",
+    "shell/vi_programs_ahead.h",
+    "shell/vi_programs_ahead.mm",
   ]
   deps = [
     ":compat",
