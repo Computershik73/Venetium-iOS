@@ -1,0 +1,174 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+index 1bdb161c..460e7df3 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+@@ -33,6 +33,15 @@
+ #error Platform not supported.
+ #endif
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++// Venetium: called when the reserve of addresses was given up, as nothing else
++// was left (shell/vi_platform_delegate.mm sets it). Under PartitionAlloc's
++// locks: it must not allocate.
++extern "C" {
++void (*vi_reserve_of_addresses_used)() = nullptr;
++}
++#endif
++
+ namespace partition_alloc {
+ 
+ namespace {
+@@ -231,6 +240,36 @@ void SetAlignedHintsAtFreed(uintptr_t address) {
+   }
+ }
+ 
++// Pages at an aligned address, found by the kernel. mmap() knows no alignment:
++// it gives the first gap that is long enough, and what was not aligned had to
++// be given back and asked for again, twice, and then with as much room again as
++// the alignment. After some minutes of heavy pages a process had 60 to 80 MB of
++// addresses free, among them gaps of just the 2 MB of a super page, and yet
++// ended for want of one: none was found but by chance, and no 4 MB were left in
++// one piece.
++uintptr_t AllocAlignedPages(uintptr_t hint,
++                            size_t length,
++                            size_t align,
++                            PageAccessibilityConfiguration accessibility,
++                            PageTag page_tag) {
++  uintptr_t ret = internal::SystemAllocAlignedPagesInternal(
++      hint, length, align, accessibility, page_tag);
++  if (!ret && hint) {
++    // (From the hint on there may be none.)
++    ret = internal::SystemAllocAlignedPagesInternal(0, length, align,
++                                                    accessibility, page_tag);
++  }
++  if (!ret && ReleaseReservation()) {
++    ret = internal::SystemAllocAlignedPagesInternal(0, length, align,
++                                                    accessibility, page_tag);
++  }
++  if (ret) {
++    g_total_mapped_address_space.fetch_add(length, std::memory_order_relaxed);
++    SetAlignedHintAfter(ret, length, align);
++  }
++  return ret;
++}
++
+ }  // namespace
+ #endif  // PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+ 
+@@ -261,6 +300,15 @@ uintptr_t AllocPagesWithAlignOffset(
+       address = hint->load(std::memory_order_relaxed);
+     }
+   }
++  if (align > internal::PageAllocationGranularity() && align_offset == 0 &&
++      file_descriptor_for_shared_alloc == -1 &&
++      internal::CanAllocAlignedPages(accessibility)) {
++    // (As large as a super page: the lowest gap of all, whatever was hinted, so
++    // that the free addresses above stay in one piece.)
++    constexpr size_t kSuperPage = size_t{2} << 20;
++    return AllocAlignedPages(align >= kSuperPage ? 0 : address, length, align,
++                             accessibility, page_tag);
++  }
+ #endif
+   if (!address) {
+     address = (GetRandomPageBase() & align_base_mask) + align_offset;
+@@ -462,6 +510,21 @@ bool ReserveAddressSpace(size_t size) {
+   // To avoid deadlock, call only SystemAllocPages.
+   internal::ScopedGuard guard(GetReserveLock());
+   if (!s_reservation_address) {
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++    // (Aligned as super pages are: all of it can be such.)
++    constexpr size_t kSuperPage = size_t{2} << 20;
++    if (uintptr_t mem = internal::SystemAllocAlignedPagesInternal(
++            0, size, kSuperPage,
++            PageAccessibilityConfiguration(
++                PageAccessibilityConfiguration::kInaccessible),
++            PageTag::kChromium)) {
++      g_total_mapped_address_space.fetch_add(size, std::memory_order_relaxed);
++      s_reservation_address = mem;
++      s_reservation_size = size;
++      return true;
++    }
++    return false;
++#else
+     uintptr_t mem = internal::SystemAllocPages(
+         0, size,
+         PageAccessibilityConfiguration(
+@@ -474,6 +537,7 @@ bool ReserveAddressSpace(size_t size) {
+       s_reservation_size = size;
+       return true;
+     }
++#endif
+   }
+   return false;
+ }
+@@ -488,6 +552,11 @@ bool ReleaseReservation() {
+   FreePages(s_reservation_address, s_reservation_size);
+   s_reservation_address = 0;
+   s_reservation_size = 0;
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  if (vi_reserve_of_addresses_used) {
++    vi_reserve_of_addresses_used();
++  }
++#endif
+   return true;
+ }
+ 
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h b/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+index d3ae5c58..155070dd 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -28,6 +28,12 @@
+ #include <sys/prctl.h>
+ #endif
+ 
++#if PA_BUILDFLAG(IS_IOS)
++#include <mach/mach_init.h>
++#include <mach/vm_map.h>
++#include <mach/vm_statistics.h>
++#endif
++
+ #if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
+ #include <sys/resource.h>
+ #endif
+@@ -110,6 +116,41 @@ uintptr_t SystemAllocPagesInternal(uintptr_t hint,
+   return reinterpret_cast<uintptr_t>(ret);
+ }
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++// Whether SystemAllocAlignedPagesInternal() gives such pages: not those of the
++// one region that is mapped with MAP_JIT, nor any that code runs in from the
++// start.
++bool CanAllocAlignedPages(PageAccessibilityConfiguration accessibility) {
++  return accessibility.permissions !=
++             PageAccessibilityConfiguration::kInaccessibleWillJitLater &&
++         !(GetAccessFlags(accessibility) & PROT_EXEC);
++}
++
++// What mmap() does for private anonymous pages, with an alignment: the kernel
++// looks for the first gap from `hint` on in which `length` bytes at a multiple
++// of `align` fit.
++uintptr_t SystemAllocAlignedPagesInternal(
++    uintptr_t hint,
++    size_t length,
++    size_t align,
++    PageAccessibilityConfiguration accessibility,
++    PageTag page_tag) {
++  static_assert(PROT_READ == VM_PROT_READ && PROT_WRITE == VM_PROT_WRITE &&
++                PROT_EXEC == VM_PROT_EXECUTE);
++  vm_address_t address = hint;
++  const kern_return_t result =
++      vm_map(mach_task_self(), &address, length, align - 1,
++             VM_FLAGS_ANYWHERE | VM_MAKE_TAG(static_cast<int>(page_tag)),
++             MEMORY_OBJECT_NULL, 0, /*copy=*/false,
++             GetAccessFlags(accessibility), VM_PROT_ALL, VM_INHERIT_DEFAULT);
++  if (result != KERN_SUCCESS) {
++    s_allocPageErrorCode = ENOMEM;
++    return 0;
++  }
++  return address;
++}
++#endif  // PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++
+ bool TrySetSystemPagesAccessInternal(
+     uintptr_t address,
+     size_t length,

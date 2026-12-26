@@ -1750,6 +1750,28 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
 }
 
+- (void)reloadForMemory {
+  VITab* tab = _selected;
+  static NSTimeInterval last = 0;
+  const NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (!tab.shell || tab.ntp || !tab.url.length || now - last < 60) {
+    LOG(WARNING) << "vi: no addresses are left, and there is no page to close";
+    return;
+  }
+  last = now;
+  LOG(WARNING) << "vi: no addresses are left for the page: it is closed and "
+                  "loaded again";
+  if (_fullscreen) {
+    tab.shell->web_contents()->ExitFullscreen(true);
+    [self showFullscreen:NO];
+  }
+  [self stopWaitingForLock];
+  [self lockOrientations:0 forShell:nullptr];
+  [self closePageOf:tab];
+  [self selectTab:tab];
+  [self showNotice:L(@"The page ran out of memory and was loaded again")];
+}
+
 - (void)tabsChanged {
   _tabsButton.count = _tabs.count;
   [_grid reload];

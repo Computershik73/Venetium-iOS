@@ -1,0 +1,142 @@
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index 250f251e..326e8123 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -516,7 +516,14 @@ ThreadType PlatformThreadBase::GetCurrentEffectiveThreadTypeForTest() {
+ }
+ 
+ size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes) {
+-#if BUILDFLAG(IS_IOS)
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // Some forty threads of 1 MB each were 4 % of a 32-bit process's addresses,
++  // and what lies on a stack takes about half of what it does with 64 bits. 512
++  // KB is also what Chromium's threads have on 32-bit Windows. Those that run
++  // pages' scripts, and the graphics driver's compiler, are given more where
++  // they are made.
++  return 512 * 1024;
++#elif BUILDFLAG(IS_IOS)
+   // For iOS 512kB (the default) isn't sufficient, but using the code
+   // for macOS below will return 8MB. So just be a little more conservative
+   // and return 1MB for now.
+diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
+index 21ff8540..2cee4b57 100644
+--- a/content/browser/gpu/gpu_process_host.cc
++++ b/content/browser/gpu/gpu_process_host.cc
+@@ -1022,6 +1022,10 @@ bool GpuProcessHost::Init() {
+     options.message_pump_type = base::MessagePumpType::UI;
+ #endif
+     options.thread_type = base::ThreadType::kPresentation;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // (The driver's compiler of shaders runs on it.)
++    options.stack_size = 1024 * 1024;
++#endif
+     in_process_gpu_thread_->StartWithOptions(std::move(options));
+   } else if (!LaunchGpuProcess()) {
+     return false;
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 9a9386d1..7d42d2ac 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -2018,6 +2018,10 @@ bool RenderProcessHostImpl::Init() {
+     // We can't have multiple UI loops on Linux and Android, so we don't support
+     // in-process plugins.
+     options.message_pump_type = base::MessagePumpType::DEFAULT;
++#endif
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // (V8 lets scripts have 984 KB of it.)
++    options.stack_size = 1024 * 1024;
+ #endif
+     // As for execution sequence, this callback should have no any dependency
+     // on starting in-process-render-thread.
+diff --git a/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc b/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
+index dd0725ce..91ac7aa4 100644
+--- a/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
+@@ -52,6 +52,12 @@ NonMainThreadImpl::NonMainThreadImpl(const ThreadCreationParams& params)
+       supports_gc_(params.supports_gc) {
+   base::SimpleThread::Options options;
+   options.thread_type = params.base_thread_type;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (A worker's scripts may have 500 KB of it: kWorkerMaxStackSize.)
++  if (params.supports_gc) {
++    options.stack_size = 1024 * 1024;
++  }
++#endif
+ 
+   base::MessagePumpType message_pump_type = base::MessagePumpType::DEFAULT;
+   if (params.thread_type == ThreadType::kCompositorThread &&
+diff --git a/v8/src/codegen/compiler.cc b/v8/src/codegen/compiler.cc
+index 2c82e865..fd160573 100644
+--- a/v8/src/codegen/compiler.cc
++++ b/v8/src/codegen/compiler.cc
+@@ -1960,6 +1960,20 @@ void BackgroundCompileTask::RunOnMainThread(Isolate* isolate) {
+   Run(isolate->main_thread_local_isolate(), &reusable_state);
+ }
+ 
++namespace {
++
++// How much of its stack V8 may use on a thread that is not the isolate's own.
++// (Venetium's threads have 512 KB on 32-bit iOS.)
++constexpr int BackgroundStackSizeKB(int stack_size) {
++#if defined(V8_TARGET_OS_IOS) && V8_HOST_ARCH_32_BIT
++  return stack_size < 400 ? stack_size : 400;
++#else
++  return stack_size;
++#endif
++}
++
++}  // namespace
++
+ void BackgroundCompileTask::Run(
+     LocalIsolate* isolate, ReusableUnoptimizedCompileState* reusable_state) {
+   TimedHistogramScope timer(
+@@ -1975,8 +1989,12 @@ void BackgroundCompileTask::Run(
+ 
+   bool toplevel_script_compilation = flags_.is_toplevel();
+ 
+-  ParseInfo info(isolate, flags_, &compile_state_, reusable_state,
+-                 GetCurrentStackPosition() - stack_size_ * KB);
++  ParseInfo info(
++      isolate, flags_, &compile_state_, reusable_state,
++      GetCurrentStackPosition() - (isolate->is_main_thread()
++                                       ? stack_size_
++                                       : BackgroundStackSizeKB(stack_size_)) *
++                                      KB);
+   info.set_character_stream(std::move(character_stream_));
+   info.SetCompileHintCallbackAndData(compile_hint_callback_,
+                                      compile_hint_callback_data_);
+diff --git a/v8/src/execution/local-isolate.cc b/v8/src/execution/local-isolate.cc
+index 440fe335..4e3b89f9 100644
+--- a/v8/src/execution/local-isolate.cc
++++ b/v8/src/execution/local-isolate.cc
+@@ -15,6 +15,20 @@
+ namespace v8 {
+ namespace internal {
+ 
++namespace {
++
++// How much of its stack V8 may use on a thread that is not the isolate's own.
++// (Venetium's threads have 512 KB on 32-bit iOS.)
++constexpr int BackgroundStackSizeKB(int stack_size) {
++#if defined(V8_TARGET_OS_IOS) && V8_HOST_ARCH_32_BIT
++  return stack_size < 400 ? stack_size : 400;
++#else
++  return stack_size;
++#endif
++}
++
++}  // namespace
++
+ LocalIsolate::LocalIsolate(Isolate* isolate, ThreadKind kind)
+     : HiddenLocalFactory(isolate),
+       heap_(isolate->heap(), kind),
+@@ -23,7 +37,8 @@ LocalIsolate::LocalIsolate(Isolate* isolate, ThreadKind kind)
+       thread_id_(ThreadId::Current()),
+       stack_limit_(kind == ThreadKind::kMain
+                        ? isolate->stack_guard()->real_climit()
+-                       : GetCurrentStackPosition() - v8_flags.stack_size * KB)
++                       : GetCurrentStackPosition() -
++                             BackgroundStackSizeKB(v8_flags.stack_size) * KB)
+ #ifdef V8_INTL_SUPPORT
+       ,
+       default_locale_(isolate->DefaultLocale())

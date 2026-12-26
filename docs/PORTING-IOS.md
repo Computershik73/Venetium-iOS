@@ -524,11 +524,12 @@ the content layer) as one executable, `Venetium`:
     pressure every 5 s, with room left above its shared region. When
     either runs low, memory pressure is sent, as iOS's memory warning
     would be (iOS 5 to 7 tell Chromium of none):
-    - moderate without a 24 MB gap or with less than 15% of the device's
+    - moderate without a 16 MB gap or with less than 15% of the device's
       memory left: V8 starts to collect (the pages' dropped ArrayBuffers
       among the rest, a few MB each of YouTube's video);
-    - critical without one of 12 MB or below 8%: Blink's and the GPU's
-      caches let go too, and the tabs behind close their pages;
+    - critical without one of 6 MB or below 8%: Blink's and the GPU's
+      caches let go too, and the tabs behind close their pages. (24 and 12
+      MB until .19, when small gaps were found only by chance, below);
     - none again, after 10 s without cause.
 
     What is left is iOS's own count (`kern.memorystatus_level`), which its
@@ -563,6 +564,23 @@ the content layer) as one executable, `Venetium`:
     bottom, they leave the top in one piece: 128 MB after bing.com where it
     was 30, and the iPhone 4 runs Speedometer 3.0's ten iterations (55
     minutes).
+  - The kernel is asked for an aligned place, not for any place and then
+    again (`AllocAlignedPages` in page_allocator.cc, patch 0170). A super page
+    is 2 MB at a multiple of 2 MB, and mmap() knows no alignment: it gave the
+    first gap that was long enough, and where that did not fit PartitionAlloc
+    looked once more behind it and then wanted nearly 4 MB in one piece. An
+    iPad 2 after five to eight heavy sites, or 17 minutes of films in 1080p60,
+    ended so with 58 to 85 MB of addresses free. vm_map() takes a mask: the
+    kernel goes through all gaps for one in which the pages fit at such an
+    address. Super pages get the lowest of all, whatever was hinted.
+  - 16 MB are kept from everybody (`partition_alloc::ReserveAddressSpace`,
+    which Chromium has for 32-bit Windows; `WatchReserve` in shell/
+    vi_platform_delegate.mm). When PartitionAlloc finds nothing else it has
+    them, and the shell is told by a semaphore, as that is under the
+    allocator's locks: all caches let go, the tabs behind close. If no new
+    reserve is to be had 3 s later, the page in front is what takes the
+    addresses. It is closed and loaded again with a word about it, as Safari
+    does, and the app goes on (`reloadForMemory`; not twice in a minute).
   - A large block PartitionAlloc cannot map no longer ends the process
     (patch 0065). PartitionAlloc maps a block of 1 MB or more as one
     reservation aligned to 2 MB, and its malloc terminates on failure. The
@@ -596,8 +614,33 @@ the content layer) as one executable, `Venetium`:
     default zone there as on two (patch 0073). Together: malloc's regions
     take 18 MB instead of 55 on an iPhone 4. `nozone` in Venetium's files
     leaves the libraries their zones.
+  - The two zones that are there before main() make no blocks of their own any
+    more either: the system's default zone, in which CoreFoundation goes on
+    making its objects though it is the default no longer, and libGFXShared's
+    (shell/vi_system_memory.cc). On an iPad 2 they held 38 MB of addresses for
+    3 MB. As the first thing in main() their functions are replaced by such
+    that ask PartitionAlloc, and the pages of their regions without a block are
+    given back. The blocks from before stay for good, freed or not, for the
+    system's code must not see a region that is not whole. (Blocks above 127 KB
+    are the system's as before: it maps each by itself.) Tweaks of a jailbroken
+    device may have begun threads before main(): all others are stopped for that
+    moment, and nothing is changed while one of them is in malloc.
+  - JavaScriptCore reserves no 16 MB for compiled code. iOS 5's and 6's text
+    fields are WebKit's, and set it up as the address bar is first used; the
+    room for its compiler is given only to apps that may run what they write, as
+    this one. Its mmap() for it is refused, as every other app's is, and it does
+    without a compiler, which no script ever asks for here.
+  - Threads have stacks of 512 KB, not of 1 MB (patch 0171), some forty of them;
+    Chromium's have the same on 32-bit Windows. The page's thread, workers' and
+    the one the graphics driver compiles on keep 1 MB, and V8 keeps to 400 KB on
+    others'.
+  - iOS maps the file of each font it opens whole and for good. The fonts for
+    Chinese, Japanese and Korean, opened for some character that no other font
+    has, were 43 MB on an iPad 2. Of the largest only one weight is opened now,
+    and bold text made from it (patch 0172); the log says which character it was
+    ("vi: the font ... for U+...").
   - The thread pool is a phone's (patch 0072): Chrome for Android's 6
-    threads that stay, not a desktop's 16, each a 1 MB stack. V8 took the
+    threads that stay, not a desktop's 16. V8 took the
     pool's size for the number of cores to split a garbage collection
     among (16 helpers on an A4's one core); it is told the cores.
   - Chromium's low-end mode (`--enable-low-end-device-mode`, which iOS never

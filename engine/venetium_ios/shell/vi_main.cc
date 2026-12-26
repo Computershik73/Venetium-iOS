@@ -16,10 +16,7 @@
 #include <fcntl.h>
 #include <libkern/OSCacheControl.h>
 #include <mach-o/dyld.h>
-#include <mach-o/loader.h>
-#include <mach-o/nlist.h>
 #include <mach/mach.h>
-#include <malloc/malloc.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
@@ -41,6 +38,7 @@
 #include "venetium_ios/compat/giving_way.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_programs_ahead.h"
+#include "venetium_ios/shell/vi_system_memory.h"
 
 extern "C" int ContentAppMain(int argc, const char** argv);
 
@@ -163,292 +161,6 @@ void SetUpDriverShaderCache(const char* executable,
     close(fd);
   }
 }
-
-#if !defined(__LP64__)
-// --- The graphics libraries' malloc zones -----------------------------------
-//
-// OpenGL ES's libraries allocate from malloc zones of their own: libGFXShared
-// (GFXMallocZone), GPUSupport (GPUSupport_mallocZone) and the driver (an SGX
-// 535's SGX535_glrPPIMGMallocZone and SGX535_glrIMGCompilerMallocZone). On
-// an iPhone 4 the four hold 1 MB between them, and each reserves 9 MB of the
-// address space for it: a zone's first region of small blocks is 8 MB, its
-// first of tiny ones 1 MB, and with two cores a zone has two of each. That
-// is 37 MB of the 704 a process has on an iPhone 4 with iOS 7, and more of
-// the 512 that iOS 8 leaves on a device of two cores.
-//
-// So what these libraries ask malloc_create_zone() for is one zone that
-// keeps nothing itself: it allocates from the process's malloc
-// (PartitionAlloc's zone, the default, whose blocks are aligned to 16 bytes
-// as the system's zones' are). Its blocks are the default zone's: free()
-// and malloc_size() find them there. Only the three functions that
-// make, name and destroy a zone are changed, and only in the graphics
-// libraries: where their code calls them through a pointer in its data
-// (every library's calls to another's go through one), the pointer is set
-// to the functions here, as each library is loaded. The zone is never
-// destroyed (the libraries make theirs once, for the process's life).
-//
-// nozone in Venetium's files leaves the libraries their own zones.
-
-size_t GraphicsZoneSize(malloc_zone_t*, const void* ptr) {
-  return malloc_size(ptr);
-}
-
-void* GraphicsZoneMalloc(malloc_zone_t*, size_t size) {
-  return malloc(size);
-}
-
-void* GraphicsZoneCalloc(malloc_zone_t*, size_t count, size_t size) {
-  return calloc(count, size);
-}
-
-void* GraphicsZoneValloc(malloc_zone_t*, size_t size) {
-  return valloc(size);
-}
-
-void GraphicsZoneFree(malloc_zone_t*, void* ptr) {
-  free(ptr);
-}
-
-void GraphicsZoneFreeDefiniteSize(malloc_zone_t*, void* ptr, size_t) {
-  free(ptr);
-}
-
-void* GraphicsZoneRealloc(malloc_zone_t*, void* ptr, size_t size) {
-  return realloc(ptr, size);
-}
-
-void* GraphicsZoneMemalign(malloc_zone_t*, size_t alignment, size_t size) {
-  void* ptr = nullptr;
-  if (posix_memalign(&ptr, alignment < sizeof(void*) ? sizeof(void*) : alignment,
-                     size) != 0) {
-    return nullptr;
-  }
-  return ptr;
-}
-
-void GraphicsZoneDestroy(malloc_zone_t*) {}
-
-unsigned GraphicsZoneBatchMalloc(malloc_zone_t*,
-                                 size_t size,
-                                 void** results,
-                                 unsigned count) {
-  unsigned made = 0;
-  for (; made < count; ++made) {
-    results[made] = malloc(size);
-    if (!results[made]) {
-      break;
-    }
-  }
-  return made;
-}
-
-void GraphicsZoneBatchFree(malloc_zone_t*, void** blocks, unsigned count) {
-  for (unsigned i = 0; i < count; ++i) {
-    free(blocks[i]);
-  }
-}
-
-size_t GraphicsZonePressureRelief(malloc_zone_t*, size_t) {
-  return 0;
-}
-
-// What malloc's tools ask a zone: nothing to tell, the blocks are another's.
-kern_return_t GraphicsZoneEnumerator(task_t,
-                                     void*,
-                                     unsigned,
-                                     vm_address_t,
-                                     memory_reader_t,
-                                     vm_range_recorder_t) {
-  return KERN_SUCCESS;
-}
-
-size_t GraphicsZoneGoodSize(malloc_zone_t*, size_t size) {
-  return (size + 15) & ~size_t{15};
-}
-
-boolean_t GraphicsZoneCheck(malloc_zone_t*) {
-  return true;
-}
-
-void GraphicsZonePrint(malloc_zone_t*, boolean_t) {}
-void GraphicsZoneLog(malloc_zone_t*, void*) {}
-void GraphicsZoneForceLock(malloc_zone_t*) {}
-void GraphicsZoneForceUnlock(malloc_zone_t*) {}
-
-void GraphicsZoneStatistics(malloc_zone_t*, malloc_statistics_t* stats) {
-  memset(stats, 0, sizeof(*stats));
-}
-
-boolean_t GraphicsZoneLocked(malloc_zone_t*) {
-  return false;
-}
-
-malloc_introspection_t g_graphics_zone_introspection = {
-    .enumerator = GraphicsZoneEnumerator,
-    .good_size = GraphicsZoneGoodSize,
-    .check = GraphicsZoneCheck,
-    .print = GraphicsZonePrint,
-    .log = GraphicsZoneLog,
-    .force_lock = GraphicsZoneForceLock,
-    .force_unlock = GraphicsZoneForceUnlock,
-    .statistics = GraphicsZoneStatistics,
-    .zone_locked = GraphicsZoneLocked,
-};
-
-malloc_zone_t g_graphics_zone = {
-    .size = GraphicsZoneSize,
-    .malloc = GraphicsZoneMalloc,
-    .calloc = GraphicsZoneCalloc,
-    .valloc = GraphicsZoneValloc,
-    .free = GraphicsZoneFree,
-    .realloc = GraphicsZoneRealloc,
-    .destroy = GraphicsZoneDestroy,
-    .zone_name = "VenetiumGraphics",
-    .batch_malloc = GraphicsZoneBatchMalloc,
-    .batch_free = GraphicsZoneBatchFree,
-    .introspect = &g_graphics_zone_introspection,
-    // (With memalign, free_definite_size and pressure_relief.)
-    .version = 8,
-    .memalign = GraphicsZoneMemalign,
-    .free_definite_size = GraphicsZoneFreeDefiniteSize,
-    .pressure_relief = GraphicsZonePressureRelief,
-};
-
-malloc_zone_t* GraphicsCreateZone(vm_size_t, unsigned) {
-  return &g_graphics_zone;
-}
-
-void GraphicsDestroyZone(malloc_zone_t* zone) {
-  if (zone != &g_graphics_zone) {
-    malloc_destroy_zone(zone);
-  }
-}
-
-// (malloc_set_zone_name() would copy the name into the zone and change its
-// page's protection.)
-void GraphicsSetZoneName(malloc_zone_t* zone, const char* name) {
-  if (zone != &g_graphics_zone) {
-    malloc_set_zone_name(zone, name);
-  }
-}
-
-// Whether a word of this process's memory can be written (a shared library's
-// data is inside the shared region's map, looked into).
-bool IsWritable(void* word) {
-  vm_address_t address = reinterpret_cast<vm_address_t>(word);
-  natural_t depth = 0;
-  for (;;) {
-    vm_address_t start = address;
-    vm_size_t size = 0;
-    vm_region_submap_info_data_64_t info;
-    mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
-    if (vm_region_recurse_64(mach_task_self(), &start, &size, &depth,
-                             reinterpret_cast<vm_region_recurse_info_t>(&info),
-                             &count) != KERN_SUCCESS ||
-        start > address) {
-      return false;
-    }
-    if (info.is_submap) {
-      ++depth;
-      continue;
-    }
-    return (info.protection & VM_PROT_WRITE) != 0;
-  }
-}
-
-bool IsGraphicsLibrary(const char* path) {
-  return strstr(path, "/OpenGLES.framework/") ||
-         strstr(path, "/GPUSupport.framework/") ||
-         strstr(path, "GLDriver.bundle/");
-}
-
-// dyld's call for every library, those loaded already and each one loaded
-// later (the driver is, with the first OpenGL ES context): the pointers
-// through which a graphics library calls the three functions.
-void UseGraphicsZoneIn(const struct mach_header* header, intptr_t slide) {
-  Dl_info info;
-  if (!dladdr(header, &info) || !info.dli_fname ||
-      !IsGraphicsLibrary(info.dli_fname)) {
-    return;
-  }
-  const struct segment_command* linkedit = nullptr;
-  const struct symtab_command* symtab = nullptr;
-  const struct dysymtab_command* dysymtab = nullptr;
-  const struct load_command* command =
-      reinterpret_cast<const struct load_command*>(header + 1);
-  for (uint32_t i = 0; i < header->ncmds; ++i) {
-    if (command->cmd == LC_SEGMENT) {
-      const struct segment_command* segment =
-          reinterpret_cast<const struct segment_command*>(command);
-      if (strcmp(segment->segname, SEG_LINKEDIT) == 0) {
-        linkedit = segment;
-      }
-    } else if (command->cmd == LC_SYMTAB) {
-      symtab = reinterpret_cast<const struct symtab_command*>(command);
-    } else if (command->cmd == LC_DYSYMTAB) {
-      dysymtab = reinterpret_cast<const struct dysymtab_command*>(command);
-    }
-    command = reinterpret_cast<const struct load_command*>(
-        reinterpret_cast<const char*>(command) + command->cmdsize);
-  }
-  if (!linkedit || !symtab || !dysymtab || !dysymtab->nindirectsyms) {
-    return;
-  }
-  uintptr_t linkedit_base = slide + linkedit->vmaddr - linkedit->fileoff;
-  const struct nlist* symbols =
-      reinterpret_cast<const struct nlist*>(linkedit_base + symtab->symoff);
-  const char* strings =
-      reinterpret_cast<const char*>(linkedit_base + symtab->stroff);
-  const uint32_t* indirect = reinterpret_cast<const uint32_t*>(
-      linkedit_base + dysymtab->indirectsymoff);
-  command = reinterpret_cast<const struct load_command*>(header + 1);
-  for (uint32_t i = 0; i < header->ncmds; ++i) {
-    const struct segment_command* segment =
-        reinterpret_cast<const struct segment_command*>(command);
-    command = reinterpret_cast<const struct load_command*>(
-        reinterpret_cast<const char*>(command) + command->cmdsize);
-    if (segment->cmd != LC_SEGMENT || strcmp(segment->segname, SEG_DATA) != 0) {
-      continue;
-    }
-    const struct section* section =
-        reinterpret_cast<const struct section*>(segment + 1);
-    for (uint32_t j = 0; j < segment->nsects; ++j, ++section) {
-      uint32_t type = section->flags & SECTION_TYPE;
-      if (type != S_LAZY_SYMBOL_POINTERS &&
-          type != S_NON_LAZY_SYMBOL_POINTERS) {
-        continue;
-      }
-      void** pointers = reinterpret_cast<void**>(slide + section->addr);
-      uint32_t count = section->size / sizeof(void*);
-      for (uint32_t k = 0; k < count; ++k) {
-        if (section->reserved1 + k >= dysymtab->nindirectsyms) {
-          break;
-        }
-        uint32_t index = indirect[section->reserved1 + k];
-        if ((index & (INDIRECT_SYMBOL_ABS | INDIRECT_SYMBOL_LOCAL)) ||
-            index >= symtab->nsyms ||
-            symbols[index].n_un.n_strx >= symtab->strsize) {
-          continue;
-        }
-        const char* name = strings + symbols[index].n_un.n_strx;
-        void* function = nullptr;
-        if (strcmp(name, "_malloc_create_zone") == 0) {
-          function = reinterpret_cast<void*>(&GraphicsCreateZone);
-        } else if (strcmp(name, "_malloc_destroy_zone") == 0) {
-          function = reinterpret_cast<void*>(&GraphicsDestroyZone);
-        } else if (strcmp(name, "_malloc_set_zone_name") == 0) {
-          function = reinterpret_cast<void*>(&GraphicsSetZoneName);
-        }
-        // (Written only where the page takes a write, as a library's data
-        // does: a write to one that did not would end the process.)
-        if (function && IsWritable(&pointers[k])) {
-          pointers[k] = function;
-        }
-      }
-    }
-  }
-}
-#endif  // !defined(__LP64__)
 
 // --- Whether the kernel runs code the process writes ------------------------
 //
@@ -939,6 +651,12 @@ void ReadHotCodeAhead(const char* executable) {
   "Canvas2DReclaimUnusedResources,V8MemoryPoolReleaseOnMallocFailures"
 
 int main(int argc, char** argv) {
+  // (Before there is another thread, and before iOS's libraries ask for more.)
+  const char* const home_directory = getenv("HOME");
+  if (!home_directory ||
+      !HasDocument(DocumentsDirectory(argv[0], home_directory), "nozone")) {
+    venetium::SaveSystemsAddresses();
+  }
   ReadHotCodeAhead(argv[0]);
   static const char* const kSwitches[] = {
       "--single-process",
@@ -1071,12 +789,6 @@ int main(int argc, char** argv) {
     // (A crash is written into it.)
     VICatchCrashes(documents.c_str());
   }
-#if !defined(__LP64__)
-  // The graphics libraries' zones, before any of them makes one.
-  if (documents.empty() || !HasDocument(documents, "nozone")) {
-    _dyld_register_func_for_add_image(&UseGraphicsZoneIn);
-  }
-#endif
   // debug: the whole log, and the platform delegate's checks of the threads
   // and snapshots of the screen at start (vi_platform_delegate.mm), which cost
   // a playing video frames. (SIGUSR1's stacks and snapshot are there always.)

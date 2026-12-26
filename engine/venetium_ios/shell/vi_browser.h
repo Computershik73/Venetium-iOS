@@ -100,6 +100,9 @@ class Shell;
 - (BOOL)isAudible;
 // Address space or memory runs short: the tabs behind close their pages.
 - (void)discardBackgroundTabs;
+// What the page in front holds leaves no room for more: it is closed and loaded
+// again, as Safari does, before the whole app would end. Not twice in a minute.
+- (void)reloadForMemory;
 
 // --- From the menu, the tab switcher and the lists --------------------------
 

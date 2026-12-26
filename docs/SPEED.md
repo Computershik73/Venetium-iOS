@@ -331,12 +331,22 @@ On the PC this was done on, in `work/` (not in git, as its logs hold browsed add
   compile every program at every start.
 - **Five to eight heavy sites in a row end the app on an iPad 2**, with either build
   (YouTube, habr.com, pikabu.ru, vc.ru, rutube.ru, lenta.ru, drom.ru, and again: .17 at
-  the fifth, .19 at the fifth and at the eighth). Not the memory runs out but its
-  addresses: some 80 MB are free, none of it 2 MB in one piece. Of the 958 MB in use
-  then: 237 the system's shared cache, 118 the binary, 185 PartitionAlloc (94 of them
-  in RAM), 106 the graphics driver, 65 V8, 41 stacks, 38 system malloc's regions (3
-  used), 34 two fonts for Chinese and Japanese, 18 the system's ICU, 11 UIKit's
-  pictures. The fonts, malloc's regions and the stacks are the next to look at.
+  the fifth, .19 at the fifth and at the eighth), and so did 17 minutes of films in
+  1080p60. Not the memory runs out but its addresses: 58 to 85 MB were free. Of the 958
+  MB in use then: 237 the system's shared cache, 118 the binary, 185 PartitionAlloc (94
+  of them in RAM), 106 the graphics driver, 65 V8, 41 stacks, 38 system malloc's regions
+  (3 used), 43 fonts for Chinese, Japanese and Korean, 18 the system's ICU, 16
+  JavaScriptCore's room for a compiler nobody uses, 11 UIKit's pictures. (The log's own
+  map of the process, written when memory is critical, told all of this.) .20 has the
+  kernel look for aligned gaps (0170), the system's malloc and JavaScriptCore without
+  their rooms, stacks of 512 KB (0171), one file of a large font (0172) and 16 MB in
+  reserve: reasoned, and **not run on a device yet**.
+- PartitionAlloc's own super pages are not what to give back: in the Linux build five
+  sites in a row left 96 of them, 9 with nothing in them (`linux32/superpages.py`).
+- YouTube's player stands still (its time, its buttons) while its film goes on, for
+  seconds: the page's thread is at one task, after a film has begun up to 8 s of the next
+  40. What of it is collecting, layout or unpacking of scripts' texts the log says from
+  .20 on (0173).
 - On pikabu.ru a sound device ran all the time with no video in sight: 3 % of an A4
   here and 4 % in iOS's mediaserverd.
 - The threads of the one process tell each other everything by messages: writing them

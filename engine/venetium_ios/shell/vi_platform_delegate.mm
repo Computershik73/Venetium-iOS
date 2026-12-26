@@ -57,6 +57,7 @@
 #include "content/shell/browser/shell.h"
 #include "content/shell/browser/shell_content_browser_client.h"
 #include "content/shell/browser/shell_file_select_helper.h"
+#include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_root.h"
 #include "partition_alloc/partition_stats.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
@@ -69,12 +70,18 @@
 #import "venetium_ios/shell/vi_browser.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
+#include "venetium_ios/shell/vi_system_memory.h"
 #include "venetium_ios/shell/vi_strings.h"
 
 // (libproc's: a mapped file's path, compat/libsystem.c's where iOS 5 has it
 // not.)
 extern "C" int proc_regionfilename(int pid, uint64_t address, void* buffer,
                                    uint32_t buffer_size);
+
+#if !defined(__LP64__)
+// (partition_alloc/page_allocator.cc.)
+extern "C" void (*vi_reserve_of_addresses_used)();
+#endif
 
 namespace {
 
@@ -745,6 +752,15 @@ struct MemoryRoom {
   base::MemoryPressureLevel level = base::MEMORY_PRESSURE_LEVEL_NONE;
 };
 
+// The longest piece of free addresses below which memory is short. (24 and 12 MB
+// once, as PartitionAlloc's super pages found the gaps of their own size only by
+// chance; each word of critical memory costs the page a second of collecting.)
+constexpr uint64_t kModerateGap = 16 * kMB;
+constexpr uint64_t kCriticalGap = 6 * kMB;
+
+// (See WatchReserve.)
+constexpr uint64_t kReserveOfAddresses = 16 * kMB;
+
 MemoryRoom ReadMemoryRoom() {
   static const uint64_t physical = [NSProcessInfo processInfo].physicalMemory;
   static const bool little = physical <= 384 * kMB;
@@ -757,17 +773,89 @@ MemoryRoom ReadMemoryRoom() {
     return room;
   }
   room.free = address_space > memory.mapped ? address_space - memory.mapped : 0;
-  if (room.free < 48 * kMB || !HasGapOf(12 * kMB) ||
+#if !defined(__LP64__)
+  if (partition_alloc::HasReservationForTesting()) {
+    room.free += kReserveOfAddresses;
+  }
+#endif
+  if (room.free < 48 * kMB || !HasGapOf(kCriticalGap) ||
       (room.available >= 0 && room.available < kCriticalPercent) ||
       (little && room.resident > physical * 34 / 100)) {
     room.level = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
-  } else if (room.free < 96 * kMB || !HasGapOf(24 * kMB) ||
+  } else if (room.free < 96 * kMB || !HasGapOf(kModerateGap) ||
              (room.available >= 0 && room.available < kModeratePercent) ||
              (little && room.resident > physical * 28 / 100)) {
     room.level = base::MEMORY_PRESSURE_LEVEL_MODERATE;
   }
   return room;
 }
+
+#if !defined(__LP64__)
+// --- The last addresses ------------------------------------------------------
+//
+// PartitionAlloc ends the app where it finds no 2 MB of addresses for a super
+// page. 16 MB are kept from everybody for that moment
+// (partition_alloc::ReserveAddressSpace). When they come into use, all caches let
+// go and the tabs behind close their pages; and if there is no room for a new
+// reserve 3 s later, the page in front is what takes the addresses, and it is
+// closed and loaded again.
+semaphore_t g_reserve_used = SEMAPHORE_NULL;
+
+bool KeepReserve() {
+  return partition_alloc::HasReservationForTesting() ||
+         partition_alloc::ReserveAddressSpace(kReserveOfAddresses) ||
+         partition_alloc::ReserveAddressSpace(kReserveOfAddresses / 2);
+}
+
+// (Called under PartitionAlloc's locks: nothing in it may allocate.)
+void SignalReserveUsed() {
+  semaphore_signal(g_reserve_used);
+}
+
+void* WaitForReserveUsed(void*) {
+  pthread_setname_np("vi watches the reserve");
+  for (;;) {
+    if (semaphore_wait(g_reserve_used) != KERN_SUCCESS) {
+      continue;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+      LOG(WARNING) << "vi: the last " << kReserveOfAddresses / kMB
+                   << " MB of addresses are in use, "
+                   << ReadMemoryRoom().free / kMB
+                   << " MB are free in small pieces: memory pressure critical";
+      g_under_pressure = true;
+      [[VIBrowserController sharedController] discardBackgroundTabs];
+      base::MemoryPressureListener::NotifyMemoryPressure(
+          base::MEMORY_PRESSURE_LEVEL_CRITICAL);
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
+                     dispatch_get_main_queue(), ^{
+                       if (!KeepReserve()) {
+                         [[VIBrowserController sharedController]
+                             reloadForMemory];
+                       }
+                     });
+    });
+  }
+  return nullptr;
+}
+
+void WatchReserve() {
+  if (semaphore_create(mach_task_self(), &g_reserve_used, SYNC_POLICY_FIFO,
+                       0) != KERN_SUCCESS) {
+    return;
+  }
+  pthread_attr_t attributes;
+  pthread_attr_init(&attributes);
+  pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+  pthread_attr_setstacksize(&attributes, 64 * 1024);
+  pthread_t thread;
+  if (pthread_create(&thread, &attributes, &WaitForReserveUsed, nullptr) == 0) {
+    vi_reserve_of_addresses_used = &SignalReserveUsed;
+    KeepReserve();
+  }
+  pthread_attr_destroy(&attributes);
+}
+#endif  // !defined(__LP64__)
 
 void WatchAddressSpace() {
   static dispatch_source_t timer = dispatch_source_create(
@@ -789,7 +877,12 @@ void WatchAddressSpace() {
                    << space.largest_gap / kMB << " MB; "
                    << [NSProcessInfo processInfo].physicalMemory / kMB
                    << " MB of memory, " << memory.resident / kMB
-                   << " MB resident";
+                   << " MB resident; "
+                   << venetium::SystemsMallocGivenBackKB() / 1024
+                   << " MB of malloc's regions were given back";
+#if !defined(__LP64__)
+      WatchReserve();
+#endif
       // (vi_main.cc's finding, where V8 was started without its JIT for
       // it.)
       if (const char* no_jit = getenv("VI_NO_JIT")) {
@@ -856,7 +949,10 @@ void WatchAddressSpace() {
                  << " MB resident, " << room.available
                  << "% of the device's left; address space "
                  << room.free / kMB << " MB free"
-                 << (HasGapOf(24 * kMB) ? "" : ", no 24 MB of it in one piece")
+                 << (HasGapOf(kModerateGap) ? ""
+                     : HasGapOf(kCriticalGap)
+                         ? ", no 16 MB of it in one piece"
+                         : ", no 6 MB of it in one piece")
                  << ": memory pressure "
                  << (critical ? "critical" : "moderate");
     // Critical: the tabs behind close their pages too (vi_browser.h); the

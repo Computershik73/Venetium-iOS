@@ -389,6 +389,7 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium अचानक बंद हो गया: पेज दोबारा नहीं खोला गया";
+"The page ran out of memory and was loaded again" = "पेज की मेमोरी खत्म हो गई और इसे फिर से लोड किया गया";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub पर Windows 10 Mobile के लिए Venetium";

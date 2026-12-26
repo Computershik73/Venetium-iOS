@@ -390,6 +390,7 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium s-a închis în mod neașteptat: pagina nu a fost redeschisă";
+"The page ran out of memory and was loaded again" = "Pagina a rămas fără memorie și a fost reîncărcată";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium pentru Windows 10 Mobile pe GitHub";

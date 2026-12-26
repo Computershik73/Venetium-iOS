@@ -1,0 +1,262 @@
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+index d8da0557..754c485e 100644
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -2250,6 +2250,7 @@ component("base") {
+       "ios/device_memory.h",
+       "ios/old_processor.h",
+       "ios/ornament_share.h",
++      "ios/task_shares.h",
+       "ios/scroll_meter.h",
+       "message_loop/message_pump_semaphore_ios.cc",
+       "message_loop/message_pump_semaphore_ios.h",
+diff --git a/base/ios/task_shares.h b/base/ios/task_shares.h
+new file mode 100644
+index 00000000..5da00daf
+--- /dev/null
++++ b/base/ios/task_shares.h
+@@ -0,0 +1,70 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_TASK_SHARES_H_
++#define BASE_IOS_TASK_SHARES_H_
++
++#include "base/time/time.h"
++
++namespace base::ios {
++
++// Venetium: what of a task's time the page's thread collected garbage in, what it
++// brought style, layout and paint up to date in, and what it unpacked scripts'
++// texts in; the rest is scripts. For the log's word of a task that took a second or
++// more, as a user's device has no profiler. (The page's thread alone may use it.)
++class TaskShares {
++ public:
++  enum Kind { kCollecting, kDrawing, kUnpacking };
++
++  static TaskShares& Get() {
++    static constinit TaskShares shares;
++    return shares;
++  }
++
++  // (Within each other: all of it is the outer one's.)
++  void Begin(Kind kind) {
++    if (depth_++ == 0) {
++      kind_ = kind;
++      begun_ = TimeTicks::Now();
++    }
++  }
++  void End() {
++    if (depth_ > 0 && --depth_ == 0) {
++      TimeOf(kind_) += TimeTicks::Now() - begun_;
++    }
++  }
++
++  // The time so far, from now on counted anew.
++  TimeDelta Take(Kind kind) {
++    const TimeDelta time = TimeOf(kind);
++    TimeOf(kind) = TimeDelta();
++    return time;
++  }
++
++  class Scope {
++   public:
++    explicit Scope(Kind kind) { Get().Begin(kind); }
++    Scope(const Scope&) = delete;
++    Scope& operator=(const Scope&) = delete;
++    ~Scope() { Get().End(); }
++  };
++
++ private:
++  TimeDelta& TimeOf(Kind kind) {
++    return kind == kCollecting ? collecting_
++           : kind == kDrawing  ? drawing_
++                               : unpacking_;
++  }
++
++  TimeDelta collecting_;
++  TimeDelta drawing_;
++  TimeDelta unpacking_;
++  TimeTicks begun_;
++  Kind kind_ = kCollecting;
++  int depth_ = 0;
++};
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_TASK_SHARES_H_
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+index cd9170ef..47edc0ec 100644
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -38,6 +38,7 @@
+ #include "base/containers/adapters.h"
+ #include "base/debug/dump_without_crashing.h"
+ #include "base/i18n/time_formatting.h"
++#include "base/ios/task_shares.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/notreached.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -2551,6 +2552,9 @@ void Document::UpdateStyleAndLayoutTree() {
+ }
+ 
+ void Document::UpdateStyleAndLayoutTree(LayoutUpgrade& upgrade) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
++#endif
+   DCHECK(IsMainThread());
+   DCHECK(ThreadState::Current()->IsAllocationAllowed());
+   if (!IsActive() || !View() || View()->ShouldThrottleRendering() ||
+@@ -3058,6 +3062,9 @@ void Document::UpdateStyleAndLayout(DocumentUpdateReason reason) {
+     return;
+   }
+   TRACE_EVENT("blink", "Document::UpdateStyleAndLayout");
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
++#endif
+   LocalFrameView* frame_view = View();
+ 
+   if (reason != DocumentUpdateReason::kBeginMainFrame && frame_view)
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
+index e4a85866..67851641 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
+@@ -34,6 +34,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/callback.h"
+ #include "base/functional/function_ref.h"
++#include "base/ios/task_shares.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -2267,6 +2268,10 @@ bool LocalFrameView::UpdateLifecyclePhases(
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
++#endif
++
+   // Prevent reentrance.
+   // TODO(vmpstr): Should we just have a DCHECK instead here?
+   if (IsUpdatingLifecycle()) [[unlikely]] {
+diff --git a/third_party/blink/renderer/platform/bindings/parkable_string.cc b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+index 40c52672..ea5dcf53 100644
+--- a/third_party/blink/renderer/platform/bindings/parkable_string.cc
++++ b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+@@ -12,6 +12,7 @@
+ #include "base/containers/checked_iterators.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/ios/task_shares.h"
+ #include "base/memory/asan_interface.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_span.h"
+@@ -673,6 +674,12 @@ void ParkableStringImpl::Unpark() {
+ 
+ String ParkableStringImpl::UnparkInternal() {
+   DCHECK(is_parked_no_lock() || is_on_disk_no_lock());
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  std::optional<base::ios::TaskShares::Scope> share;
++  if (IsMainThread()) {
++    share.emplace(base::ios::TaskShares::kUnpacking);
++  }
++#endif
+ 
+   base::ElapsedTimer timer;
+   auto& manager = ParkableStringManager::Instance();
+diff --git a/third_party/blink/renderer/platform/heap/thread_state.cc b/third_party/blink/renderer/platform/heap/thread_state.cc
+index 85601e27..ea95cfb4 100644
+--- a/third_party/blink/renderer/platform/heap/thread_state.cc
++++ b/third_party/blink/renderer/platform/heap/thread_state.cc
+@@ -8,6 +8,7 @@
+ #include <iostream>
+ 
+ #include "base/functional/callback.h"
++#include "base/ios/task_shares.h"
+ #include "base/notreached.h"
+ #include "gin/public/v8_platform.h"
+ #include "third_party/blink/renderer/platform/bindings/active_script_wrappable_manager.h"
+@@ -340,6 +341,11 @@ void ThreadState::GcPrologue(v8::Isolate* isolate,
+   auto* thread_state = ThreadState::Current();
+   CHECK_EQ(thread_state->isolate_, isolate);
+   thread_state->gc_callback_depth_++;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  if (thread_state->IsMainThread()) {
++    base::ios::TaskShares::Get().Begin(base::ios::TaskShares::kCollecting);
++  }
++#endif
+ 
+   ScriptForbiddenScope::Enter();
+ 
+@@ -375,6 +381,11 @@ void ThreadState::GcEpilogue(v8::Isolate* isolate,
+   auto* thread_state = ThreadState::Current();
+   CHECK_EQ(thread_state->isolate_, isolate);
+   thread_state->gc_callback_depth_--;
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  if (thread_state->IsMainThread()) {
++    base::ios::TaskShares::Get().End();
++  }
++#endif
+ 
+   if (thread_state->dev_tools_counters_callback_) {
+     thread_state->dev_tools_counters_callback_(isolate);
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+index 7120f25b..2d755e1e 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+@@ -14,6 +14,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/ios/task_shares.h"
+ #include "base/logging.h"
+ #include "base/message_loop/message_pump.h"
+ #include "base/metrics/field_trial_params.h"
+@@ -2625,13 +2626,38 @@ void MainThreadSchedulerImpl::OnTaskCompleted(
+ #if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
+   // Venetium for iOS: for a log sent from a device, on which a page did not
+   // answer for a while: what its thread was busy with.
+-  if (task_timing->has_wall_time() &&
+-      task_timing->wall_duration() >= base::Seconds(1)) {
+-    LOG(WARNING) << "vi: the page's thread had one task for "
+-                 << task_timing->wall_duration().InMilliseconds() << " ms: "
+-                 << TaskTypeNames::TaskTypeToString(
+-                        static_cast<TaskType>(task.task_type))
+-                 << ", " << task.posted_from.ToString();
++  base::ios::TaskShares& shares = base::ios::TaskShares::Get();
++  const base::TimeDelta collecting =
++      shares.Take(base::ios::TaskShares::kCollecting);
++  const base::TimeDelta drawing = shares.Take(base::ios::TaskShares::kDrawing);
++  const base::TimeDelta unpacking =
++      shares.Take(base::ios::TaskShares::kUnpacking);
++  if (task_timing->has_wall_time()) {
++    // (What the thread had of a processor is asked for ten times a second at
++    // the most: it is a call of the kernel's. So up to 0.1 s of it may be of
++    // before.)
++    static base::TimeTicks looked;
++    static base::ThreadTicks processor_then;
++    const bool is_long = task_timing->wall_duration() >= base::Seconds(1);
++    if (is_long ||
++        task_timing->end_time() - looked >= base::Milliseconds(100)) {
++      const base::ThreadTicks processor = base::ThreadTicks::Now();
++      if (is_long) {
++        LOG(WARNING) << "vi: the page's thread had one task for "
++                     << task_timing->wall_duration().InMilliseconds() << " ms ("
++                     << (processor - processor_then).InMilliseconds()
++                     << " on a processor; " << collecting.InMilliseconds()
++                     << " collecting, " << drawing.InMilliseconds()
++                     << " style, layout and paint, "
++                     << unpacking.InMilliseconds()
++                     << " unpacking scripts' texts): "
++                     << TaskTypeNames::TaskTypeToString(
++                            static_cast<TaskType>(task.task_type))
++                     << ", " << task.posted_from.ToString();
++      }
++      looked = task_timing->end_time();
++      processor_then = processor;
++    }
+   }
+ #endif
+   main_thread_only().running_queues.pop();

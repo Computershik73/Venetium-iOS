@@ -101,6 +101,8 @@ executable("venetium") {
     "shell/vi_main.cc",
     "shell/vi_programs_ahead.h",
     "shell/vi_programs_ahead.mm",
+    "shell/vi_system_memory.cc",
+    "shell/vi_system_memory.h",
   ]
   deps = [
     ":compat",
