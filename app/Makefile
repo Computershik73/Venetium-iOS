@@ -45,6 +45,9 @@ after-stage::
 	      "$(VI_OUT)/venetium_filters/LICENSE.txt" "$(APP_DIR)/filters/"; \
 	 else echo "no ad blocker lists: tools/build-filters.sh"; fi
 	@cp Resources/*.png "$(APP_DIR)/" 2>/dev/null || true
+# iOS 5 and 6 show an icon from /Applications as its file is: round corners and
+# the shadow are in it (tools/make-icons.py).
+	@cp Icons-rounded/*.png "$(APP_DIR)/"
 # Rights: WSL gives everything 777, which LaunchServices refuses to register
 # from iOS 7 on, silently (Troubadour's Makefile has the whole story).
 	@find "$(THEOS_STAGING_DIR)" -type d -exec chmod 755 {} +
@@ -71,6 +74,8 @@ ipa:: package
 	@rm -rf $(THEOS_STAGING_DIR)-ipa
 	@mkdir -p $(THEOS_STAGING_DIR)-ipa/Payload
 	@cp -r "$(APP_DIR)" $(THEOS_STAGING_DIR)-ipa/Payload/
+# (Those of an .ipa it cuts to shape itself.)
+	@cp Resources/Icon*.png $(THEOS_STAGING_DIR)-ipa/Payload/Venetium.app/
 	@stem=`ls -t packages/*.deb | head -1 | xargs -n1 basename | sed 's/_iphoneos-arm.deb$$//'`; \
 	 cd $(THEOS_STAGING_DIR)-ipa && zip -qry $(CURDIR)/packages/$$stem.ipa Payload; \
 	 echo "packages/$$stem.ipa"
