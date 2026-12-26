@@ -671,7 +671,7 @@ the content layer) as one executable, `Venetium`:
     STHeiti-Light.ttc, 27 MB, with Avenir and Palatino.
   - What all of this gives on an iPad 2 with iOS 6.1.3: 536 MB are free at the
     start, where it was 470 to 490, and in one piece. Nine heavy sites in a row,
-    at the fifth to eighth of which .19 ended, leave 160 to 190 MB. YouTube in
+    at the fifth to eighth of which .19 ended, leave 120 to 190 MB. YouTube in
     1080p60 settles at 217 MB after some minutes, where 17 minutes had ended the
     app.
   - The thread pool is a phone's (patch 0072): Chrome for Android's 6

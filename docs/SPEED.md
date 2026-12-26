@@ -31,7 +31,7 @@ the same engine on a PC. Numbers like 0167 are patches in `patches/ios`.
 | A video begins behind a busy page | 2.6-3.2 s | 1.0-1.2 | iPhone 4 |
 | The next page while the old one's script runs | 5.5-5.9 s after its answer | 0.2-0.7 | iPhone 4 |
 | 1080p60 | every 5th frame lost, stops | every 20th, no stops | iPad 2 |
-| Heavy sites in a row before the app ends (.19 to .20) | 5 to 8 | not in three runs of 9; 160 to 190 MB of addresses are free then | iPad 2 |
+| Heavy sites in a row before the app ends (.19 to .20) | 5 to 8 | not in four runs of 9; 120 to 190 MB of addresses are free then | iPad 2 |
 | Addresses free after minutes of 1080p60 (.19 to .20) | 58 MB after 17, and the end | 217 MB after 9, no longer falling | iPad 2 |
 | One letter's pictures | 4 x 393 us | 143 us, once | iPhone 4 |
 | AES-128-GCM / X25519 | 3.5 MB/s / 793 a second | 31 / 1745 | iPad 2 |
