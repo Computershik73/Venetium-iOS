@@ -1,0 +1,294 @@
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+index db65ee2a..d8da0557 100644
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -2249,6 +2249,7 @@ component("base") {
+       "ios/ns_range.h",
+       "ios/device_memory.h",
+       "ios/old_processor.h",
++      "ios/ornament_share.h",
+       "ios/scroll_meter.h",
+       "message_loop/message_pump_semaphore_ios.cc",
+       "message_loop/message_pump_semaphore_ios.h",
+diff --git a/base/ios/ornament_share.h b/base/ios/ornament_share.h
+new file mode 100644
+index 00000000..05252e2c
+--- /dev/null
++++ b/base/ios/ornament_share.h
+@@ -0,0 +1,145 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_IOS_ORNAMENT_SHARE_H_
++#define BASE_IOS_ORNAMENT_SHARE_H_
++
++#include <mach/mach.h>
++#include <stdint.h>
++
++#include <algorithm>
++
++#include "base/command_line.h"
++#include "base/ios/old_processor.h"
++#include "base/threading/platform_thread.h"
++#include "base/time/time.h"
++
++namespace base::ios {
++
++// What animations without an end (see old_processor.h) and moving images may
++// have of a processor that has more to do than it can. A frame of theirs costs
++// an iPhone 4 anything from 10 ms, a spinner's, to 80, that of a page of a
++// hundred shimmering placeholders; 20 of these a second left a tenth of the
++// processor to the page that had yet to load what belongs in their place. So
++// where no time is left over they rest the longer the dearer their frames are,
++// and have a tenth of it. (--vi-ornament-share=0: as when there is time enough,
++// to compare.)
++//
++// Each is of one thread, the first that asks.
++class OrnamentShare {
++ public:
++  // Of those that the compositor's thread runs.
++  static OrnamentShare& Get() {
++    static OrnamentShare share(/*of_page=*/false);
++    return share;
++  }
++
++  // Of those that the page's own thread draws: these wait for a second, or half
++  // of one, as long as that thread has other work.
++  static OrnamentShare& OfPage() {
++    static OrnamentShare share(/*of_page=*/true);
++    return share;
++  }
++
++  // A frame of ornaments is due: when to have it, zero for now. (There are two
++  // kinds, and each comes by a clock of its own. What comes right after the
++  // other goes along with it; else it waits for its turn.)
++  TimeDelta Frame() {
++    if (!IsMine() || !ThreadTicks::IsSupported()) {
++      return TimeDelta();
++    }
++    const TimeTicks now = TimeTicks::Now();
++    if (is_busy_) {
++      const TimeDelta since = now - began_;
++      const TimeDelta rest = Rest(Milliseconds(1));
++      if (since < Milliseconds(20)) {
++        return TimeDelta();
++      }
++      if (since < rest) {
++        return rest - since;
++      }
++    }
++    began_ = now;
++    // What the thread has done since the last one is that one's work, by and
++    // large.
++    const ThreadTicks own = ThreadTicks::Now();
++    if (!own_.is_null()) {
++      // (A mean: iOS 6 counts by hundredths of a second.)
++      cost_ = (cost_ * 3 + (own - own_)) / 4;
++    }
++    own_ = own;
++    Look(now, own);
++    return TimeDelta();
++  }
++
++  // How long they rest after a frame; |least|: when there is time enough.
++  TimeDelta Rest(TimeDelta least) const {
++    if (is_off_ || least.is_zero() || !IsMine()) {
++      return least;
++    }
++    static const bool alone = GetOldProcessor() == OldProcessor::kA4;
++    const TimeDelta longest = Milliseconds(alone ? 1000 : 500);
++    if (of_page_) {
++      return is_busy_ ? longest : least;
++    }
++    if (!is_busy_) {
++      // (Half of the time left over at most: else they would be what it is busy
++      // with.)
++      return std::max(least, std::min(cost_ * 2, Milliseconds(250)));
++    }
++    // (The other threads have a little more to do with a frame than this one.)
++    return std::max(least, std::min(cost_ * (alone ? 20 : 10), longest));
++  }
++
++ private:
++  explicit OrnamentShare(bool of_page)
++      : of_page_(of_page),
++        thread_(PlatformThread::CurrentRef()),
++        is_off_(CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                    "vi-ornament-share") == "0") {}
++
++  bool IsMine() const { return thread_ == PlatformThread::CurrentRef(); }
++
++  // Whether the processor has had time left over since the last look.
++  void Look(TimeTicks now, ThreadTicks own) {
++    if (is_off_ || (!looked_.is_null() && now - looked_ < Milliseconds(300))) {
++      return;
++    }
++    host_cpu_load_info_data_t load = {};
++    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
++    static const mach_port_t host = mach_host_self();
++    if (host_statistics(host, HOST_CPU_LOAD_INFO,
++                        reinterpret_cast<host_info_t>(&load),
++                        &count) != KERN_SUCCESS) {
++      return;
++    }
++    // (In hundredths of a second, of all processors.)
++    const uint32_t idle = load.cpu_ticks[CPU_STATE_IDLE];
++    if (!looked_.is_null()) {
++      is_busy_ = Milliseconds(10) * (idle - idle_) < (now - looked_) / 10;
++      // (A page's thread may be busy with one of two processors.)
++      if (of_page_ && own - looked_own_ > (now - looked_) * 0.85) {
++        is_busy_ = true;
++      }
++    }
++    looked_own_ = own;
++    idle_ = idle;
++    looked_ = now;
++  }
++
++  const bool of_page_;
++  const PlatformThreadRef thread_;
++  const bool is_off_;
++  TimeTicks began_;
++  ThreadTicks own_;
++  TimeDelta cost_;
++  TimeTicks looked_;
++  ThreadTicks looked_own_;
++  uint32_t idle_ = 0;
++  bool is_busy_ = false;
++};
++
++}  // namespace base::ios
++
++#endif  // BASE_IOS_ORNAMENT_SHARE_H_
+diff --git a/cc/trees/image_animation_controller.cc b/cc/trees/image_animation_controller.cc
+index f42ec90e..722b7507 100644
+--- a/cc/trees/image_animation_controller.cc
++++ b/cc/trees/image_animation_controller.cc
+@@ -15,6 +15,7 @@
+ #include "build/build_config.h"
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/ornament_share.h"
+ #include "base/ios/scroll_meter.h"
+ #endif
+ #include "cc/base/features.h"
+@@ -635,6 +636,7 @@ void ImageAnimationController::InvalidationScheduler::Schedule(
+     base::TimeDelta pause = images > 2 ? base::ios::OrnamentPauseOnPageThread()
+                                        : base::ios::OrnamentPauseOnCompositor();
+ #if defined(ARCH_CPU_32_BITS)
++    pause = base::ios::OrnamentShare::Get().Rest(pause);
+     // (Each step of an image is a new tree of all the page's layers, and a
+     // scroll wants all the time there is. Safari on iOS up to 7 stops images
+     // altogether while a page scrolls.)
+@@ -685,6 +687,18 @@ void ImageAnimationController::InvalidationScheduler::RequestBeginFrame() {
+       "ImageAnimationController::InvalidationScheduler::RequestBeginFrame");
+   DCHECK_EQ(state_, InvalidationState::kPendingRequestBeginFrame);
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  if (const base::TimeDelta wait = base::ios::OrnamentShare::Get().Frame();
++      !wait.is_zero()) {
++    next_animation_time_ = base::TimeTicks::Now() + wait;
++    task_runner_->PostDelayedTask(
++        FROM_HERE,
++        base::BindOnce(&InvalidationScheduler::RequestBeginFrame,
++                       weak_factory_.GetWeakPtr()),
++        wait);
++    return;
++  }
++#endif
+   state_ = InvalidationState::kPendingImplFrame;
+   delegate_->RequestBeginFrameForAnimatedImages();
+ }
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index a1fa376f..cc524857 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -51,6 +51,7 @@
+ #include "build/chromeos_buildflags.h"
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/ornament_share.h"
+ #include "base/ios/scroll_meter.h"
+ #endif
+ #include "cc/base/devtools_instrumentation.h"
+@@ -5333,6 +5334,9 @@ base::TimeDelta LayerTreeHostImpl::DelayOfNextAnimationFrame() const {
+   }
+   base::TimeDelta delay =
+       endless ? OrnamentPause(only_painted) : base::TimeDelta();
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  delay = base::ios::OrnamentShare::Get().Rest(delay);
++#endif
+   if (consecutive_frames_without_damage_ >=
+       kFramesWithoutDamageBeforeThrottling) {
+     delay = std::max(delay, kThrottledAnimationFrameInterval);
+@@ -5381,6 +5385,18 @@ void LayerTreeHostImpl::OnDelayedAnimationFrame(base::TimeTicks time) {
+   // (Unless one was asked for that came sooner.)
+   if (time == delayed_animation_frame_time_) {
+     delayed_animation_frame_time_ = base::TimeTicks();
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    if (const base::TimeDelta wait = base::ios::OrnamentShare::Get().Frame();
++        !wait.is_zero()) {
++      delayed_animation_frame_time_ = base::TimeTicks::Now() + wait;
++      delegate_->PostDelayedAnimationTaskOnImplThread(
++          base::BindOnce(&LayerTreeHostImpl::OnDelayedAnimationFrame,
++                         weak_factory_.GetWeakPtr(),
++                         delayed_animation_frame_time_),
++          wait);
++      return;
++    }
++#endif
+     SetNeedsOneBeginImplFrame();
+     if (std::exchange(invalidate_in_delayed_animation_frame_, false)) {
+       delegate_->SetNeedsImplSideInvalidation(
+diff --git a/third_party/blink/renderer/core/animation/document_timeline.cc b/third_party/blink/renderer/core/animation/document_timeline.cc
+index c2d134e5..9e0561a2 100644
+--- a/third_party/blink/renderer/core/animation/document_timeline.cc
++++ b/third_party/blink/renderer/core/animation/document_timeline.cc
+@@ -47,6 +47,7 @@
+ 
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/ornament_share.h"
+ #endif
+ 
+ namespace blink {
+@@ -159,7 +160,11 @@ void DocumentTimeline::ScheduleNextService() {
+ #if BUILDFLAG(IS_IOS)
+     // The next frame would be for ornaments alone. (Other frames of the page
+     // take them along.)
+-    const base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
++    base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
++#if defined(ARCH_CPU_32_BITS)
++    base::ios::OrnamentShare::OfPage().Frame();
++    pause = base::ios::OrnamentShare::OfPage().Rest(pause);
++#endif
+     if (next_other_delay >= kMinimumDelay && !pause.is_zero()) {
+       timing_->WakeAfter(base::Seconds(
+           std::min(pause.InSecondsF(), next_other_delay - kMinimumDelay)));
+diff --git a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+index 3fa65919..0ac6a100 100644
+--- a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
++++ b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+@@ -47,6 +47,7 @@
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #if BUILDFLAG(IS_IOS)
+ #include "base/ios/old_processor.h"
++#include "base/ios/ornament_share.h"
+ #endif
+ 
+ namespace blink {
+@@ -392,8 +393,12 @@ void SMILTimeContainer::ScheduleAnimationFrame(base::TimeDelta delay_time,
+   if (delay_time < kLocalMinimumDelay) {
+ #if BUILDFLAG(IS_IOS)
+     // (SVG's own animations are most often a spinner's.)
+-    if (const base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
++    if (base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
+         !pause.is_zero()) {
++#if defined(ARCH_CPU_32_BITS)
++      base::ios::OrnamentShare::OfPage().Frame();
++      pause = base::ios::OrnamentShare::OfPage().Rest(pause);
++#endif
+       ScheduleWakeUp(pause / 2, kFutureAnimationFrame);
+       return;
+     }

@@ -1460,6 +1460,17 @@ and `-file=` writes Chromium's own trace of a video's frames.
   that end keep every frame. While the page scrolls, those the compositor runs
   wait for a second between two steps. SVG's own animations (`<animate>`), with an end or
   without, get some 20 a second on an A5 and 10 on an A4.
+- Where the device has no time left over, ornaments and moving images get a tenth
+  of it (`base/ios/ornament_share.h`, patch 0167): they rest twenty times what a
+  frame of theirs takes of the compositor's thread (ten times on two processors), a
+  second at most, and both kinds go in one frame. Those the page's thread draws rest
+  a second while it has other work (half of one on two processors). A page of a
+  hundred shimmering placeholders costs an iPhone 4 some 80 ms a frame, on all
+  threads together, and 20 of them a second left next to nothing to the page, which
+  had yet to load what belongs in their place: ten loads such as sites have (objects,
+  strings, JSON, new code) ran 1.4 times a second next to them when cold and 8 times
+  when warm; now it is 12 and 116, and 14 and 138 without placeholders. With time to
+  spare they move as before. `--vi-ornament-share=0` is the way before.
 - Animated images have a clock each, and a forum's page a dozen smileys in
   sight: some frame of one of them is due at nearly every refresh of the screen,
   and has its tile drawn and the layers composited again. Where there are more
