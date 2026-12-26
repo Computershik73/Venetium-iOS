@@ -1,0 +1,79 @@
+diff --git a/cc/tiles/tile_manager.cc b/cc/tiles/tile_manager.cc
+index 71fae7d2..053025af 100644
+--- a/cc/tiles/tile_manager.cc
++++ b/cc/tiles/tile_manager.cc
+@@ -30,6 +30,7 @@
+ #include "base/time/time.h"
+ #include "base/trace_event/memory_dump_manager.h"
+ #include "base/trace_event/traced_value.h"
++#include "build/build_config.h"
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/features.h"
+ #include "cc/base/histograms.h"
+@@ -345,6 +346,19 @@ gfx::ContentColorUsage GetContentColorUsageForPrioritizedTile(
+       ->content_color_usage();
+ }
+ 
++// Whether a tile is ready to draw only when its GPU work is done. Venetium for
++// iOS: not only while the page scrolls. A frame with a tile that is still to be
++// drawn waits for it on the GPU's thread, and for all that was asked for before
++// it: the first frame of a scroll on an iPad 2 waited 0.2 s for the 35 tiles
++// that the page at rest had asked for ahead.
++bool WaitsForGpuWork(TreePriority priority) {
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  return priority != NEW_CONTENT_TAKES_PRIORITY;
++#else
++  return priority == SMOOTHNESS_TAKES_PRIORITY;
++#endif
++}
++
+ }  // namespace
+ 
+ RasterTaskCompletionStats::RasterTaskCompletionStats()
+@@ -1731,7 +1745,7 @@ void TileManager::OnRasterTaskCompleted(
+   // In SMOOTHNESS_TAKES_PRIORITY mode, we wait for GPU work to complete for a
+   // tile before setting it as ready to draw.
+   bool is_ready_for_draw = true;
+-  if (global_state_.tree_priority == SMOOTHNESS_TAKES_PRIORITY) {
++  if (WaitsForGpuWork(global_state_.tree_priority)) {
+     is_ready_for_draw =
+         raster_buffer_provider_->IsResourceReadyToDraw(resource);
+   }
+@@ -2098,7 +2112,7 @@ void TileManager::CheckPendingGpuWorkAndIssueSignals() {
+     if (pending_tile_requirements_dirty_)
+       tile->tiling()->UpdateRequiredStatesOnTile(tile);
+ 
+-    if (global_state_.tree_priority != SMOOTHNESS_TAKES_PRIORITY ||
++    if (!WaitsForGpuWork(global_state_.tree_priority) ||
+         raster_buffer_provider_->IsResourceReadyToDraw(resource)) {
+       tile->draw_info().set_resource_ready_for_draw();
+       client_->NotifyTileStateChanged(tile, /*update_damage=*/true,
+diff --git a/gpu/command_buffer/service/shared_context_state.cc b/gpu/command_buffer/service/shared_context_state.cc
+index 08ba87c8..e6ca65e8 100644
+--- a/gpu/command_buffer/service/shared_context_state.cc
++++ b/gpu/command_buffer/service/shared_context_state.cc
+@@ -93,6 +93,10 @@ size_t MaxNumSkSurface() {
+   } else {
+     return kNormalMaxNumSkSurface;
+   }
++#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // As many as a page has tiles: a surface is little beside its texture, and
++  // an old driver takes 5 to 20 ms for a framebuffer that it has not seen.
++  return 64;
+ #else
+   return kNormalMaxNumSkSurface;
+ #endif
+diff --git a/third_party/angle/src/libANGLE/renderer/gl/renderergl_utils.cpp b/third_party/angle/src/libANGLE/renderer/gl/renderergl_utils.cpp
+index 460dd728..a38590ee 100644
+--- a/third_party/angle/src/libANGLE/renderer/gl/renderergl_utils.cpp
++++ b/third_party/angle/src/libANGLE/renderer/gl/renderergl_utils.cpp
+@@ -2634,7 +2634,8 @@ void InitializeFeatures(const FunctionsGL *functions, angle::FeaturesGL *feature
+                                 isLinuxVivante || isWindowsNVIDIA);
+ 
+     // http://crbug.com/1181068
+-    ANGLE_FEATURE_CONDITION(features, uploadTextureDataInChunks, IsApple());
++    // (It is the Macs' drivers that hang. iOS' own waits for the graphics chip at each chunk.)
++    ANGLE_FEATURE_CONDITION(features, uploadTextureDataInChunks, IsApple() && !IsIOS());
+ 
+     // https://crbug.com/1060012
+     ANGLE_FEATURE_CONDITION(features, emulateImmutableCompressedTexture3D, isQualcomm);

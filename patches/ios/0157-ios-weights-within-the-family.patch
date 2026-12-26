@@ -1,0 +1,83 @@
+diff --git a/third_party/blink/renderer/platform/fonts/ios/font_cache_ios.mm b/third_party/blink/renderer/platform/fonts/ios/font_cache_ios.mm
+index 429dd9dd..5d2521fb 100644
+--- a/third_party/blink/renderer/platform/fonts/ios/font_cache_ios.mm
++++ b/third_party/blink/renderer/platform/fonts/ios/font_cache_ios.mm
+@@ -4,13 +4,39 @@
+ 
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ 
++#include <CoreText/CoreText.h>
++
++#include "base/apple/scoped_cftyperef.h"
++#include "base/strings/sys_string_conversions.h"
+ #include "skia/ext/font_utils.h"
+ #include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
+ 
+ namespace blink {
+ 
++namespace {
++
++// Venetium: the family that a page's system-ui stands for. (Without one a page
++// that asks for nothing else was set in Times.)
++AtomicString FamilyOfSystemFont() {
++  // iOS 9 brought San Francisco, whose name is not the same in each version.
++  if (kCFCoreFoundationVersionNumber >= 1240.1) {
++    base::apple::ScopedCFTypeRef<CTFontRef> font(
++        CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 16, nullptr));
++    base::apple::ScopedCFTypeRef<CFStringRef> family(
++        font ? CTFontCopyFamilyName(font.get()) : nullptr);
++    if (family) {
++      return AtomicString(
++          String::FromUtf8(base::SysCFStringRefToUTF8(family.get())));
++    }
++  }
++  return AtomicString("Helvetica Neue");
++}
++
++}  // namespace
++
+ static AtomicString& MutableSystemFontFamily() {
+-  DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, system_font_family, ());
++  DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, system_font_family,
++                                  (FamilyOfSystemFont()));
+   return system_font_family;
+ }
+ 
+diff --git a/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp b/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
+index 06bb55c5..8e18a7ae 100644
+--- a/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_mac_ct.cpp
+@@ -306,6 +306,12 @@ public:
+         return create_from_desc(findMatchingDesc(pattern));
+     }
+ 
++    // As CSS has it: for 500 the one of 400, then lighter ones; for 600 the bold one, not a lighter
++    // one that is as near.
++    sk_sp<SkTypeface> matchStyleOfCSS(const SkFontStyle& pattern) {
++        return fCount ? this->matchStyleCSS3(pattern) : nullptr;
++    }
++
+ private:
+     SkUniqueCFRef<CFArrayRef> fArray;
+     int fCount;
+@@ -605,6 +611,20 @@ protected:
+         if (familyName && !ios_family_name(make_CFString(familyName).get())) {
+             return nullptr;
+         }
++#ifdef SK_BUILD_FOR_IOS
++        // Asked for a weight that a family does not have, iOS 6 gives Helvetica: so was a text in
++        // Courier New shown that wanted 500, and one in Helvetica itself was regular at 600.
++        if (familyName && style.weight() != SkFontStyle::kNormal_Weight &&
++            style.weight() != SkFontStyle::kBold_Weight) {
++            sk_sp<SkFontStyleSet> faces =
++                    CreateSet(ios_family_name(make_CFString(familyName).get()));
++            sk_sp<SkTypeface> typeface =
++                    static_cast<SkFontStyleSet_Mac*>(faces.get())->matchStyleOfCSS(style);
++            if (typeface) {
++                return typeface;
++            }
++        }
++#endif
+         SkUniqueCFRef<CTFontDescriptorRef> reqDesc = create_descriptor(familyName, style);
+         if (!reqDesc) {
+             return nullptr;

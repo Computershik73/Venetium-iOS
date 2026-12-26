@@ -86,6 +86,10 @@ constexpr CGFloat kIconSize = 24;
 // (it may be from before the page heard of it).
 constexpr CFTimeInterval kToolbarHeld = 0.3;
 
+// How long (s) a phone's window waits, as a page with a wide video goes
+// fullscreen, for the page to say which way up it wants to be.
+constexpr NSTimeInterval kWaitForLock = 0.3;
+
 // Connections made ahead: to so many servers at most, before the next typing;
 // and after so long in the background (s). After the longer time those from
 // before it are given up.
@@ -297,6 +301,7 @@ class TabObserver : public content::WebContentsObserver {
     if (VITab* tab = tab_; tab && handle->IsInPrimaryMainFrame() &&
                            handle->HasCommitted() &&
                            !handle->IsSameDocument()) {
+      tab.wideVideo = NO;
       [[VIBrowserController sharedController] tabShowsNewPage:tab];
     }
     if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
@@ -408,6 +413,7 @@ class TabObserver : public content::WebContentsObserver {
   void MediaResized(const gfx::Size& size,
                     const content::MediaPlayerId& id) override {
     LOG(WARNING) << "vi: a video of " << size.ToString() << SinceTouch();
+    tab_.wideVideo = size.width() > size.height();
   }
 
  private:
@@ -797,6 +803,10 @@ CGFloat VIStatusBarInset(UIView* view) {
   NSUInteger _orientationLock;
   content::Shell* _lockShell;
   BOOL _turnedForLock;
+  // A fullscreen that was asked for waits for such a lock; and the page keeps
+  // its size while the window goes from one to another.
+  BOOL _fullscreenWaits;
+  BOOL _pageKeepsSize;
   UIInterfaceOrientation _orientationBeforeLock;
   NSInteger _heldOrientation;
   CGFloat _keyboardHeight;
@@ -1131,7 +1141,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self placeToolbar];
   _ntp.frame = CGRectMake(0, 0, width, MAX(0, room));
   for (UIView* page in _content.subviews) {
-    if (page != _ntp) {
+    if (page != _ntp && !_pageKeepsSize) {
       page.frame = _content.bounds;
     }
   }
@@ -1322,6 +1332,17 @@ CGFloat VIStatusBarInset(UIView* view) {
           ? UIInterfaceOrientationMaskAll
           : UIInterfaceOrientationMaskAllButUpsideDown;
   orientations &= possible;
+  if (orientations && _fullscreenWaits && _selected.shell == shell) {
+    // What it waited for: the window becomes the page's and turns, and the page
+    // has its size when that is done.
+    [self stopWaitingForLock];
+    _pageKeepsSize = YES;
+    [self showFullscreen:YES];
+    [self lockOrientations:orientations forShell:shell];
+    _pageKeepsSize = NO;
+    [self layout];
+    return;
+  }
   if (orientations) {
     if (!_selected || _selected.shell != shell) {
       return;
@@ -1676,6 +1697,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     if (_finding) {
       [self hideFindBar];
     }
+    [self stopWaitingForLock];
     if (_fullscreen) {
       // (The page is told, which ends its lock of the orientation too;
       // a tab without a page has the window put back all the same.)
@@ -2865,10 +2887,47 @@ CGFloat VIStatusBarInset(UIView* view) {
 // --- Fullscreen and the app's life ------------------------------------------
 
 - (void)setFullscreen:(BOOL)fullscreen forShell:(content::Shell*)shell {
-  if (_selected.shell != shell || _fullscreen == fullscreen) {
+  if (_selected.shell != shell) {
+    return;
+  }
+  [self stopWaitingForLock];
+  if (_fullscreen == fullscreen) {
+    return;
+  }
+  // On a phone held upright a player locks the interface to its video's way as
+  // soon as it hears that it is fullscreen (YouTube's does, and Blink for a
+  // video of its own). The page would get two new sizes one after the other,
+  // and lay itself out for both, which takes an iPhone 4S half a second or more
+  // each time. So the window waits a moment for the lock.
+  if (fullscreen && _selected.wideVideo && !_orientationLock &&
+      [UIDevice currentDevice].userInterfaceIdiom ==
+          UIUserInterfaceIdiomPhone &&
+      UIInterfaceOrientationIsPortrait(
+          [UIApplication sharedApplication].statusBarOrientation)) {
+    _fullscreenWaits = YES;
+    [self performSelector:@selector(goFullscreenWithoutLock)
+               withObject:nil
+               afterDelay:kWaitForLock];
     return;
   }
   [self showFullscreen:fullscreen];
+}
+
+- (void)goFullscreenWithoutLock {
+  if (_fullscreenWaits) {
+    _fullscreenWaits = NO;
+    [self showFullscreen:YES];
+  }
+}
+
+- (void)stopWaitingForLock {
+  if (_fullscreenWaits) {
+    _fullscreenWaits = NO;
+    [NSObject
+        cancelPreviousPerformRequestsWithTarget:self
+                                       selector:@selector(goFullscreenWithoutLock)
+                                         object:nil];
+  }
 }
 
 // The window with the page alone on the whole screen, or back as it was.
@@ -2892,6 +2951,13 @@ CGFloat VIStatusBarInset(UIView* view) {
   _fullscreen = fullscreen;
   [application setStatusBarHidden:fullscreen
                     withAnimation:UIStatusBarAnimationFade];
+  const BOOL turnsBack = !fullscreen && _turnedForLock;
+  if (turnsBack) {
+    // The page's lock ends with its fullscreen (the engine says so next). The
+    // interface turns back first: one new size for the page here too.
+    _pageKeepsSize = YES;
+    [self lockOrientations:0 forShell:_lockShell];
+  }
   if (_statusBarApart) {
     // (Its bounds and centre, not its frame: turned on its side, the view
     // has a transform, with which a frame is not to be set.)
@@ -2902,6 +2968,9 @@ CGFloat VIStatusBarInset(UIView* view) {
     view.bounds =
         CGRectMake(0, 0, unturned.size.width, unturned.size.height);
     view.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+  }
+  if (turnsBack) {
+    _pageKeepsSize = NO;
   }
   [self layout];
   [self showToolbarAnimated:NO];

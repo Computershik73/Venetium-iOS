@@ -1,0 +1,432 @@
+diff --git a/components/viz/service/display/overlay_processor_interface.cc b/components/viz/service/display/overlay_processor_interface.cc
+index 3b31089e..728b382f 100644
+--- a/components/viz/service/display/overlay_processor_interface.cc
++++ b/components/viz/service/display/overlay_processor_interface.cc
+@@ -22,6 +22,7 @@
+ #include <string>
+ 
+ #include "base/command_line.h"
++#include "base/functional/bind.h"
+ #include "components/viz/service/display/overlay_processor_video_layer.h"
+ #include "components/viz/service/display_embedder/video_layer_ios.h"
+ #endif
+@@ -135,7 +136,8 @@ OverlayProcessorInterface::CreateOverlayProcessor(
+       return std::make_unique<OverlayProcessorVideoLayer>(
+           where == "above"     ? Where::kAbove
+           : where == "beneath" ? Where::kBeneath
+-                               : Where::kEither);
++                               : Where::kEither,
++          base::BindRepeating(&VideoLayerIOS::IsOnTheScreen, surface_handle));
+     }
+ #endif
+     return std::make_unique<OverlayProcessorStub>();
+diff --git a/components/viz/service/display/overlay_processor_video_layer.cc b/components/viz/service/display/overlay_processor_video_layer.cc
+index 8dab4102..a4e76e16 100644
+--- a/components/viz/service/display/overlay_processor_video_layer.cc
++++ b/components/viz/service/display/overlay_processor_video_layer.cc
+@@ -75,8 +75,10 @@ gfx::Rect DamageWithoutLayer(const SurfaceDamageRectList& surface_damage,
+ 
+ }  // namespace
+ 
+-OverlayProcessorVideoLayer::OverlayProcessorVideoLayer(Where where)
+-    : where_(where) {}
++OverlayProcessorVideoLayer::OverlayProcessorVideoLayer(
++    Where where,
++    base::RepeatingCallback<bool()> on_the_screen)
++    : where_(where), on_the_screen_(std::move(on_the_screen)) {}
+ OverlayProcessorVideoLayer::~OverlayProcessorVideoLayer() = default;
+ 
+ bool OverlayProcessorVideoLayer::IsOverlaySupported() const {
+@@ -101,8 +103,8 @@ void OverlayProcessorVideoLayer::ProcessForOverlays(
+     CandidateList* overlay_candidates,
+     gfx::Rect* damage_rect) {
+   AggregatedRenderPass* render_pass = render_passes->back().get();
+-  const gfx::Rect rect_before = std::exchange(layer_rect_, gfx::Rect());
+-  const bool hole_before = std::exchange(hole_, false);
++  const gfx::Rect hole_before = std::exchange(hole_, gfx::Rect());
++  const bool beneath_before = std::exchange(beneath_, false);
+   const int frames_before = std::exchange(frames_before_, 0);
+ 
+   OverlayCandidate candidate;
+@@ -135,46 +137,38 @@ void OverlayProcessorVideoLayer::ProcessForOverlays(
+       // (A copy of the page is to have its video.)
+       outcome.what = Outcome::kCopied;
+     } else {
+-      const bool beneath =
+-          covered || where_ == Where::kBeneath ||
+-          ((hole_before || frames_before > 0) &&
+-           frames_uncovered_ < kFramesUncovered);
+-      // Above the page the layer is taken for the video at once. (So it is by
+-      // the hole: the layer goes beneath after the page's frame.)
+-      const bool drawn = beneath && rect_before.IsEmpty() &&
+-                         frames_before < kFramesBefore;
+-      outcome.what = beneath ? Outcome::kBeneath : Outcome::kAbove;
++      beneath_ = covered || where_ == Where::kBeneath ||
++                 (beneath_before && frames_uncovered_ < kFramesUncovered);
++      outcome.what = beneath_ ? Outcome::kBeneath : Outcome::kAbove;
++      const bool drawn =
++          hole_before.IsEmpty() &&
++          (frames_before < kFramesBefore || !on_the_screen_.Run());
+       if (drawn) {
+         frames_before_ = frames_before + 1;
+       } else {
+         *damage_rect = DamageWithoutLayer(
+             surface_damage_rect_list, candidate.overlay_damage_index, rect,
+             covered, /*opaque=*/!candidate.has_mask_filter, *damage_rect);
+-        layer_rect_ = rect;
+-        hole_ = beneath;
++        hole_ = rect;
+       }
+       // As SkiaRenderer puts an edge between pixels.
+       candidate.display_rect =
+           gfx::RectF(gfx::ToRoundedRect(candidate.display_rect));
+-      candidate.plane_z_order = beneath ? -1 : 1;
++      candidate.plane_z_order = beneath_ ? -1 : 1;
+       candidate.overlay_handled = true;
+       overlay_candidates->push_back(candidate);
+-      if (hole_) {
++      if (!drawn) {
+         render_pass->ReplaceExistingQuadWithHolePunch(video);
+-      } else if (!drawn) {
+-        render_pass->quad_list.EraseAndInvalidateAllPointers(video);
+       }
+     }
+   }
+ 
+   // Where the page's last frame has no video, or no hole for it yet.
+-  if (!rect_before.IsEmpty() && rect_before != layer_rect_) {
++  if (hole_before != hole_) {
+     // (Of a screen that may have been larger.)
+     damage_rect->Union(gfx::IntersectRects(
+-        rect_before, gfx::Rect(primary_plane_params.viewport_size)));
+-  }
+-  if (hole_ && !(hole_before && rect_before == layer_rect_)) {
+-    damage_rect->Union(layer_rect_);
++        hole_before, gfx::Rect(primary_plane_params.viewport_size)));
++    damage_rect->Union(hole_);
+   }
+ 
+   if (outcome != told_) {
+diff --git a/components/viz/service/display/overlay_processor_video_layer.h b/components/viz/service/display/overlay_processor_video_layer.h
+index fd587ebf..c6c30e15 100644
+--- a/components/viz/service/display/overlay_processor_video_layer.h
++++ b/components/viz/service/display/overlay_processor_video_layer.h
+@@ -5,6 +5,7 @@
+ #ifndef COMPONENTS_VIZ_SERVICE_DISPLAY_OVERLAY_PROCESSOR_VIDEO_LAYER_H_
+ #define COMPONENTS_VIZ_SERVICE_DISPLAY_OVERLAY_PROCESSOR_VIDEO_LAYER_H_
+ 
++#include "base/functional/callback.h"
+ #include "components/viz/common/quads/quad_list.h"
+ #include "components/viz/service/display/overlay_processor_interface.h"
+ #include "components/viz/service/viz_service_export.h"
+@@ -15,8 +16,9 @@ namespace viz {
+ // Venetium for iOS: OpenGL ES draws the page into the view's layer, and one
+ // video goes into a layer of its own, as the decoder gave it
+ // (SkiaOutputDeviceGL, VideoLayerIOS): above the page when nothing is over the
+-// video, otherwise beneath, and shows through a hole in the page. A frame in
+-// which only the video changed is then not drawn at all.
++// video, otherwise beneath, and shows through a hole in the page. The hole is
++// there in either case: the layer may then change its place at any time. A
++// frame in which only the video changed is not drawn at all.
+ class VIZ_SERVICE_EXPORT OverlayProcessorVideoLayer
+     : public OverlayProcessorInterface {
+  public:
+@@ -26,14 +28,17 @@ class VIZ_SERVICE_EXPORT OverlayProcessorVideoLayer
+   // that moves with its page is drawn with it. One that stayed where it is
+   // for so many frames gets the layer.
+   static constexpr int kFramesAtRest = 4;
+-  // The layer beneath is on the screen before the page has its hole: for so
+-  // many frames the page still has the video.
++  // The layer is on the screen before the page has its hole: for so many frames
++  // at least the page still has the video.
+   static constexpr int kFramesBefore = 4;
+   // Controls that went away may come again: so many frames with nothing over
+   // the video before its layer goes above.
+   static constexpr int kFramesUncovered = 30;
+ 
+-  explicit OverlayProcessorVideoLayer(Where where);
++  // |on_the_screen| tells whether the layer has a picture there by now
++  // (VideoLayerIOS).
++  OverlayProcessorVideoLayer(Where where,
++                             base::RepeatingCallback<bool()> on_the_screen);
+   ~OverlayProcessorVideoLayer() override;
+ 
+   // OverlayProcessorInterface:
+@@ -86,13 +91,14 @@ class VIZ_SERVICE_EXPORT OverlayProcessorVideoLayer
+   void Tell(const Outcome& outcome);
+ 
+   const Where where_;
++  const base::RepeatingCallback<bool()> on_the_screen_;
+ 
+-  // Of the last frame. Where the page lacks its video (which the layer has);
+-  // empty: nowhere.
+-  gfx::Rect layer_rect_;
+-  // It has a hole there: the layer is beneath.
+-  bool hole_ = false;
+-  // The layer beneath had the video, and the page as well, for so many frames.
++  // Of the last frame. Where the page has a hole instead of its video (which
++  // the layer has); empty: nowhere.
++  gfx::Rect hole_;
++  // The layer is beneath.
++  bool beneath_ = false;
++  // The layer had the video, and the page as well, for so many frames.
+   int frames_before_ = 0;
+   // Nothing was over the video for so many.
+   int frames_uncovered_ = 0;
+diff --git a/components/viz/service/display_embedder/video_layer_ios.h b/components/viz/service/display_embedder/video_layer_ios.h
+index ff1a9d40..a1d4b7e7 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.h
++++ b/components/viz/service/display_embedder/video_layer_ios.h
+@@ -31,6 +31,10 @@ class VIZ_SERVICE_EXPORT VideoLayerIOS {
+   // (OverlayProcessorInterface has its other values.)
+   static bool IsEnabled();
+ 
++  // Whether the layer of |view| has a picture that is on the screen by now, so
++  // that the page's next frame may have a hole for it. On any thread.
++  static bool IsOnTheScreen(gpu::SurfaceHandle view);
++
+   explicit VideoLayerIOS(gpu::SurfaceHandle view);
+   VideoLayerIOS(const VideoLayerIOS&) = delete;
+   VideoLayerIOS& operator=(const VideoLayerIOS&) = delete;
+@@ -39,14 +43,13 @@ class VIZ_SERVICE_EXPORT VideoLayerIOS {
+   // Shows the |part| (of 1 x 1) of |surface| at |rect|, in the view's pixels,
+   // |beneath| the page (whose own layer lets it show then where the page has no
+   // pixels) or above. Returns the picture's number.
+-  //
+-  // To be called after the page's frame was given to its layer. It is to have
+-  // the video when the layer is hidden, and its hole when the layer goes
+-  // beneath.
+   uint64_t Show(gfx::ScopedIOSurface surface,
+                 const gfx::Rect& rect,
+                 const gfx::RectF& part,
+                 bool beneath);
++  // The page has the video itself in the frame that its layer was just given.
++  // This one goes beneath it at once, where that frame covers it when it comes,
++  // and from the screen later.
+   void Hide();
+ 
+   // Whether the screen is done with the picture of that number: a later one,
+diff --git a/components/viz/service/display_embedder/video_layer_ios.mm b/components/viz/service/display_embedder/video_layer_ios.mm
+index 3d96d984..16666175 100644
+--- a/components/viz/service/display_embedder/video_layer_ios.mm
++++ b/components/viz/service/display_embedder/video_layer_ios.mm
+@@ -12,7 +12,9 @@
+ 
+ #include "base/command_line.h"
+ #include "base/containers/circular_deque.h"
++#include "base/containers/flat_map.h"
+ #include "base/memory/ref_counted.h"
++#include "base/no_destructor.h"
+ #include "base/synchronization/lock.h"
+ #include "base/thread_annotations.h"
+ #include "base/time/time.h"
+@@ -27,9 +29,37 @@ namespace {
+ // display may read a surface by itself until the one after it.
+ constexpr base::TimeDelta kOffTheScreen = base::Milliseconds(40);
+ 
+-// The page's frame before a change is on the screen by then: what the layer has
+-// covered may be minutes old.
+-constexpr base::TimeDelta kAfterThePage = base::Milliseconds(25);
++// The page's frame that has the video again is on the screen by then: the
++// graphics chip may have been busy with those before it. (Until then nothing is
++// amiss: the layer lies beneath, seen or covered.)
++constexpr base::TimeDelta kAfterThePage = base::Milliseconds(150);
++
++// Since when the views' layers have a picture.
++class Showing {
++ public:
++  static Showing& Get() {
++    static base::NoDestructor<Showing> showing;
++    return *showing;
++  }
++  void Set(gpu::SurfaceHandle view, bool shows) {
++    base::AutoLock hold(lock_);
++    if (!shows) {
++      since_.erase(view);
++    } else if (!since_.contains(view)) {
++      since_[view] = base::TimeTicks::Now();
++    }
++  }
++  bool IsOnTheScreen(gpu::SurfaceHandle view) {
++    base::AutoLock hold(lock_);
++    auto found = since_.find(view);
++    return found != since_.end() &&
++           base::TimeTicks::Now() - found->second >= kOffTheScreen;
++  }
++
++ private:
++  base::Lock lock_;
++  base::flat_map<gpu::SurfaceHandle, base::TimeTicks> since_ GUARDED_BY(lock_);
++};
+ 
+ // (--vi-wrapped-surfaces, to compare on a device: in QuartzCore's own object
+ // for one, should an old iOS not take it as it is.)
+@@ -46,7 +76,8 @@ id Contents(IOSurfaceRef surface) {
+ 
+ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+  public:
+-  explicit Shown(CALayerFrameSinkProvider* page) : page_(page) {}
++  Shown(gpu::SurfaceHandle view, CALayerFrameSinkProvider* page)
++      : view_(view), page_(page) {}
+   Shown(const Shown&) = delete;
+   Shown& operator=(const Shown&) = delete;
+ 
+@@ -56,14 +87,11 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+                const gfx::RectF& part,
+                bool beneath,
+                bool last = false) {
+-    base::TimeDelta wait;
+     uint64_t number;
+     {
+       base::AutoLock hold(lock_);
+-      if (!last && (!surface || (surface_ && beneath && !beneath_))) {
+-        wait = kAfterThePage;
+-        not_before_ = base::TimeTicks::Now() + wait;
+-      }
++      not_before_ = surface || last ? base::TimeTicks()
++                                    : base::TimeTicks::Now() + kAfterThePage;
+       surface_ = std::move(surface);
+       rect_ = rect;
+       part_ = part;
+@@ -74,7 +102,7 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+         return number;
+       }
+     }
+-    Ask(wait);
++    Ask(base::TimeDelta());
+     return number;
+   }
+ 
+@@ -114,43 +142,49 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+     bool beneath;
+     uint64_t number;
+     bool last;
++    base::TimeDelta early;
+     {
+       base::AutoLock hold(lock_);
+-      const base::TimeDelta early = not_before_ - base::TimeTicks::Now();
+-      if (early.is_positive() && !last_) {
+-        // (The picture before the change asked, and nobody looked until now.)
+-        Ask(early);
+-        return;
+-      }
++      asked_ = false;
+       surface = surface_;
+       rect = rect_;
+       part = part_;
+       beneath = beneath_;
+       number = number_;
+       last = last_;
+-      asked_ = false;
++      early = not_before_ - base::TimeTicks::Now();
++      if (!applied_.empty() && applied_.back().first == number) {
++        // (Asked for a picture that was off the screen before its time.)
++        return;
++      }
+     }
+ 
+     CALayerFrameSinkProvider* view = page_;
+     CALayer* page = view.layer;
+     [CATransaction begin];
+     [CATransaction setDisableActions:YES];
++    if (page && early.is_positive()) {
++      if (layer_ && layer_.superlayer == page) {
++        Place(view, page, /*beneath=*/true);
++      }
++      [CATransaction commit];
++      [CATransaction flush];
++      Ask(early);
++      return;
++    }
+     if (surface && page) {
+       if (!layer_) {
+         layer_ = [CALayer layer];
+         layer_.opaque = YES;
+       }
+-      if (beneath) {
+-        if (!view.layerBeneath) {
+-          view.layerBeneath = [CALayer layer];
+-        }
+-        if (layer_.superlayer != view.layerBeneath) {
+-          [view.layerBeneath addSublayer:layer_];
+-        }
+-      } else if (layer_.superlayer != page) {
+-        // (Under the views over the page, a selection's handles for one.)
+-        [page insertSublayer:layer_ atIndex:0];
++      // For as long as the layer has a picture, above as well: each of the
++      // page's frames keeps the way it is to be put over what is beneath from
++      // when OpenGL ES gave it to its layer. (With the change made when the
++      // layer went beneath the hole was black for the first frame.)
++      if (page.opaque) {
++        page.opaque = NO;
+       }
++      Place(view, page, beneath);
+       const CGFloat scale = page.contentsScale > 0 ? page.contentsScale : 1;
+       layer_.frame = CGRectMake(rect.x() / scale, rect.y() / scale,
+                                 rect.width() / scale, rect.height() / scale);
+@@ -159,14 +193,11 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+       layer_.contents = Contents(surface.get());
+       layer_.hidden = NO;
+     } else {
+-      beneath = false;
+       layer_.hidden = YES;
+       layer_.contents = nil;
+-    }
+-    if (page.opaque == beneath) {
+-      page.opaque = !beneath;
+-    }
+-    if (!beneath) {
++      if (!page.opaque) {
++        page.opaque = YES;
++      }
+       view.layerBeneath = nil;
+     }
+     if (last) {
+@@ -176,6 +207,7 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+     [CATransaction commit];
+     // (Now, and not at the end of the run loop's turn.)
+     [CATransaction flush];
++    Showing::Get().Set(view_, surface && page);
+ 
+     base::AutoLock hold(lock_);
+     applied_.emplace_back(number, base::TimeTicks::Now());
+@@ -184,6 +216,24 @@ class VideoLayerIOS::Shown : public base::RefCountedThreadSafe<Shown> {
+     }
+   }
+ 
++  void Place(CALayerFrameSinkProvider* view, CALayer* page, bool beneath) {
++    if (!beneath) {
++      if (layer_.superlayer != page) {
++        // (Under the views over the page, a selection's handles for one.)
++        [page insertSublayer:layer_ atIndex:0];
++      }
++      return;
++    }
++    if (!view.layerBeneath) {
++      view.layerBeneath = [CALayer layer];
++    }
++    if (layer_.superlayer != view.layerBeneath) {
++      [view.layerBeneath addSublayer:layer_];
++    }
++  }
++
++  const gpu::SurfaceHandle view_;
++
+   // The main thread's.
+   __weak CALayerFrameSinkProvider* page_;
+   CALayer* __strong layer_;
+@@ -218,8 +268,14 @@ bool VideoLayerIOS::IsEnabled() {
+          kCFCoreFoundationVersionNumber < kIOS8;
+ }
+ 
++// static
++bool VideoLayerIOS::IsOnTheScreen(gpu::SurfaceHandle view) {
++  return Showing::Get().IsOnTheScreen(view);
++}
++
+ VideoLayerIOS::VideoLayerIOS(gpu::SurfaceHandle view)
+     : shown_(base::MakeRefCounted<Shown>(
++          view,
+           [CALayerFrameSinkProvider lookupByHandle:view])) {}
+ 
+ VideoLayerIOS::~VideoLayerIOS() {

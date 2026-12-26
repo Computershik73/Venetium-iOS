@@ -13,7 +13,7 @@ Android's interface drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.17, has run on that iPhone 4 only, for short tests: how it does
+> 150.7871.222.18, has run on that iPad 2 only, for short tests: how it does
 > on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -69,7 +69,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.17_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.18_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
@@ -92,7 +92,7 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 | Device | iOS | RAM | State |
 |---|---|---|---|
 | iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .17 habr.com scrolls at some 50 pictures a second |
-| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another |
+| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .18 rutube.ru, lenta.ru, vc.ru, drom.ru and Wikipedia scroll at some 55 pictures a second |
 | iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
 | iPhone 4S | 7.1.2 | 512 MB | a user's, with .13: YouTube as on a tablet, 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 changes for these is not tried there yet |
 | iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
@@ -135,6 +135,10 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   driver compiles what draws them. It has been compared on an iPhone 4 only:
   should colours or blurs look wrong on yours, `--vi-simple-programs=0` in
   Settings → *Engine switches* is the way it was.
+- **No glass** (`backdrop-filter`, headers that blur the page behind them) on A4
+  and A5 devices since .18: blurring took longer than a picture has. Pages show
+  what they have for browsers without it, as a rule a plain colour.
+  `--vi-backdrop-filter=1` in Settings → *Engine switches* brings it back.
 - **YouTube's fullscreen player** took 20 s to open on an iPhone 4S with .13:
   a page's scripts came first. Since .14 they do not; whether that is all of it
   is not confirmed yet. The log tells how long it took.

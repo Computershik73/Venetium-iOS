@@ -43,6 +43,8 @@ class Shell;
 @property(nonatomic, assign) BOOL canGoBack;
 @property(nonatomic, assign) BOOL canGoForward;
 @property(nonatomic, assign) BOOL secure;
+// The page's last video to say its size is wider than it is high.
+@property(nonatomic, assign) BOOL wideVideo;
 @property(nonatomic, assign) double progress;
 @property(nonatomic, assign) NSTimeInterval lastShown;
 - (NSString*)displayTitle;

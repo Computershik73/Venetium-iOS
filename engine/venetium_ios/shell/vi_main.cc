@@ -1033,13 +1033,13 @@ int main(int argc, char** argv) {
   if (const char* home = getenv("HOME")) {
     documents = DocumentsDirectory(argv[0], home);
     const std::string caches = CachesDirectory(argv[0], home);
-    // (Seen to go well on iOS 7 only: an app ended in the background is worse
-    // than one that starts later. A file in Venetium's documents turns it:
-    // nodrivercache there, drivercache on the others.)
-    const bool ios7 = kCFCoreFoundationVersionNumber >= 847.20 &&
+    // (Seen to go well on iOS 6 and 7 only: an app ended in the background is
+    // worse than one that starts later. A file in Venetium's documents turns
+    // it: nodrivercache there, drivercache on the others.)
+    const bool seen = kCFCoreFoundationVersionNumber >= 793.00 &&
                       kCFCoreFoundationVersionNumber < 1140.1;
     SetUpDriverShaderCache(argv[0], caches,
-                           ios7 ? !HasDocument(documents, "nodrivercache")
+                           seen ? !HasDocument(documents, "nodrivercache")
                                 : HasDocument(documents, "drivercache"));
     // Pages' fonts, unpacked and checked once, are used mapped from files
     // (Blink's KeptWebFonts; "Clear browsing data" removes them with the

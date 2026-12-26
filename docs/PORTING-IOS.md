@@ -822,10 +822,20 @@ the content layer) as one executable, `Venetium`:
     wait only on Android; Venetium's iOS does too (patch 0062): after
     200 ms, or 1 s on a page for phones, the swipe scrolls anyway.
     That second was still long on an iPhone 4, where a page like habr.com has
-    tasks of 1 to 9 s while it loads. On an A4 to A6 the start of a touch that
-    finds the page's thread busy now waits 200 ms for it, and the swipe then
-    goes on as over a page in a fling: the page is told of it later and cannot
-    refuse it (patch 0148; `--vi-busy-touch=MS`, 0 for none).
+    tasks of 1 to 9 s while it loads. On an A4 to A6 the start of a touch, and
+    its first move, that find the page's thread busy wait less for it, and the
+    swipe then goes on as over a page in a fling: the page is told of it later
+    and cannot refuse it (patches 0148 and 0155). How long is learnt from the
+    page: 100 ms at first, 25 ms once it has let two touches go, 400 ms once it
+    has kept one for itself, or would have. A page that is slow at the touch
+    itself has 100 ms more: rutube.ru's listener asks for the sizes of things,
+    for which all of the page was laid out anew, 3 to 5 s while it loaded.
+    `--vi-busy-touch=MS` is the most that a touch waits, 0 for none.
+  - Where the compositor cannot tell what is under the finger it asks the page's
+    thread, and waited for that without a limit: a scroll on rutube.ru began
+    after 4.8 s. It waits 50 ms now and then moves what it takes for the most
+    likely, the box or the page that the topmost layer there scrolls with
+    (patch 0159).
 - a scroll costs less on one processor. Scrolling habr.com at rest kept an
   iPhone 4's processor busy to the full, and its graphics chip to a third, so
   what counts there is the work around each picture. Most of it was in vain
@@ -877,10 +887,33 @@ the content layer) as one executable, `Venetium`:
 
   The log tells how a scroll went if it went badly: how long, how many pictures,
   how many of them with parts still missing, and the longest time from the finger
-  to the picture (`--vi-scrolls` for all of them; `base/ios/scroll_meter.h`). A
-  page that does not follow the finger for half a second is told of at once, with
-  what the scheduler waited for; with `--vi-scrolls=stall` so is what every thread
-  is at.
+  to the picture (`--vi-scrolls` for all of them, for what box moves under the
+  finger, and for the parts of the screen that need a picture of their own
+  first; `base/ios/scroll_meter.h`). A page that does not follow the finger for
+  half a second is told of at once, with what the scheduler waited for; with
+  `--vi-scrolls=stall` so is what every thread is at.
+- the same on two processors. rutube.ru moved at 7 to 16 pictures a second for
+  the owner of an iPad 2 with .17, and touches waited 1 to 2 s there. In ten
+  scrolls of that page, four of them while it loads, it is 54 to 56 a second now,
+  with no picture later than 0.26 s after the finger; before it was 11, the
+  latest 1.6 s. What had held it up:
+  - glass. The page's header blurs what is behind it (`backdrop-filter`), for
+    which the screen is copied and blurred for each picture: 26 ms of the thread
+    that draws everything on the average, up to 79. iOS itself has no glass on an
+    A4 or an A5, where iOS 7's bars are plain. There CSS has no such property
+    here either (patch 0158): `@supports` says so, and pages have a plain colour
+    for that. `--vi-backdrop-filter=1` gives it back;
+  - tiles that are not drawn yet. A frame that has one waits for it on the
+    graphics chip's thread, and for all that was asked for before it: 224 ms
+    behind 35 tiles, which the page at rest had asked for ahead. Chromium keeps
+    such tiles out of a frame only in the middle of a scroll. On these devices it
+    does always now (`WaitsForGpuWork` in cc/tiles/tile_manager.cc, patch 0160);
+  - what a tile is drawn into. Skia kept 16 surfaces, a page has more tiles than
+    that, and the driver takes 5 to 20 ms to look at a framebuffer it has not
+    seen. It keeps 64 now. And textures went to the driver in pieces of 120 KB,
+    which is for the Macs' drivers only, each a wait for the chip here (0160);
+  - letters, which were nearly all of the work of preparing a tile (see
+    [letters](#letters)).
 - a built-in ad and tracker blocker, as venetium-w10m's (shell/vi_ad_block.h):
   - The lists are EasyList and EasyPrivacy, their network rules only.
     Chromium's ruleset_converter and subresource_indexing_tool, built for
@@ -916,6 +949,13 @@ the content layer) as one executable, `Venetium`:
   nearly without loss. YouTube leaves out of its menu what is answered with no.
   An iPhone 4S had been given 1080p at 60, and half a minute later the process
   ran out of address space.
+  Upright videos (YouTube's Shorts) go to the same decoder since .18, which takes
+  them: it had been given pictures of up to 1920x1088 only, and one of 1080x1920
+  or of 720x1280 was decoded by the processor, for 30 to 45 % of a core. And a
+  page is told that no upright video higher than 1280 is played where the screen
+  is an iPhone's or an iPod's of 32 bits, or an iPad's of 768x1024: an iPad 2
+  shows one of 1080x1920 with 538x956 pixels, and its pictures are 3 MB each
+  (patch 0162).
 - on an A4 a picture's planes are textures of luminance, and of luminance with
   alpha for the colours. Its graphics (an SGX 535) have no textures of two
   channels (`GL_EXT_texture_rg`), which Chromium takes for the colours, with
@@ -974,6 +1014,12 @@ next buffer; it asks again and again, which costs the processor too.
 `--vi-fresh-layer` gives a layer that keeps nothing between frames (no
 retained backing, each frame drawn whole), to see whether the keeping is why.
 
+Once the app has been in the background, iOS 6 keeps nothing between frames any
+more, whatever the layer says: of a page with a video in it all but the video
+was black, or grey, until it was scrolled, as only the video's part was drawn. So
+from the first time on each frame is a whole one (patch 0161). Six whole frames
+after the return, or new storage for the layer, were not enough.
+
 The page's own drawing is the larger part of a video's cost: of 1080 lines the
 GPU's thread takes 59 % of a core, 20 ms a frame. iOS 6 since .11 and iOS 7
 since .14 leave the video out of it, others with `--vi-video-layer`, none with
@@ -986,10 +1032,21 @@ or subtitles over it. While only the video changes, nothing is drawn or
 presented with OpenGL ES at all. Only a video that stands still on the screen
 for four frames gets the layer: the two layers' frames reach the screen each in
 its own way, and in a page that scrolls they would come apart. What had to be
-arranged between them: a hole is made four frames after the layer beneath has
-the video; the layer goes away, or from above to beneath, 25 ms after the
-page's frame that has the video, or the hole; the decoder gets a surface back
-40 ms after the layer had the next one. The log tells what became of each video
+arranged between them:
+
+- the page has its hole whether the layer is above or beneath, so that the layer
+  can change its place alone. It is made when the layer's picture has been on the
+  screen for 40 ms;
+- the page's layer is not opaque for as long as the video's has a picture. Up to
+  .17 it became so only when the video's went beneath, at YouTube's controls for
+  one, and then the hole was black for one picture of the screen: a frame, it
+  seems, keeps the way in which it is to be put over what is beneath it from when
+  OpenGL ES gave it to its layer (patch 0154);
+- the layer goes away 150 ms after the page's frame that has the video again, and
+  lies beneath the page meanwhile;
+- the decoder gets a surface back 40 ms after the layer had the next one.
+
+The log tells what became of each video
 and what is over it. `--vi-video-layer=above` and `=beneath` allow only one of
 the two places; `--vi-wrapped-surfaces` gives the layer QuartzCore's own object
 for a surface, should an old iOS not take the surface itself.
@@ -1484,7 +1541,7 @@ and `-file=` writes Chromium's own trace of a video's frames.
   directory for them, so each start made them all again. Not in the database
   Chromium 150 has for it (`GpuPersistentCache`): an error there ends the
   GPU's process on purpose, and that is the app's here.
-- What iOS's driver compiles them to is kept too, on iOS 7. It compiles a
+- What iOS's driver compiles them to is kept too, on iOS 6 and 7. It compiles a
   program when something is first drawn with it, and on an iPhone 4 that was
   1.4 s before the first picture of each start. Its own cache is in the app's
   caches (`com.apple.opengl`) and holds until the device starts anew. It was of
@@ -1572,6 +1629,37 @@ as long as in `lowp`, but `lowp` moves a flat colour by up to three levels, so t
 blur stays in `mediump`; and reading a texture at a place that comes out of a
 varying as it is costs next to nothing, while a place worked out for each pixel
 made the same blur half as slow again.
+
+### Letters
+
+What the parts of a page that come into sight take in the thread that prepares
+their drawing is letters: 554 of 566 ms while habr.com was scrolled on an
+iPad 2. (More than half of that was one advertisement's lettering, the edges of
+a font with rough edges, which nothing here helps.) A letter's picture is asked
+for once for each quarter of a pixel that it may begin at, for each size and
+weight, and CoreGraphics works out its outline and fills it each time, 57 us on
+that iPad. A synthetic bold letter, where a font has no bold one, was an outline
+of the outline, filled by Skia four times as wide as it is and blurred for the
+parts of a pixel, which iOS's text does not use. Now (patch 0156, `LettersOnce`
+in Skia's SkScalerContext_mac_ct.cpp):
+
+- a letter is drawn once, four times as wide as it is. Four columns of that are a
+  pixel, and its four pictures begin at one column after another, each a sum of
+  four neighbours, which NEON adds up eight pixels at a time;
+- the wide picture is filled by an own loop from the outline that CoreText gives,
+  in whole numbers: 32 us, where CoreGraphics takes 71. What has no outline is
+  drawn by that. The two differ by less than 2 levels of 255 on the average, and
+  by 0.05 % in how dark the letters are in all;
+- a bold letter is the same picture with its edges moved out;
+- what is asked for the same letter again (its width and its bounds) is kept.
+
+The letters of the page itself, 227 ms of those above, are 102 ms at the most now.
+
+For a weight that a family does not have iOS 6 gives another family's font:
+Courier New at 500 was shown as Helvetica, and Helvetica at 600 as its regular
+face made bold. Weights between regular and bold are now looked for among the
+family's own faces, as CSS says. And `system-ui` is iOS's own font: a page that
+asked for nothing else was set in Times (patch 0157).
 
 ### The network
 

@@ -1,0 +1,28 @@
+diff --git a/components/viz/service/display/overlay_processor_video_layer.cc b/components/viz/service/display/overlay_processor_video_layer.cc
+index a4e76e16..e9c61e13 100644
+--- a/components/viz/service/display/overlay_processor_video_layer.cc
++++ b/components/viz/service/display/overlay_processor_video_layer.cc
+@@ -171,7 +171,10 @@ void OverlayProcessorVideoLayer::ProcessForOverlays(
+     damage_rect->Union(hole_);
+   }
+ 
+-  if (outcome != told_) {
++  // (Not of each step of a video that moves with its page, nor of a scrollbar
++  // over one that stands.)
++  if (outcome.what != told_.what || outcome.detail != told_.detail ||
++      (outcome.rect != told_.rect && outcome.what != Outcome::kMoves)) {
+     Tell(outcome);
+   }
+ }
+diff --git a/components/viz/service/display/overlay_processor_video_layer.h b/components/viz/service/display/overlay_processor_video_layer.h
+index c6c30e15..bcdcaac4 100644
+--- a/components/viz/service/display/overlay_processor_video_layer.h
++++ b/components/viz/service/display/overlay_processor_video_layer.h
+@@ -72,7 +72,6 @@ class VIZ_SERVICE_EXPORT OverlayProcessorVideoLayer
+     gfx::Rect rect;
+     // Of what is over it.
+     gfx::Rect cover;
+-    friend bool operator==(const Outcome&, const Outcome&) = default;
+   };
+ 
+   // The largest video that could have the layer, or the list's end.

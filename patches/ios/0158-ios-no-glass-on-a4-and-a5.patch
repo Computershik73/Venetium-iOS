@@ -1,0 +1,68 @@
+diff --git a/third_party/blink/renderer/core/css/parser/css_property_parser.cc b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+index 7903ecc2..8d68fb5c 100644
+--- a/third_party/blink/renderer/core/css/parser/css_property_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+@@ -4,7 +4,9 @@
+ 
+ #include "third_party/blink/renderer/core/css/parser/css_property_parser.h"
+ 
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
++#include "build/build_config.h"
+ #include "third_party/blink/renderer/core/css/css_pending_substitution_value.h"
+ #include "third_party/blink/renderer/core/css/css_property_name.h"
+ #include "third_party/blink/renderer/core/css/css_unicode_range_value.h"
+@@ -25,6 +27,10 @@
+ #include "third_party/blink/renderer/core/style_property_shorthand.h"
+ #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include "base/ios/old_processor.h"
++#endif
++
+ namespace blink {
+ 
+ using css_parsing_utils::ConsumeIdent;
+@@ -325,6 +331,32 @@ static CSSPropertyID ExposedProperty(CSSPropertyID property_id,
+              : CSSPropertyID::kInvalid;
+ }
+ 
++// Venetium for iOS: whether pages may have backdrop-filter. What is behind such
++// a box is copied from the screen and blurred for every frame. In a page that
++// scrolls under a header of glass that took an iPad 2 10 to 20 ms a frame, half
++// of the frames. iOS itself has no blur on these devices (iOS 7 on an iPhone 4,
++// an iPad 2 and 3), and Safari knew no backdrop-filter before iOS 9. A page is
++// told that there is none (@supports, CSS.supports()) and has a header without
++// glass. (--vi-backdrop-filter=1 or 0, to compare.)
++static bool HasBackdropFilter() {
++  static const bool has = [] {
++    const std::string asked =
++        base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++            "vi-backdrop-filter");
++    if (!asked.empty()) {
++      return asked != "0";
++    }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
++    return processor != base::ios::OldProcessor::kA4 &&
++           processor != base::ios::OldProcessor::kA5;
++#else
++    return true;
++#endif
++  }();
++  return has;
++}
++
+ template <typename CharacterType>
+ static CSSPropertyID UnresolvedCSSPropertyID(
+     const ExecutionContext* execution_context,
+@@ -372,6 +404,9 @@ static CSSPropertyID UnresolvedCSSPropertyID(
+     CSSPropertyID property_id = static_cast<CSSPropertyID>(id_and_exposed_bit);
+     DCHECK_EQ(property_id,
+               ExposedProperty(property_id, execution_context, mode));
++    if (property_id == CSSPropertyID::kBackdropFilter && !HasBackdropFilter()) {
++      return CSSPropertyID::kInvalid;
++    }
+     return property_id;
+   }
+ }

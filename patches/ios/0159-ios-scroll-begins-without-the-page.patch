@@ -1,0 +1,220 @@
+diff --git a/cc/input/input_handler.cc b/cc/input/input_handler.cc
+index 9c74da5f..d9e6fa9c 100644
+--- a/cc/input/input_handler.cc
++++ b/cc/input/input_handler.cc
+@@ -10,7 +10,9 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
++#include "base/logging.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notreached.h"
+@@ -242,6 +244,7 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
+         DCHECK(scroll_hit_test.main_thread_hit_test_reasons);
+         scroll_status.main_thread_hit_test_reasons =
+             scroll_hit_test.main_thread_hit_test_reasons;
++        scroll_status.likely_target = scroll_hit_test.likely_target;
+         CHECK(MainThreadScrollingReason::AreHitTestReasons(
+             scroll_status.main_thread_hit_test_reasons));
+         return scroll_status;
+@@ -299,6 +302,28 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
+ 
+   DidLatchToScroller(*scroll_state, type);
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++  // (--vi-scrolls: the log says what moves under the finger, and what for the
++  // page's thread has to draw it.)
++  static const bool tells =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("vi-scrolls");
++  if (tells) {
++    LOG(WARNING) << "vi: the finger scrolls "
++                 << (scrolling_node->scrolls_outer_viewport ||
++                             scrolling_node->scrolls_inner_viewport
++                         ? "the page, "
++                         : "a box, ")
++                 << scrolling_node->bounds.ToString() << " in "
++                 << scrolling_node->container_bounds.ToString() << ", at "
++                 << scroll_tree
++                        .current_scroll_offset(scrolling_node->element_id)
++                        .ToString()
++                 << (scrolling_node->is_composited ? "" : ", without a layer")
++                 << ", drawn by the page's thread for "
++                 << scroll_status.main_thread_repaint_reasons;
++  }
++#endif
++
+   // If the viewport is scrolling and it cannot consume any delta hints, the
+   // scroll event will need to get bubbled if the viewport is for a guest or
+   // oopif.
+@@ -1821,6 +1846,26 @@ gfx::Vector2dF InputHandler::ResolveScrollGranularityToPixels(
+   return pixel_delta;
+ }
+ 
++ElementId InputHandler::LikelyScrollTarget(
++    const std::vector<const LayerImpl*>& layers) const {
++  if (!layers.empty()) {
++    const ScrollTree& scroll_tree = GetScrollTree();
++    for (const ScrollNode* node =
++             &scroll_tree.Node(layers.front()->scroll_tree_index());
++         node; node = scroll_tree.parent(node)) {
++      if (node->element_id && (node->user_scrollable_horizontal ||
++                               node->user_scrollable_vertical)) {
++        return node->element_id;
++      }
++    }
++  }
++  const ScrollNode* viewport = OuterViewportScrollNode();
++  if (!viewport) {
++    viewport = InnerViewportScrollNode();
++  }
++  return viewport ? viewport->element_id : ElementId();
++}
++
+ InputHandler::ScrollHitTestResult InputHandler::HitTestScrollNode(
+     const gfx::PointF& device_viewport_point) const {
+   ScrollHitTestResult result;
+@@ -1853,6 +1898,7 @@ InputHandler::ScrollHitTestResult InputHandler::HitTestScrollNode(
+       TRACE_EVENT_INSTANT("cc", "Failed Hit Test");
+       result.main_thread_hit_test_reasons =
+           MainThreadScrollingReason::kFailedHitTest;
++      result.likely_target = LikelyScrollTarget(layers);
+       return result;
+     }
+ 
+@@ -1864,6 +1910,7 @@ InputHandler::ScrollHitTestResult InputHandler::HitTestScrollNode(
+             device_viewport_point, *layer_impl)) {
+       result.main_thread_hit_test_reasons =
+           MainThreadScrollingReason::kMainThreadScrollHitTestRegion;
++      result.likely_target = LikelyScrollTarget(layers);
+       return result;
+     }
+ 
+diff --git a/cc/input/input_handler.h b/cc/input/input_handler.h
+index 467519ab..b4eb2f4a 100644
+--- a/cc/input/input_handler.h
++++ b/cc/input/input_handler.h
+@@ -239,6 +239,11 @@ class CC_EXPORT InputHandler : public InputDelegateForCompositor {
+     uint32_t main_thread_hit_test_reasons =
+         MainThreadScrollingReason::kNotScrollingOnMain;
+ 
++    // Venetium: then what the main thread will most likely say, for a caller
++    // that cannot wait for it: the nearest scroller around the topmost layer
++    // there, or the viewport's.
++    ElementId likely_target;
++
+     // A nonzero value means we have performed the scroll (i.e. updated the
+     // offset in the scroll tree) on the compositor thread, but we will need a
+     // main thread lifecycle update + commit before the user will see the new
+@@ -686,9 +691,13 @@ class CC_EXPORT InputHandler : public InputDelegateForCompositor {
+   struct ScrollHitTestResult {
+     raw_ptr<ScrollNode> scroll_node;
+     bool hit_test_successful;
++    // (See ScrollStatus.)
++    ElementId likely_target;
+     uint32_t main_thread_hit_test_reasons =
+         MainThreadScrollingReason::kNotScrollingOnMain;
+   };
++  ElementId LikelyScrollTarget(
++      const std::vector<const LayerImpl*>& layers) const;
+   ScrollHitTestResult HitTestScrollNode(
+       const gfx::PointF& device_viewport_point) const;
+ 
+diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+index 994d8ab4..fd799c17 100644
+--- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
++++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+@@ -1210,6 +1210,7 @@ InputHandlerProxy::EventDisposition InputHandlerProxy::HandleGestureScrollBegin(
+   if (scroll_status.main_thread_hit_test_reasons) {
+     scroll_begin_main_thread_hit_test_reasons_ =
+         scroll_status.main_thread_hit_test_reasons;
++    scroll_begin_likely_target_ = scroll_status.likely_target;
+     return REQUIRES_MAIN_THREAD_HIT_TEST;
+   }
+ 
+diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
+index 3b7e549a..100eece3 100644
+--- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
++++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
+@@ -176,6 +176,9 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
+   // client will perform the hit test by calling into Blink. When it has a
+   // result, it can try handling the event again by calling back through this
+   // method.
++  cc::ElementId likely_scroll_target() const {
++    return scroll_begin_likely_target_;
++  }
+   void ContinueScrollBeginAfterMainThreadHitTest(
+       std::unique_ptr<blink::WebCoalescedInputEvent> event,
+       std::unique_ptr<cc::EventMetrics> metrics,
+@@ -473,6 +476,9 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
+   uint32_t scroll_begin_main_thread_hit_test_reasons_ =
+       cc::MainThreadScrollingReason::kNotScrollingOnMain;
+ 
++  // Venetium: what the reply will most likely be (cc::InputHandler's word).
++  cc::ElementId scroll_begin_likely_target_;
++
+   // This bit can be used to disable event attribution in cases where the
+   // hit test information is unnecessary (e.g. tests).
+   bool event_attribution_enabled_ = true;
+diff --git a/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc b/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
+index 3e5c6746..03f0fd83 100644
+--- a/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
++++ b/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
+@@ -14,13 +14,16 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/memory/ref_counted.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notreached.h"
+ #include "base/rand_util.h"
+ #include "base/task/common/task_annotator.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/traced_value.h"
+@@ -1070,6 +1073,38 @@ void WidgetInputHandlerManager::DidHandleInputEventSentToCompositor(
+         &WidgetInputHandlerManager::FindScrollTargetReply, this,
+         std::move(event), std::move(metrics), std::move(callback));
+ 
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // A page's thread that is busy for seconds, as on these devices, must not
++    // hold the page under the finger for as long. What answers first is taken,
++    // the page or, after a moment, the compositor's own guess: it may be wrong
++    // about a small box that scrolls by itself within the page, which then
++    // scrolls instead.
++    if (const cc::ElementId likely =
++            input_handler_proxy_->likely_scroll_target()) {
++      auto reply =
++          base::MakeRefCounted<base::RefCountedData<ElementAtPointCallback>>(
++              std::move(result_callback));
++      auto take =
++          [](scoped_refptr<base::RefCountedData<ElementAtPointCallback>> reply,
++             bool guessed, cc::ElementId target) {
++            if (!reply->data) {
++              return;
++            }
++            if (guessed) {
++              LOG(WARNING)
++                  << "vi: a scroll begins without the page's word on what "
++                     "is under the finger";
++            }
++            std::move(reply->data).Run(target);
++          };
++      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++          FROM_HERE, base::BindOnce(take, reply, /*guessed=*/true, likely),
++          base::Milliseconds(50));
++      result_callback =
++          base::BindOnce(take, std::move(reply), /*guessed=*/false);
++    }
++#endif
++
+     main_thread_task_runner_->PostTask(
+         FROM_HERE,
+         base::BindOnce(&WidgetInputHandlerManager::FindScrollTargetOnMainThread,

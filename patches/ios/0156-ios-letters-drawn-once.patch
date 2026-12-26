@@ -1,0 +1,781 @@
+diff --git a/third_party/blink/renderer/platform/fonts/mac/font_platform_data_mac.mm b/third_party/blink/renderer/platform/fonts/mac/font_platform_data_mac.mm
+index 16de85f6..38fdccb4 100644
+--- a/third_party/blink/renderer/platform/fonts/mac/font_platform_data_mac.mm
++++ b/third_party/blink/renderer/platform/fonts/mac/font_platform_data_mac.mm
+@@ -210,7 +210,13 @@ const FontPlatformData* FontPlatformDataFromCTFont(
+ 
+ SkFont FontPlatformData::CreateSkFont(
+     const FontDescription* font_description) const {
++#if BUILDFLAG(IS_IOS)
++  // (iOS has no text for the parts of a pixel. Asked for it, Skia draws a
++  // letter that it makes from an outline four times as wide, and blurs that.)
++  bool should_smooth_fonts = false;
++#else
+   bool should_smooth_fonts = true;
++#endif
+   bool should_antialias = true;
+   bool should_subpixel_position = true;
+ 
+diff --git a/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp b/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
+index 45b99b2c..b31930b5 100644
+--- a/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkScalerContext_mac_ct.cpp
+@@ -27,6 +27,7 @@
+ #include "include/core/SkPoint.h"
+ #include "include/core/SkRect.h"
+ #include "include/core/SkScalar.h"
++#include "include/core/SkStrokeRec.h"
+ #include "include/core/SkTypeface.h"
+ #include "include/private/base/SkFixed.h"
+ #include "include/private/base/SkTemplates.h"
+@@ -52,6 +53,18 @@
+ 
+ #include <algorithm>
+ 
++#ifdef SK_LETTERS_ONCE
++#include <arm_neon.h>
++#include <pthread.h>
++
++#include <cmath>
++#include <cstring>
++#include <list>
++#include <memory>
++#include <unordered_map>
++#include <vector>
++#endif
++
+ class SkDescriptor;
+ 
+ 
+@@ -116,6 +129,571 @@ static CGAffineTransform MatrixToCGAffineTransform(const SkMatrix& matrix) {
+                                   SkScalarToCGFloat(matrix[SkMatrix::kMTransY]));
+ }
+ 
++#ifdef SK_LETTERS_ONCE
++namespace {
++
++// Venetium: a letter is asked for once for each quarter of a pixel that it may begin at, and
++// CoreGraphics makes each picture of it from the outline; synthetic bold is an outline of that
++// outline, filled by Skia. Of what the new parts of habr.com took on an iPad 2 in the thread that
++// draws them, letters were 98 %, and more than half of that the bold ones.
++//
++// Here a letter is drawn once, four times as wide as it is. Four columns of that are a pixel, and
++// the letter's four pictures begin at one column after another. For bold ones its edges are moved
++// out first. The wide picture is filled here from the outline, which takes less than half as long
++// as CoreGraphics does; what has no outline is drawn by that.
++
++// An outline as straight lines.
++class Outline {
++public:
++    // In 1/256 of a column and of a row.
++    struct Line {
++        int32_t x0, y0, x1, y1;
++    };
++
++    explicit Outline(std::vector<Line>* lines) : fLines(lines) {
++        fLines->clear();
++        fPen = fFrom = vdup_n_f32(0);
++        fLow = vdup_n_f32(1e6f);
++        fHigh = vdup_n_f32(-1e6f);
++    }
++
++    void add(CGPathRef path) {
++        CGPathApply(path, this, Element);
++        this->lineTo(fFrom);
++    }
++
++    // What the outline lies within, whole columns and rows. False if that is nothing, or no letter.
++    bool bounds(SkIRect* bounds) const {
++        float low[2], high[2];
++        vst1_f32(low, fLow);
++        vst1_f32(high, fHigh);
++        if (fLines->empty() || !(low[0] > -20000 && low[1] > -20000) ||
++            !(high[0] < 20000 && high[1] < 20000)) {
++            return false;
++        }
++        *bounds = SkIRect::MakeLTRB(SkScalarFloorToInt(low[0]), SkScalarFloorToInt(low[1]),
++                                    SkScalarCeilToInt(high[0]), SkScalarCeilToInt(high[1]));
++        return true;
++    }
++
++private:
++    static_assert(sizeof(CGPoint) == sizeof(float32x2_t));
++    static float32x2_t At(const CGPoint& point) {
++        return vld1_f32(reinterpret_cast<const float*>(&point));
++    }
++
++    void lineTo(float32x2_t to) {
++        Line line;
++        vst1q_s32(&line.x0, vcvtq_n_s32_f32(vcombine_f32(fPen, to), 8));
++        if (line.y0 != line.y1) {
++            fLines->push_back(line);
++        }
++        fLow = vmin_f32(fLow, to);
++        fHigh = vmax_f32(fHigh, to);
++        fPen = to;
++    }
++
++    // How many lines a curve is, for none to be further than 0.06 pixels from it (Wang's formula).
++    static int Lines(float32x2_t bend, float k) {
++        bend = vabs_f32(bend);
++        const float most = std::max(vget_lane_f32(bend, 0) / SkIntToScalar(4),
++                                    vget_lane_f32(bend, 1)) * k;
++        int lines = 1;
++        while (lines < 16 && lines * lines < most) {
++            ++lines;
++        }
++        return lines;
++    }
++
++    static void Element(void* outline, const CGPathElement* element) {
++        Outline& self = *static_cast<Outline*>(outline);
++        const CGPoint* const points = element->points;
++        switch (element->type) {
++            case kCGPathElementMoveToPoint:
++                self.lineTo(self.fFrom);
++                self.fPen = self.fFrom = At(points[0]);
++                break;
++            case kCGPathElementAddLineToPoint:
++                self.lineTo(At(points[0]));
++                break;
++            case kCGPathElementAddQuadCurveToPoint: {
++                const float32x2_t a = self.fPen, b = At(points[0]), c = At(points[1]);
++                const float32x2_t second = vadd_f32(vsub_f32(a, vadd_f32(b, b)), c);
++                const float32x2_t first = vmul_n_f32(vsub_f32(b, a), 2);
++                const int lines = Lines(second, 4.17f);
++                const float part = 1.f / lines;
++                for (int i = 1; i < lines; ++i) {
++                    self.lineTo(vmla_n_f32(a, vmla_n_f32(first, second, i * part), i * part));
++                }
++                self.lineTo(c);
++                break;
++            }
++            case kCGPathElementAddCurveToPoint: {
++                const float32x2_t a = self.fPen, b = At(points[0]), c = At(points[1]),
++                                  d = At(points[2]);
++                const float32x2_t abc = vadd_f32(vsub_f32(a, vadd_f32(b, b)), c);
++                const float32x2_t bcd = vadd_f32(vsub_f32(b, vadd_f32(c, c)), d);
++                const float32x2_t first = vmul_n_f32(vsub_f32(b, a), 3);
++                const float32x2_t second = vmul_n_f32(abc, 3);
++                const float32x2_t third =
++                        vadd_f32(vsub_f32(d, a), vmul_n_f32(vsub_f32(b, c), 3));
++                const int lines = Lines(vmax_f32(vabs_f32(abc), vabs_f32(bcd)), 12.5f);
++                const float part = 1.f / lines;
++                for (int i = 1; i < lines; ++i) {
++                    const float s = i * part;
++                    self.lineTo(vmla_n_f32(
++                            a, vmla_n_f32(first, vmla_n_f32(second, third, s), s), s));
++                }
++                self.lineTo(d);
++                break;
++            }
++            case kCGPathElementCloseSubpath:
++                self.lineTo(self.fFrom);
++                break;
++        }
++    }
++
++    std::vector<Line>* const fLines;
++    float32x2_t fPen;
++    float32x2_t fFrom;
++    float32x2_t fLow;
++    float32x2_t fHigh;
++};
++
++class LettersOnce {
++public:
++    static constexpr int kPlaces = 1 << SkPackedGlyphID::kSubPixelPosLen;
++
++    struct Measures {
++        CGSize advance;
++        CGRect bounds;
++    };
++
++    static LettersOnce& Get() {
++        static LettersOnce* letters = new LettersOnce;
++        return *letters;
++    }
++
++    // (The lock is not waited for: a thread that only measures text has no need to wait for one that
++    // draws.)
++    Measures measure(const SkScalerContextRec& rec, CTFontRef font,
++                     const CGAffineTransform& transform, CGGlyph glyph) {
++        Measures measures;
++        if (pthread_mutex_trylock(&fLock) == 0) {
++            const Letter& letter = this->size(rec).letters[glyph];
++            const bool known = letter.measured;
++            if (known) {
++                measures = letter.measures;
++            }
++            pthread_mutex_unlock(&fLock);
++            if (known) {
++                return measures;
++            }
++        }
++        measures = Measure(font, transform, glyph);
++        if (pthread_mutex_trylock(&fLock) == 0) {
++            Letter& letter = this->size(rec).letters[glyph];
++            letter.measures = measures;
++            letter.measured = true;
++            pthread_mutex_unlock(&fLock);
++        }
++        return measures;
++    }
++
++    // The picture of a letter that begins |place| quarters of a pixel after a whole one: |rect| of
++    // it. False if it is too large.
++    bool draw(const SkScalerContextRec& rec, CTFontRef font, const CGAffineTransform& transform,
++              float bold, CGGlyph glyph, int place, int places, const SkIRect& rect, uint8_t* dst,
++              size_t rowBytes) {
++        pthread_mutex_lock(&fLock);
++        Size& size = this->size(rec);
++        Letter& letter = size.letters[glyph];
++        if (!letter.measured) {
++            letter.measures = Measure(font, transform, glyph);
++            letter.measured = true;
++        }
++        const bool drawn = letter.drawn || this->drawWide(font, transform, bold, glyph, &letter);
++        if (drawn) {
++            Sum(letter, place, rect, dst, rowBytes);
++            letter.asked |= 1 << place;
++            if (letter.asked == (1 << places) - 1) {
++                // All that will be asked for, as a rule.
++                this->forget(&letter);
++            }
++            this->tidy();
++        }
++        pthread_mutex_unlock(&fLock);
++        return drawn;
++    }
++
++private:
++    struct Letter {
++        Measures measures;
++        bool measured = false;
++        bool drawn = false;
++        uint8_t asked = 0;
++        // What of the wide picture is not empty: from this column and this row on, from the
++        // letter's origin, y down.
++        int left = 0;
++        int top = 0;
++        int columns = 0;
++        int rows = 0;
++        std::unique_ptr<uint8_t[]> wide;
++    };
++
++    // The letters of a font at a size.
++    struct Size {
++        explicit Size(const SkScalerContextRec& r) : rec(r) {}
++        const SkScalerContextRec rec;
++        std::unordered_map<CGGlyph, Letter> letters;
++    };
++
++    static constexpr size_t kMostSizes = 40;
++    static constexpr size_t kMostBytes = 256 * 1024;
++
++    // In pixels, y up.
++    static Measures Measure(CTFontRef font, const CGAffineTransform& transform, CGGlyph glyph) {
++        Measures m;
++        CTFontGetAdvancesForGlyphs(font, kCTFontOrientationHorizontal, &glyph, &m.advance, 1);
++        m.advance = CGSizeApplyAffineTransform(m.advance, transform);
++        CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationHorizontal, &glyph, &m.bounds, 1);
++        m.bounds = CGRectApplyAffineTransform(m.bounds, transform);
++        return m;
++    }
++
++    static bool Same(const SkScalerContextRec& a, const SkScalerContextRec& b) {
++        return a.fTypefaceID == b.fTypefaceID && a.fTextSize == b.fTextSize &&
++               a.fPreScaleX == b.fPreScaleX && a.fPreSkewX == b.fPreSkewX &&
++               a.fPost2x2[0][0] == b.fPost2x2[0][0] && a.fPost2x2[1][1] == b.fPost2x2[1][1] &&
++               a.fFlags == b.fFlags;
++    }
++
++    Size& size(const SkScalerContextRec& rec) {
++        for (auto it = fSizes.begin(); it != fSizes.end(); ++it) {
++            if (Same(it->rec, rec)) {
++                fSizes.splice(fSizes.begin(), fSizes, it);
++                return fSizes.front();
++            }
++        }
++        fSizes.emplace_front(rec);
++        this->tidy();
++        return fSizes.front();
++    }
++
++    void forget(Letter* letter) {
++        if (letter->wide) {
++            fBytes -= letter->columns * letter->rows;
++            letter->wide.reset();
++        }
++        letter->drawn = false;
++        letter->asked = 0;
++    }
++
++    // Those that were not asked for the longest go.
++    void tidy() {
++        while (fSizes.size() > 1 && (fSizes.size() > kMostSizes || fBytes > kMostBytes)) {
++            for (auto& [glyph, letter] : fSizes.back().letters) {
++                this->forget(&letter);
++            }
++            fSizes.pop_back();
++        }
++    }
++
++    // Room for a picture of |w| x |h|.
++    void makeRoom(int w, int h) {
++        if (w <= fWidth && h <= fHeight) {
++            return;
++        }
++        fWidth = SkNextPow2(std::max({w, fWidth, 256}));
++        fHeight = SkNextPow2(std::max({h, fHeight, 64}));
++        fCG.reset();
++        fPixels.reset(new uint8_t[fWidth * fHeight]);
++        fOther.reset(new uint8_t[fWidth * fHeight]);
++    }
++
++    // Draws the letter into |fPixels|, with |aside| empty columns and |up| empty rows around it,
++    // and tells where the picture is from the letter's origin, in columns and rows, y down.
++    bool fillWide(CTFontRef font, const CGAffineTransform& transform, CGGlyph glyph, int aside,
++                  int up, SkIRect* where) {
++        const CGAffineTransform wide =
++                CGAffineTransformConcat(transform, CGAffineTransformMakeScale(kPlaces, -1));
++        SkUniqueCFRef<CGPathRef> path(CTFontCreatePathForGlyph(font, glyph, &wide));
++        if (!path) {
++            return false;
++        }
++        Outline outline(&fLines);
++        outline.add(path.get());
++        SkIRect bounds;
++        if (!outline.bounds(&bounds) || bounds.width() > 2048 || bounds.height() > 512) {
++            return false;
++        }
++
++        // What each line covers of the row it is in goes into the column where it is, and into the
++        // next one: from there on all the row is covered, or is not any more. A row is taken in
++        // quarters, and flat lines in shorter steps still.
++        const int w = bounds.width() + 1, h = bounds.height(), stride = w + 1;
++        fSums.assign(stride * h, 0);
++        for (const Outline::Line& line : fLines) {
++            int x0 = line.x0 - bounds.fLeft * 256, y0 = line.y0 - bounds.fTop * 256;
++            int x1 = line.x1 - bounds.fLeft * 256, y1 = line.y1 - bounds.fTop * 256;
++            const int way = y0 < y1 ? 1 : -1;
++            if (way < 0) {
++                std::swap(x0, x1);
++                std::swap(y0, y1);
++            }
++            // In 1/65536 of a column for 1/256 of a row.
++            const float slope = (x1 - x0) * 256.f / (y1 - y0);
++            const int by = (int)slope;
++            const float flat = std::abs(slope);
++            const int most = flat <= 2048 ? 64 : std::max((int)(131072 / flat), 1);
++            int x = x0 * 256;
++            int32_t* row = fSums.data() + (y0 >> 8) * stride;
++            while (y0 < y1) {
++                const int next = std::min({(y0 | 63) + 1, y0 + most, y1});
++                const int step = next - y0;
++                const int middle = x + by * step / 2;
++                const int column = std::clamp(middle >> 16, 0, w - 1);
++                const int part = (middle >> 8) & 255;
++                row[column] += way * step * (256 - part);
++                row[column + 1] += way * step * part;
++                x += by * step;
++                if (!(next & 255)) {
++                    row += stride;
++                }
++                y0 = next;
++            }
++        }
++
++        const int width = w + 2 * aside, height = h + 2 * up;
++        this->makeRoom(width, height);
++        for (int y = 0; y < height; ++y) {
++            memset(fPixels.get() + y * fWidth, 0, width);
++        }
++        for (int y = 0; y < h; ++y) {
++            const int32_t* row = fSums.data() + y * stride;
++            uint8_t* out = fPixels.get() + (y + up) * fWidth + aside;
++            int32_t sum = 0;
++            for (int x = 0; x < w; ++x) {
++                sum += row[x];
++                out[x] = std::min(std::abs(sum) >> 8, 255);
++            }
++        }
++        *where = SkIRect::MakeXYWH(bounds.fLeft - aside, bounds.fTop - up, width, height);
++        return true;
++    }
++
++    // The same by CoreGraphics.
++    bool drawWideByCG(CTFontRef font, const CGAffineTransform& transform, CGGlyph glyph,
++                      const CGRect& b, int aside, int up, SkIRect* where) {
++        if (!(b.size.width < 512) || !(b.size.height < 512) || !(std::abs(b.origin.x) < 2048) ||
++            !(std::abs(b.origin.y) < 2048)) {
++            return false;
++        }
++        // Whole pixels, with room for what CoreGraphics draws beside the bounds.
++        const int left = (SkScalarFloorToInt(b.origin.x) - 1) * kPlaces - aside;
++        const int right = (SkScalarCeilToInt(b.origin.x + b.size.width) + 1) * kPlaces + aside;
++        const int bottom = SkScalarFloorToInt(b.origin.y) - 1 - up;
++        const int top = SkScalarCeilToInt(b.origin.y + b.size.height) + 1 + up;
++        const int w = right - left, h = top - bottom;
++        this->makeRoom(w, h);
++        if (!fCG) {
++            fCG.reset(CGBitmapContextCreate(fPixels.get(), fWidth, fHeight, 8, fWidth, nullptr,
++                                            (CGBitmapInfo)kCGImageAlphaOnly));
++            if (!fCG) {
++                return false;
++            }
++            // (As for Skia's own: see Offscreen::getCG.)
++            CGContextSetAllowsFontSubpixelQuantization(fCG.get(), false);
++            CGContextSetShouldSubpixelQuantizeFonts(fCG.get(), false);
++            CGContextSetAllowsFontSubpixelPositioning(fCG.get(), true);
++            CGContextSetShouldSubpixelPositionFonts(fCG.get(), true);
++            CGContextSetTextDrawingMode(fCG.get(), kCGTextFill);
++            CGContextSetShouldAntialias(fCG.get(), true);
++            CGContextSetShouldSmoothFonts(fCG.get(), false);
++        }
++        // (Its first row is the last one there.)
++        for (int y = 0; y < h; ++y) {
++            memset(fPixels.get() + y * fWidth, 0, w);
++        }
++        const CGAffineTransform wide =
++                CGAffineTransformConcat(transform, CGAffineTransformMakeScale(kPlaces, 1));
++        CGContextSetTextMatrix(fCG.get(), wide);
++        const CGPoint at = CGPointApplyAffineTransform(CGPointMake(-left, fHeight - top),
++                                                       CGAffineTransformInvert(wide));
++        CTFontDrawGlyphs(font, &glyph, &at, 1, fCG.get());
++        *where = SkIRect::MakeXYWH(left, -top, w, h);
++        return true;
++    }
++
++    bool drawWide(CTFontRef font, const CGAffineTransform& transform, float bold, CGGlyph glyph,
++                  Letter* letter) {
++        const int aside = bold > 0 ? (int)(bold * kPlaces) + 1 : 0;
++        const int up = bold > 0 ? 1 : 0;
++        SkIRect where;
++        if (!this->fillWide(font, transform, glyph, aside, up, &where) &&
++            !this->drawWideByCG(font, transform, glyph, letter->measures.bounds, aside, up,
++                                &where)) {
++            return false;
++        }
++        const uint8_t* const pixels = fPixels.get();
++        const int w = where.width(), h = where.height();
++        if (bold > 0) {
++            this->embolden(fPixels.get(), w, h, bold);
++        }
++
++        // What of it is not empty.
++        int x0 = w, x1 = 0, y0 = h, y1 = 0;
++        for (int y = 0; y < h; ++y) {
++            const uint8_t* row = pixels + y * fWidth;
++            int a = 0;
++            while (a < w && !row[a]) {
++                ++a;
++            }
++            if (a == w) {
++                continue;
++            }
++            int z = w;
++            while (!row[z - 1]) {
++                --z;
++            }
++            x0 = std::min(x0, a);
++            x1 = std::max(x1, z);
++            y0 = std::min(y0, y);
++            y1 = y + 1;
++        }
++        letter->columns = std::max(x1 - x0, 0);
++        letter->rows = std::max(y1 - y0, 0);
++        letter->left = where.fLeft + x0;
++        letter->top = where.fTop + y0;
++        if (letter->columns) {
++            const size_t bytes = letter->columns * letter->rows;
++            letter->wide.reset(new uint8_t[bytes]);
++            fBytes += bytes;
++            for (int y = 0; y < letter->rows; ++y) {
++                memcpy(letter->wide.get() + y * letter->columns, pixels + (y0 + y) * fWidth + x0,
++                       letter->columns);
++            }
++        }
++        letter->drawn = true;
++        return true;
++    }
++
++    // Moves the edges out: by |bold| pixels to the sides, and less up and down, as the edges at a
++    // slant move by both.
++    void embolden(uint8_t* pixels, int w, int h, float bold) {
++        const float aside = bold * kPlaces;
++        const int whole = (int)aside;
++        const int part = (int)((aside - whole) * 256);
++        const int up = std::min((int)(bold * 0.6f * 256), 256);
++        const int pad = whole + 1;
++        std::unique_ptr<uint8_t[]> padded(new uint8_t[w + 2 * pad]());
++        uint8_t* const in = padded.get() + pad;
++        for (int y = 0; y < h; ++y) {
++            memcpy(in, pixels + y * fWidth, w);
++            uint8_t* __restrict out = fOther.get() + y * fWidth;
++            memcpy(out, in, w);
++            for (int d = 1; d <= whole; ++d) {
++                const uint8_t* __restrict before = in - d;
++                const uint8_t* __restrict after = in + d;
++                for (int x = 0; x < w; ++x) {
++                    const uint8_t most = std::max(before[x], after[x]);
++                    out[x] = std::max(out[x], most);
++                }
++            }
++            for (int side : {-1, 1}) {
++                const uint8_t* __restrict near = in + side * whole;
++                const uint8_t* __restrict far = in + side * (whole + 1);
++                for (int x = 0; x < w; ++x) {
++                    const uint8_t moved = (near[x] * (256 - part) + far[x] * part) >> 8;
++                    out[x] = std::max(out[x], moved);
++                }
++            }
++        }
++        for (int y = 0; y < h; ++y) {
++            const uint8_t* __restrict row = fOther.get() + y * fWidth;
++            uint8_t* __restrict out = pixels + y * fWidth;
++            memcpy(out, row, w);
++            for (int side : {-1, 1}) {
++                if (y + side < 0 || y + side >= h) {
++                    continue;
++                }
++                const uint8_t* __restrict next = row + side * fWidth;
++                for (int x = 0; x < w; ++x) {
++                    const uint8_t moved = (row[x] * (256 - up) + next[x] * up) >> 8;
++                    out[x] = std::max(out[x], moved);
++                }
++            }
++        }
++    }
++
++    static void Sum(const Letter& letter, int place, const SkIRect& rect, uint8_t* dst,
++                    size_t rowBytes) {
++        const int w = rect.width();
++        const int columns = w * kPlaces;
++        skia_private::AutoSTMalloc<1024, uint8_t> storage(columns);
++        uint8_t* const line = storage.get();
++        // The letter's column that the picture begins with.
++        const int first = rect.fLeft * kPlaces - place - letter.left;
++        const int from = std::max(first, 0);
++        const int to = std::min(first + columns, letter.columns);
++        memset(line, 0, columns);
++        for (int y = rect.fTop; y < rect.fBottom; ++y, dst += rowBytes) {
++            const int row = y - letter.top;
++            if (row < 0 || row >= letter.rows || from >= to) {
++                memset(dst, 0, w);
++                continue;
++            }
++            memcpy(line + from - first, letter.wide.get() + row * letter.columns + from, to - from);
++            int x = 0;
++            for (; x + 8 <= w; x += 8) {
++                const uint16x8_t a = vpaddlq_u8(vld1q_u8(line + x * kPlaces));
++                const uint16x8_t b = vpaddlq_u8(vld1q_u8(line + x * kPlaces + 16));
++                const uint16x8_t sums = vcombine_u16(vpadd_u16(vget_low_u16(a), vget_high_u16(a)),
++                                                     vpadd_u16(vget_low_u16(b), vget_high_u16(b)));
++                vst1_u8(dst + x, vrshrn_n_u16(sums, 2));
++            }
++            for (; x < w; ++x) {
++                const uint8_t* c = line + x * kPlaces;
++                dst[x] = (c[0] + c[1] + c[2] + c[3] + 2) >> 2;
++            }
++        }
++    }
++
++    pthread_mutex_t fLock = PTHREAD_MUTEX_INITIALIZER;
++    // Those asked for last in front.
++    std::list<Size> fSizes;
++    size_t fBytes = 0;
++
++    // What letters are drawn with, and into.
++    std::vector<Outline::Line> fLines;
++    std::vector<int32_t> fSums;
++    SkUniqueCFRef<CGContextRef> fCG;
++    std::unique_ptr<uint8_t[]> fPixels;
++    std::unique_ptr<uint8_t[]> fOther;
++    int fWidth = 0;
++    int fHeight = 0;
++};
++static_assert(LettersOnce::kPlaces == 4);
++
++// As SkScalerContextRec::useStrokeForFakeBold(): a twenty-fourth of the size for small letters, a
++// thirty-second for large ones, half of it on each side.
++float BoldBy(float textSize) {
++    const float t = std::clamp((textSize - 9) / (36 - 9), 0.f, 1.f);
++    return textSize * (1 / 24.f + t * (1 / 32.f - 1 / 24.f)) / 2;
++}
++
++}  // namespace
++
++// static
++bool SkScalerContext_Mac::DrawsOnce(const SkScalerContextRec& rec) {
++    const float size = rec.fTextSize * rec.fPost2x2[1][1];
++    return rec.fMaskFormat != SkMask::kBW_Format && rec.fFrameWidth < 0 &&
++           !(rec.fFlags & kFrameAndFill_Flag) && (rec.fFlags & kBaselineSnap_Flag) &&
++           rec.fPost2x2[0][1] == 0 && rec.fPost2x2[1][0] == 0 && rec.fPost2x2[0][0] > 0 &&
++           size >= 4 && size <= 80 && SkCTFontGetSmoothBehavior() == SkCTFontSmoothBehavior::none;
++}
++#endif  // SK_LETTERS_ONCE
++
+ SkScalerContext_Mac::SkScalerContext_Mac(SkTypeface_Mac& typeface,
+                                          const SkScalerContextEffects& effects,
+                                          const SkDescriptor* desc)
+@@ -163,6 +741,13 @@ SkScalerContext_Mac::SkScalerContext_Mac(SkTypeface_Mac& typeface,
+     fCTFont = SkCTFontCreateExactCopy(ctFont, textSize,
+                                       ((SkTypeface_Mac*)this->getTypeface())->fOpszVariation);
+     fCGFont.reset(CTFontCopyGraphicsFont(fCTFont.get(), nullptr));
++#ifdef SK_LETTERS_ONCE
++    if (fRec.fFlags & kEmbolden_Flag) {
++        fBold = BoldBy(fRec.fTextSize) * fRec.fPost2x2[1][1];
++    }
++    fDrawsOnce = fRec.fMaskFormat == SkMask::kA8_Format && (fDoSubPosition || fBold > 0) &&
++                 DrawsOnce(fRec);
++#endif
+ }
+ 
+ static int RoundSize(int dimension) {
+@@ -328,9 +913,18 @@ SkScalerContext::GlyphMetrics SkScalerContext_Mac::generateMetrics(const SkGlyph
+ 
+     // The following block produces cgAdvance in CG units (pixels, y up).
+     CGSize cgAdvance;
+-    CTFontGetAdvancesForGlyphs(fCTFont.get(), kCTFontOrientationHorizontal,
+-                               &cgGlyph, &cgAdvance, 1);
+-    cgAdvance = CGSizeApplyAffineTransform(cgAdvance, fTransform);
++#ifdef SK_LETTERS_ONCE
++    LettersOnce::Measures measures;
++    if (fDrawsOnce) {
++        measures = LettersOnce::Get().measure(fRec, fCTFont.get(), fTransform, cgGlyph);
++        cgAdvance = measures.advance;
++    } else
++#endif
++    {
++        CTFontGetAdvancesForGlyphs(fCTFont.get(), kCTFontOrientationHorizontal,
++                                   &cgGlyph, &cgAdvance, 1);
++        cgAdvance = CGSizeApplyAffineTransform(cgAdvance, fTransform);
++    }
+     mx.advance.fX =  SkFloatFromCGFloat(cgAdvance.width);
+     mx.advance.fY = -SkFloatFromCGFloat(cgAdvance.height);
+ 
+@@ -346,9 +940,16 @@ SkScalerContext::GlyphMetrics SkScalerContext_Mac::generateMetrics(const SkGlyph
+     {
+         // CTFontGetBoundingRectsForGlyphs produces cgBounds in CG units (pixels, y up).
+         CGRect cgBounds;
+-        CTFontGetBoundingRectsForGlyphs(fCTFont.get(), kCTFontOrientationHorizontal,
+-                                        &cgGlyph, &cgBounds, 1);
+-        cgBounds = CGRectApplyAffineTransform(cgBounds, fTransform);
++#ifdef SK_LETTERS_ONCE
++        if (fDrawsOnce) {
++            cgBounds = measures.bounds;
++        } else
++#endif
++        {
++            CTFontGetBoundingRectsForGlyphs(fCTFont.get(), kCTFontOrientationHorizontal,
++                                            &cgGlyph, &cgBounds, 1);
++            cgBounds = CGRectApplyAffineTransform(cgBounds, fTransform);
++        }
+ 
+         // BUG?
+         // 0x200B (zero-advance space) seems to return a huge (garbage) bounds, when
+@@ -369,6 +970,9 @@ SkScalerContext::GlyphMetrics SkScalerContext_Mac::generateMetrics(const SkGlyph
+         // Convert cgBounds to SkGlyph units (pixels, y down).
+         skBounds = SkRect::MakeXYWH(cgBounds.origin.x, -cgBounds.origin.y - cgBounds.size.height,
+                                     cgBounds.size.width, cgBounds.size.height);
++#ifdef SK_LETTERS_ONCE
++        skBounds.outset(fBold, fBold);
++#endif
+     }
+ 
+     // Currently the bounds are based on being rendered at (0,0).
+@@ -488,6 +1092,23 @@ static SkPMColor cgpixels_to_pmcolor(CGRGBPixel rgb) {
+ void SkScalerContext_Mac::generateImage(const SkGlyph& glyph, void* imageBuffer) {
+     CGGlyph cgGlyph = SkTo<CGGlyph>(glyph.getGlyphID());
+ 
++#ifdef SK_LETTERS_ONCE
++    if (fDrawsOnce && glyph.maskFormat() == SkMask::kA8_Format) {
++        uint8_t* dst = (uint8_t*)imageBuffer;
++        if (LettersOnce::Get().draw(fRec, fCTFont.get(), fTransform, fBold, cgGlyph,
++                                    glyph.getSubXFixed() >> 14,
++                                    fDoSubPosition ? LettersOnce::kPlaces : 1, glyph.iRect(), dst,
++                                    glyph.rowBytes())) {
++            if (fPreBlend.isApplicable()) {
++                for (size_t i = 0; i < glyph.rowBytes() * glyph.height(); ++i) {
++                    dst[i] = fPreBlend.fG[dst[i]];
++                }
++            }
++            return;
++        }
++    }
++#endif
++
+     // FIXME: lcd smoothed un-hinted rasterization unsupported.
+     bool requestSmooth = fRec.getHinting() != SkFontHinting::kNone;
+ 
+@@ -698,6 +1319,16 @@ SkScalerContext_Mac::generatePath(const SkGlyph& glyph) {
+         m.setScale(SkScalarInvert(scaleX), SkScalarInvert(scaleY));
+         sink.fBuilder.transform(m);
+     }
++#ifdef SK_LETTERS_ONCE
++    if (fBold > 0) {
++        SkStrokeRec stroke(SkStrokeRec::kFill_InitStyle);
++        stroke.setStrokeStyle(2 * fBold, /*strokeAndFill=*/true);
++        SkPathBuilder bold;
++        if (stroke.applyToPath(&bold, sink.fBuilder.snapshot())) {
++            return {{bold.detach(), true}};
++        }
++    }
++#endif
+     return {{sink.fBuilder.detach(), false}};
+ }
+ 
+diff --git a/third_party/skia/src/ports/SkScalerContext_mac_ct.h b/third_party/skia/src/ports/SkScalerContext_mac_ct.h
+index a67ced6d..ec36444b 100644
+--- a/third_party/skia/src/ports/SkScalerContext_mac_ct.h
++++ b/third_party/skia/src/ports/SkScalerContext_mac_ct.h
+@@ -39,10 +39,21 @@ struct SkFontMetrics;
+ 
+ typedef uint32_t CGRGBPixel;
+ 
++#if defined(SK_BUILD_FOR_IOS) && defined(__arm__)
++// Venetium: see LettersOnce.
++#define SK_LETTERS_ONCE
++#endif
++
+ class SkScalerContext_Mac : public SkScalerContext {
+ public:
+     SkScalerContext_Mac(SkTypeface_Mac&, const SkScalerContextEffects&, const SkDescriptor*);
+ 
++#ifdef SK_LETTERS_ONCE
++    // Whether the letters of |rec| are drawn once for all their places, and so are made bold here
++    // where the font has none that are.
++    static bool DrawsOnce(const SkScalerContextRec& rec);
++#endif
++
+ protected:
+     GlyphMetrics generateMetrics(const SkGlyph&, SkArenaAlloc*) override;
+     void generateImage(const SkGlyph&, void*) override;
+@@ -101,6 +112,12 @@ private:
+     SkUniqueCFRef<CGFontRef> fCGFont;
+     const bool fDoSubPosition;
+ 
++#ifdef SK_LETTERS_ONCE
++    bool fDrawsOnce = false;
++    // By how many pixels the edges of synthetic bold letters move out.
++    float fBold = 0;
++#endif
++
+     friend class Offscreen;
+ 
+     using INHERITED = SkScalerContext;
+diff --git a/third_party/skia/src/ports/SkTypeface_mac_ct.cpp b/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
+index 31f79635..3b181940 100644
+--- a/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
++++ b/third_party/skia/src/ports/SkTypeface_mac_ct.cpp
+@@ -901,6 +901,9 @@ std::unique_ptr<SkScalerContext> SkTypeface_Mac::onCreateScalerContext(
+ }
+ 
+ void SkTypeface_Mac::onFilterRec(SkScalerContextRec* rec) const {
++#ifdef SK_LETTERS_ONCE
++    if (fHasColorGlyphs || !SkScalerContext_Mac::DrawsOnce(*rec))
++#endif
+     rec->useStrokeForFakeBold();
+ 
+     if (rec->fFlags & SkScalerContext::kLCD_BGROrder_Flag ||

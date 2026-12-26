@@ -1,0 +1,83 @@
+diff --git a/media/base/supported_types.cc b/media/base/supported_types.cc
+index c4cb61a3..96db9b63 100644
+--- a/media/base/supported_types.cc
++++ b/media/base/supported_types.cc
+@@ -429,22 +429,23 @@ namespace {
+ constexpr double kMacroblocksOf720p = 80 * 45;
+ constexpr double kMacroblocksOf1080p = 120 * 68;
+ 
++bool IsDeviceAnyOf(std::initializer_list<const char*> families) {
++  const std::string model = base::SysInfo::HardwareModelName();
++  return std::ranges::any_of(families, [&model](const char* family) {
++    return model.starts_with(family);
++  });
++}
++
+ // The macroblocks (16 by 16 pixels) a second the device's decoder takes.
+ double DeviceMacroblocksPerSecond() {
+   static const double macroblocks = [] {
+-    const std::string model = base::SysInfo::HardwareModelName();
+-    auto is_any_of = [&model](std::initializer_list<const char*> families) {
+-      return std::ranges::any_of(families, [&model](const char* family) {
+-        return model.starts_with(family);
+-      });
+-    };
+     // The A4 and what was before it.
+-    if (is_any_of({"iPhone2,", "iPhone3,", "iPod3,", "iPod4,", "iPad1,"})) {
++    if (IsDeviceAnyOf({"iPhone2,", "iPhone3,", "iPod3,", "iPod4,", "iPad1,"})) {
+       return kMacroblocksOf720p * 30;
+     }
+     // The A5 of telephones, at 800 MHz; an iPad's, at 1 GHz, plays 1080p at 60
+     // frames a second.
+-    if (is_any_of({"iPhone4,", "iPod5,"})) {
++    if (IsDeviceAnyOf({"iPhone4,", "iPod5,"})) {
+       return kMacroblocksOf1080p * 30;
+     }
+     return kMacroblocksOf1080p * 60;
+@@ -452,12 +453,25 @@ double DeviceMacroblocksPerSecond() {
+   return macroblocks;
+ }
+ 
++// The pixels that an upright video is high at most. A screen of 768x1024 or
++// 640x1136 shows no more than a third of one of 1080x1920, whose pictures are 3
++// MB each. (YouTube's Shorts have no menu to choose another from.)
++double DeviceUprightLines() {
++  static const double lines =
++      IsDeviceAnyOf({"iPhone2,", "iPhone3,", "iPhone4,", "iPhone5,", "iPod",
++                     "iPad1,", "iPad2,"})
++          ? 1280
++          : 1920;
++  return lines;
++}
++
+ }  // namespace
+ 
+ bool IsVideoWithinDeviceLimits(double width, double height, double frame_rate) {
+   const double long_side = std::max(width, height);
+   const double short_side = std::min(width, height);
+-  if (long_side > 1920 || short_side > 1088 || frame_rate > 62) {
++  if (long_side > 1920 || short_side > 1088 || frame_rate > 62 ||
++      (height > width && height > DeviceUprightLines())) {
+     return false;
+   }
+   // (Some give a rate a little above the one meant.)
+diff --git a/media/gpu/mac/video_toolbox_video_decoder.cc b/media/gpu/mac/video_toolbox_video_decoder.cc
+index 220ff84b..05a44423 100644
+--- a/media/gpu/mac/video_toolbox_video_decoder.cc
++++ b/media/gpu/mac/video_toolbox_video_decoder.cc
+@@ -76,12 +76,13 @@ bool SupportsH264() {
+ }
+ 
+ // The largest H.264 frame decoded: the hardware decoders of devices from before
+-// iOS 11 (an A5's) decode 1080p.
++// iOS 11 (an A5's) decode 1080p, upright as well as on its side. (Should one
++// refuse a size, the next decoder takes the video.)
+ gfx::Size H264MaxSize(const gfx::Size& legacy_max_size) {
+   if (__builtin_available(macOS 10.13, iOS 11.0, *)) {
+     return legacy_max_size;
+   }
+-  return gfx::Size(1920, 1088);
++  return gfx::Size(1920, 1920);
+ }
+ 
+ bool InitializeVP9() {
