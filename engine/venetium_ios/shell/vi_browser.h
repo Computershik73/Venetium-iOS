@@ -1,12 +1,13 @@
 // Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
 //
-// Venetium's interface: Chrome for Android's on a phone, as Venetium for
-// Windows 10 Mobile lays Chrome out. A toolbar of Home, the address bar,
-// a new tab, the number of tabs (the tab switcher, a grid of cards) and the
-// menu (a row of icons, then the commands); the address bar takes the whole
-// toolbar while one types, with suggestions from the bookmarks and the
-// history under it. iOS has no Back key of a phone's: Back is the
-// toolbar's first button, and an iPad's room has Forward and Reload too.
+// Venetium's interface: that of Chrome for iOS as it was on iOS 6 (2012 and
+// 2013). On an iPad the tabs are over the toolbar (vi_tab_strip.mm), which has
+// Back, Forward, Reload, Home, the address and the menu; on a phone it has Back,
+// the address, the menu and the number of tabs, which leads to them as a stack
+// of cards (vi_tab_stack.mm), and the menu has the other buttons as icons. The
+// address bar takes words too, which are a search; while one types there are
+// suggestions from the bookmarks and the history under it, and on a phone it
+// takes the whole toolbar.
 //
 // content_shell's windows (content::Shell, a WebContents each) are its tabs,
 // all in one UIWindow. A tab the user has not looked at for a while has its
@@ -14,8 +15,7 @@
 // it is chosen: in a 32-bit process a page is tens of MB of address space.
 // One more window, blank and never shown, keeps content_shell from quitting
 // when a page closes the last tab's. A tab of no page shows the new tab
-// page: the search box and the sites visited most (native, as Chrome for
-// Android's).
+// page (vi_new_tab_page.mm).
 
 #ifndef VENETIUM_IOS_SHELL_VI_BROWSER_H_
 #define VENETIUM_IOS_SHELL_VI_BROWSER_H_
@@ -43,6 +43,8 @@ class Shell;
 @property(nonatomic, assign) BOOL canGoBack;
 @property(nonatomic, assign) BOOL canGoForward;
 @property(nonatomic, assign) BOOL secure;
+// It came over a connection whose certificate is not in order.
+@property(nonatomic, assign) BOOL badCertificate;
 // The page's last video to say its size is wider than it is high.
 @property(nonatomic, assign) BOOL wideVideo;
 @property(nonatomic, assign) double progress;
@@ -130,6 +132,8 @@ class Shell;
 - (void)applyAdBlockSettings;
 - (void)showFindBar;
 - (void)share:(UIView*)from;
+// Icons for those of the sites |urls| that have none yet (the new tab page's).
+- (void)fetchIconsOfSites:(NSArray*)urls;
 - (void)showTabSwitcher;
 - (void)showHistory;
 - (void)showBookmarks;
@@ -163,8 +167,11 @@ class Shell;
 // command of the toolbar or the menu by its name (menu, tabs, newtab, home,
 // back, forward, history, bookmarks, settings, find, bookmark, desktop,
 // adblock, address, recent, cleardata, about, log, close, dismiss), and
-// settings: bottom and top (the toolbar's place), language:CODE (language:
-// alone for the system's).
+// settings: bottom and top (the toolbar's place), dark and light, language:CODE
+// (language: alone for the system's); type:WORDS and enter (the address bar),
+// judge:WORDS (whether it takes them for an address, into the log);
+// panel:N (the new tab page's); size:WxH (a phone's look on an iPad); upright
+// and free (the interface's orientation locked, and not).
 - (void)performCommand:(NSString*)name;
 
 @end

@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "Tự động";
 
+/* vi_browser.mm */
+"Back" = "Quay lại";
+
 /* vi_error_page.mm */
 "Back to safety" = "Quay lại an toàn";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Đã thêm dấu trang";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Dấu trang";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Tệp và hình ảnh được lưu trong bộ nhớ đệm";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Hủy";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Xóa danh sách thẻ gần đây?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Đóng";
+
+/* vi_tab_stack.mm */
 "Close all" = "Đóng tất cả";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Sao chép đường liên kết";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Xóa";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Ủng hộ (hiện chỉ trong khối SNG)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Xong";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Tìm trong trang";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Tiến";
+
 /* vi_browser.mm */
 "Go to address" = "Đi tới địa chỉ";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Ẩn thanh công cụ khi cuộn";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Lịch sử";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Trang chủ";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "Đã sao chép nhật ký";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Trình đơn";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Truy cập nhiều nhất";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Thẻ mới";
 
 /* vi_settings.mm */
 "New tab page" = "Trang thẻ mới";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Chưa có dấu trang nào";
 
 /* vi_error_page.mm */
 "No internet" = "Không có Internet";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Chưa truy cập trang nào";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Mở";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Mở trong thẻ mới";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Thẻ gần đây";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Đã đóng gần đây";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Tải lại";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Cài đặt";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Chia sẻ";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "Cài đặt trang web";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Thẻ: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Không thể tải trang tại %@.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Trang đã hết bộ nhớ và được tải lại";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Trang đã bị đóng: nó cần nhiều bộ nhớ hơn mức hiện có";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Không thể tìm thấy địa chỉ IP máy chủ của %@.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium đã đóng đột ngột: trang không được mở lại";
-"The page ran out of memory and was loaded again" = "Trang đã hết bộ nhớ và được tải lại";
-"The page was closed: it needs more memory than there is" = "Trang đã bị đóng: nó cần nhiều bộ nhớ hơn mức hiện có";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium cho Windows 10 Mobile trên GitHub";

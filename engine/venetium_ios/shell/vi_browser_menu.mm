@@ -1,38 +1,48 @@
 // Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
 
+#include <math.h>
+
+#include <iterator>
+#include <vector>
+
 #import <QuartzCore/QuartzCore.h>
 
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_look.h"
 #import "venetium_ios/shell/vi_strings.h"
 
 namespace {
 
-constexpr CGFloat kWidth = 288;
-constexpr CGFloat kIconRowHeight = 56;
-constexpr CGFloat kItemHeight = 48;
+// A card is as wide as its longest command, within these.
+constexpr CGFloat kLeastWidth = 225;
+constexpr CGFloat kMostWidth = 290;
+constexpr CGFloat kIconRowHeight = 48;
+constexpr CGFloat kSide = 14;
+constexpr CGFloat kCheck = 18;
+constexpr CGFloat kRadius = 5;
+// The card's arrow, to the menu's button.
+constexpr CGFloat kArrow = 10;
 // The card keeps off the screen's edges (and the status bar) by this.
-constexpr CGFloat kMargin = 8;
+constexpr CGFloat kMargin = 6;
 constexpr CGFloat kTopMargin = 24;
 
-UIImage* ColorImage(UIColor* color) {
-  UIGraphicsBeginImageContextWithOptions(CGSizeMake(1, 1), YES, 1);
-  [color setFill];
-  UIRectFill(CGRectMake(0, 0, 1, 1));
-  UIImage* image = UIGraphicsGetImageFromCurrentImageContext();
-  UIGraphicsEndImageContext();
-  return image;
+CGFloat RowHeight() {
+  return VIIsPad() ? 50 : 44;
+}
+
+UIFont* RowFont() {
+  return [UIFont systemFontOfSize:17];
 }
 
 UIImage* CheckImage(CGFloat size, UIColor* color) {
   UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, 0);
   UIBezierPath* path = [UIBezierPath bezierPath];
-  [path moveToPoint:CGPointMake(size * 0.22, size * 0.52)];
-  [path addLineToPoint:CGPointMake(size * 0.42, size * 0.72)];
-  [path addLineToPoint:CGPointMake(size * 0.8, size * 0.3)];
-  path.lineWidth = 2;
-  path.lineCapStyle = kCGLineCapRound;
+  [path moveToPoint:CGPointMake(size * 0.14, size * 0.54)];
+  [path addLineToPoint:CGPointMake(size * 0.4, size * 0.78)];
+  [path addLineToPoint:CGPointMake(size * 0.86, size * 0.2)];
+  path.lineWidth = 2.5;
   path.lineJoinStyle = kCGLineJoinRound;
   [color setStroke];
   [path stroke];
@@ -41,46 +51,42 @@ UIImage* CheckImage(CGFloat size, UIColor* color) {
   return image;
 }
 
-// A menu's card, not placed yet.
-UIView* Card(VIPalette* palette) {
-  UIView* card = [[UIView alloc] init];
-  card.backgroundColor = palette.menu;
-  card.layer.cornerRadius = 8;
-  card.layer.shadowColor = [UIColor blackColor].CGColor;
-  card.layer.shadowOpacity = palette.dark ? 0.6 : 0.3;
-  card.layer.shadowRadius = 8;
-  card.layer.shadowOffset = CGSizeMake(0, 2);
-  return card;
+CGFloat WidthFor(NSArray* titles, CGFloat besides) {
+  CGFloat width = kLeastWidth;
+  for (NSString* title in titles) {
+    width = MAX(width, ceil([title sizeWithFont:RowFont()].width) + besides);
+  }
+  return MIN(width, kMostWidth);
 }
 
-// A command's row, |y| from the top of what holds it.
-UIButton* Row(CGFloat y, VIPalette* palette) {
+// A command's row, |y| from the top of what holds it, with a line over it
+// unless it is the first.
+UIButton* Row(CGFloat y, CGFloat width, BOOL first, VIPalette* palette) {
   UIButton* row = [UIButton buttonWithType:UIButtonTypeCustom];
-  row.frame = CGRectMake(0, y, kWidth, kItemHeight);
-  [row setBackgroundImage:ColorImage(palette.highlight)
+  row.frame = CGRectMake(0, y, width, RowHeight());
+  [row setBackgroundImage:VIColorImage(palette.highlight)
                  forState:UIControlStateHighlighted];
+  if (!first) {
+    UIView* line =
+        [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, VIHairline())];
+    line.backgroundColor = palette.menuEdge;
+    line.userInteractionEnabled = NO;
+    [row addSubview:line];
+  }
   return row;
 }
 
-UILabel* RowTitle(NSString* text, CGFloat left, CGFloat right,
-                  VIPalette* palette) {
+UILabel* RowTitle(NSString* text, CGFloat width, VIPalette* palette) {
   UILabel* title = [[UILabel alloc]
-      initWithFrame:CGRectMake(left, 0, kWidth - left - right, kItemHeight)];
+      initWithFrame:CGRectMake(kSide, 0, width - 2 * kSide, RowHeight())];
   title.text = text;
-  title.font = [UIFont systemFontOfSize:16];
-  // (One size for every command; a long one on two lines.)
-  title.numberOfLines = 2;
+  title.font = RowFont();
+  // (One size for every command, but for a very long one.)
+  title.adjustsFontSizeToFitWidth = YES;
+  title.minimumFontSize = 13;
   title.textColor = palette.text;
   title.backgroundColor = [UIColor clearColor];
   return title;
-}
-
-// With its shadow drawn along its edge, which is known.
-void PlaceCard(UIView* card, CGRect frame) {
-  card.frame = frame;
-  card.layer.shadowPath =
-      [UIBezierPath bezierPathWithRoundedRect:card.bounds cornerRadius:8]
-          .CGPath;
 }
 
 void ShowCard(UIView* card) {
@@ -95,9 +101,98 @@ void ShowCard(UIView* card) {
 
 }  // namespace
 
+// --- A card -----------------------------------------------------------------
+
+// A box with a shadow, and an arrow out of its top (or its bottom) to what it
+// belongs to, if it has one. What is in it is put into |inside|.
+@interface VICard : UIView
+@property(nonatomic, readonly, strong) UIView* inside;
+// |box| in the view's superview; the arrow's point |at| there, over the box or
+// under it (not a number: none).
+- (void)placeBox:(CGRect)box arrowAt:(CGPoint)at;
+@end
+
+@implementation VICard {
+  CAShapeLayer* _shape;
+}
+
+- (instancetype)init {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    VIPalette* palette = [VIPalette current];
+    _shape = [CAShapeLayer layer];
+    _shape.fillColor = palette.menu.CGColor;
+    _shape.strokeColor = palette.menuEdge.CGColor;
+    _shape.lineWidth = VIHairline();
+    _shape.shadowColor = [UIColor blackColor].CGColor;
+    _shape.shadowOpacity = palette.dark ? 0.7 : 0.45;
+    _shape.shadowRadius = 7;
+    _shape.shadowOffset = CGSizeMake(0, 3);
+    [self.layer addSublayer:_shape];
+    _inside = [[UIView alloc] init];
+    _inside.clipsToBounds = YES;
+    _inside.layer.cornerRadius = kRadius;
+    [self addSubview:_inside];
+  }
+  return self;
+}
+
+- (void)placeBox:(CGRect)box arrowAt:(CGPoint)at {
+  self.frame = box;
+  _inside.frame = self.bounds;
+  const CGFloat width = box.size.width;
+  const CGFloat height = box.size.height;
+  UIBezierPath* path = [UIBezierPath bezierPathWithRoundedRect:self.bounds
+                                                  cornerRadius:kRadius];
+  if (!isnan(at.x)) {
+    const BOOL over = at.y < CGRectGetMidY(box);
+    const CGFloat x = MAX(kRadius + kArrow,
+                          MIN(at.x - box.origin.x, width - kRadius - kArrow));
+    // (One outline, clockwise from the upper left corner.)
+    path = [UIBezierPath bezierPath];
+    [path moveToPoint:CGPointMake(0, kRadius)];
+    [path addArcWithCenter:CGPointMake(kRadius, kRadius)
+                    radius:kRadius
+                startAngle:M_PI
+                  endAngle:1.5 * M_PI
+                 clockwise:YES];
+    if (over) {
+      [path addLineToPoint:CGPointMake(x - kArrow, 0)];
+      [path addLineToPoint:CGPointMake(x, -kArrow)];
+      [path addLineToPoint:CGPointMake(x + kArrow, 0)];
+    }
+    [path addArcWithCenter:CGPointMake(width - kRadius, kRadius)
+                    radius:kRadius
+                startAngle:1.5 * M_PI
+                  endAngle:0
+                 clockwise:YES];
+    [path addArcWithCenter:CGPointMake(width - kRadius, height - kRadius)
+                    radius:kRadius
+                startAngle:0
+                  endAngle:0.5 * M_PI
+                 clockwise:YES];
+    if (!over) {
+      [path addLineToPoint:CGPointMake(x + kArrow, height)];
+      [path addLineToPoint:CGPointMake(x, height + kArrow)];
+      [path addLineToPoint:CGPointMake(x - kArrow, height)];
+    }
+    [path addArcWithCenter:CGPointMake(kRadius, height - kRadius)
+                    radius:kRadius
+                startAngle:0.5 * M_PI
+                  endAngle:M_PI
+                 clockwise:YES];
+    [path closePath];
+  }
+  _shape.path = path.CGPath;
+  _shape.shadowPath = path.CGPath;
+}
+
+@end
+
+// --- The menu ---------------------------------------------------------------
+
 @implementation VIMenu {
   __weak VIBrowserController* _browser;
-  UIView* _card;
+  VICard* _card;
 }
 
 + (void)showInView:(UIView*)view
@@ -123,141 +218,164 @@ void ShowCard(UIView* card) {
   return self;
 }
 
-- (void)buildCardAt:(CGRect)anchor {
+// What a narrow toolbar has no room for, as icons in the menu's first row.
+- (void)addIconsTo:(UIView*)view width:(CGFloat)width {
   VIPalette* palette = [VIPalette current];
   VITab* tab = _browser.selectedTab;
-  BOOL page = tab && !tab.ntp && tab.shell;
-
-  _card = Card(palette);
-  [self addSubview:_card];
-
-  // The first row: Forward, the bookmark star, Share, Reload.
+  const BOOL page = tab && !tab.ntp && tab.shell;
   struct Icon {
     VIIcon icon;
     SEL action;
     BOOL enabled;
+    NSString* name;
   };
-  BOOL forward = tab.ntp ? tab.shell != nullptr : tab.canGoForward;
+  const BOOL forward = tab.ntp ? tab.shell != nullptr : tab.canGoForward;
   const Icon icons[] = {
-      {VIIconForward, @selector(forward), forward},
+      {VIIconForward, @selector(forward), forward, L(@"Forward")},
       {[_browser isBookmarked] ? VIIconStarFilled : VIIconStar,
-       @selector(bookmark), page},
-      {VIIconShare, @selector(share), page},
+       @selector(bookmark),
+       page,
+       L(@"Bookmarks")},
+      {VIIconHome, @selector(home), !tab.ntp, L(@"Home page")},
+      {VIIconShare, @selector(share), page, L(@"Share")},
       {tab.loading && page ? VIIconClose : VIIconReload, @selector(reload),
-       page},
+       page, L(@"Reload")},
   };
   const int count = sizeof(icons) / sizeof(icons[0]);
-  CGFloat column = kWidth / count;
+  const CGFloat column = floor(width / count);
   for (int i = 0; i < count; ++i) {
     UIButton* button = [UIButton buttonWithType:UIButtonTypeCustom];
-    button.frame = CGRectMake(i * column, 4, column, kIconRowHeight - 8);
-    UIColor* color = icons[i].icon == VIIconStarFilled ? palette.accent
-                                                       : palette.icon;
-    [button setImage:VIIconImage(icons[i].icon, 24, color)
+    button.frame =
+        CGRectMake(i * column, 0, i == count - 1 ? width - i * column : column,
+                   kIconRowHeight);
+    UIColor* color =
+        icons[i].icon == VIIconStarFilled ? palette.accent : palette.icon;
+    [button setImage:VIBarIconImage(icons[i].icon, 24, color, palette.iconLight)
             forState:UIControlStateNormal];
     [button setImage:VIIconImage(icons[i].icon, 24, palette.disabledIcon)
             forState:UIControlStateDisabled];
-    button.showsTouchWhenHighlighted = YES;
+    [button setBackgroundImage:VIColorImage(palette.highlight)
+                      forState:UIControlStateHighlighted];
+    button.accessibilityLabel = icons[i].name;
     button.enabled = icons[i].enabled;
     [button addTarget:self
                   action:icons[i].action
         forControlEvents:UIControlEventTouchUpInside];
-    [_card addSubview:button];
+    [view addSubview:button];
   }
-  UIView* divider = [[UIView alloc]
-      initWithFrame:CGRectMake(0, kIconRowHeight, kWidth,
-                               1 / [UIScreen mainScreen].scale)];
-  divider.backgroundColor = palette.divider;
-  [_card addSubview:divider];
+  UIView* line =
+      [[UIView alloc] initWithFrame:CGRectMake(0, kIconRowHeight - VIHairline(),
+                                               width, VIHairline())];
+  line.backgroundColor = palette.menuEdge;
+  [view addSubview:line];
+}
 
-  // The commands, in Chrome for Android's order (as Venetium for Windows 10
-  // Mobile's menu has them), under the icons; they scroll when the screen
-  // is short (a phone on its side).
+- (void)buildCardAt:(CGRect)anchor {
+  VIPalette* palette = [VIPalette current];
+  VITab* tab = _browser.selectedTab;
+  const BOOL page = tab && !tab.ntp && tab.shell;
+  const BOOL wide = self.bounds.size.width >= 600;
+
+  // The commands, in the order of Chrome for iOS's; they scroll when the screen
+  // is short.
   struct Item {
-    VIIcon icon;
     NSString* title;
     SEL action;
     BOOL enabled;
     int check;  // -1: none
   };
-  const Item items[] = {
-      {VIIconPlus, L(@"New tab"), @selector(newTab), YES, -1},
-      {VIIconClock, L(@"History"), @selector(history), YES, -1},
-      {VIIconTrash, L(@"Clear browsing data"), @selector(clearData), YES, -1},
-      {VIIconStar, L(@"Bookmarks"), @selector(bookmarks), YES, -1},
-      {VIIconTabs, L(@"Recent tabs"), @selector(recentTabs), YES, -1},
-      {VIIconSearch, L(@"Find in page"), @selector(find), page, -1},
-      {VIIconDesktop, L(@"Desktop site"), @selector(desktop), page,
-       [_browser isDesktopSite] ? 1 : 0},
-      {VIIconShield, L(@"Block ads"), @selector(adBlock), page,
-       [_browser isAdBlockOn] ? 1 : 0},
-      {VIIconSettings, L(@"Settings"), @selector(settings), YES, -1},
-      {VIIconInfo, L(@"About Venetium"), @selector(about), YES, -1},
+  std::vector<Item> items = {
+      {L(@"New tab"), @selector(newTab), YES, -1},
+      {L(@"Bookmarks"), @selector(bookmarks), YES, -1},
+      {L(@"Recent tabs"), @selector(recentTabs), YES, -1},
+      {L(@"History"), @selector(history), YES, -1},
   };
+  if (wide) {
+    items.push_back({ L(@"Share"), @selector(share), page, -1 });
+  }
+  const Item others[] = {
+      {L(@"Find in page"), @selector(find), page, -1},
+      {L(@"Desktop site"), @selector(desktop), page,
+       [_browser isDesktopSite] ? 1 : 0},
+      {L(@"Block ads"), @selector(adBlock), page,
+       [_browser isAdBlockOn] ? 1 : 0},
+      {L(@"Clear browsing data"), @selector(clearData), YES, -1},
+      {L(@"Settings"), @selector(settings), YES, -1},
+      {L(@"About Venetium"), @selector(about), YES, -1},
+  };
+  items.insert(items.end(), std::begin(others), std::end(others));
+  NSMutableArray* titles = [NSMutableArray array];
+  for (const Item& item : items) {
+    [titles addObject:item.title];
+  }
+  const CGFloat width = MIN(WidthFor(titles, 2 * kSide + kCheck + 8),
+                            self.bounds.size.width - 2 * kMargin);
+
+  _card = [[VICard alloc] init];
+  [self addSubview:_card];
+  const CGFloat above = wide ? 0 : kIconRowHeight;
+  if (!wide) {
+    [self addIconsTo:_card.inside width:width];
+  }
   UIScrollView* list = [[UIScrollView alloc] init];
   list.backgroundColor = [UIColor clearColor];
-  [_card addSubview:list];
-  CGFloat y = 4;
+  [_card.inside addSubview:list];
+  CGFloat y = 0;
   for (const Item& item : items) {
-    UIButton* row = Row(y, palette);
+    UIButton* row = Row(y, width, y == 0, palette);
     [row addTarget:self
                   action:item.action
         forControlEvents:UIControlEventTouchUpInside];
     row.enabled = item.enabled;
-    UIImageView* icon = [[UIImageView alloc]
-        initWithImage:VIIconImage(item.icon, 22, palette.icon)];
-    icon.frame = CGRectMake(16, 13, 22, 22);
-    [row addSubview:icon];
-    [row addSubview:RowTitle(item.title, 56, item.check >= 0 ? 48 : 12,
-                             palette)];
-    if (item.check >= 0) {
-      UIView* box =
-          [[UIView alloc] initWithFrame:CGRectMake(kWidth - 38, 15, 18, 18)];
-      box.layer.cornerRadius = 2;
-      box.layer.borderWidth = 2;
-      box.userInteractionEnabled = NO;
-      if (item.check) {
-        box.backgroundColor = palette.accent;
-        box.layer.borderColor = palette.accent.CGColor;
-        UIImageView* mark = [[UIImageView alloc]
-            initWithImage:CheckImage(18, palette.menu)];
-        mark.frame = CGRectMake(-2, -2, 18, 18);
-        [box addSubview:mark];
-      } else {
-        box.layer.borderColor = palette.icon.CGColor;
-      }
-      [row addSubview:box];
-    }
+    UILabel* title = RowTitle(
+        item.title, width - (item.check >= 0 ? kCheck + 8 : 0), palette);
     if (!item.enabled) {
-      for (UIView* view in row.subviews) {
-        view.alpha = 0.4;
-      }
+      title.textColor = palette.disabledIcon;
+    }
+    [row addSubview:title];
+    row.accessibilityLabel = item.title;
+    if (item.check == 1) {
+      UIImageView* mark = [[UIImageView alloc]
+          initWithImage:CheckImage(kCheck, item.enabled
+                                               ? palette.accent
+                                               : palette.disabledIcon)];
+      mark.frame =
+          CGRectMake(width - kSide - kCheck, floor((RowHeight() - kCheck) / 2),
+                     kCheck, kCheck);
+      [row addSubview:mark];
     }
     [list addSubview:row];
-    y += kItemHeight;
+    y += RowHeight();
   }
-  CGFloat listHeight = y + 4;
-  list.contentSize = CGSizeMake(kWidth, listHeight);
+  list.contentSize = CGSizeMake(width, y);
 
-  // Down from the menu button, or up from it when the toolbar is at the
+  // Down from the menu's button, or up from it where the toolbar is at the
   // bottom; as tall as the screen lets it be.
-  CGFloat screenHeight = self.bounds.size.height;
-  BOOL up = CGRectGetMidY(anchor) > screenHeight / 2;
-  CGFloat room = up ? CGRectGetMaxY(anchor) - 4 - kTopMargin
-                    : screenHeight - kMargin - (CGRectGetMinY(anchor) + 4);
-  listHeight = MAX(kItemHeight, MIN(listHeight, room - kIconRowHeight));
-  list.frame = CGRectMake(0, kIconRowHeight, kWidth, listHeight);
+  const CGSize size = self.bounds.size;
+  const BOOL up = CGRectGetMidY(anchor) > size.height / 2;
+  const CGFloat point =
+      up ? CGRectGetMinY(anchor) + 6 : CGRectGetMaxY(anchor) - 6;
+  const CGFloat room =
+      up ? point - kArrow - kTopMargin : size.height - kMargin - point - kArrow;
+  CGFloat listHeight = MIN(y, room - above);
+  if (listHeight < y) {
+    // (Half a row at its end says that there are more.)
+    listHeight = (floor(listHeight / RowHeight() - 0.5) + 0.5) * RowHeight();
+  }
+  listHeight = MAX(RowHeight(), listHeight);
+  list.frame = CGRectMake(0, above, width, listHeight);
+  const CGFloat height = above + listHeight;
+  const CGFloat right = MIN(CGRectGetMaxX(anchor), size.width) - kMargin;
+  const CGFloat left = MAX(kMargin, right - width);
+  const CGRect box = CGRectMake(
+      left, up ? point - kArrow - height : point + kArrow, width, height);
+  // (Grown out of its corner by the menu's button: the anchor before the
+  // frame.)
+  _card.layer.anchorPoint = CGPointMake(1, up ? 1 : 0);
+  [_card placeBox:box arrowAt:CGPointMake(CGRectGetMidX(anchor), point)];
   if (list.contentSize.height > listHeight) {
     [list flashScrollIndicators];
   }
-  CGFloat height = kIconRowHeight + listHeight;
-  CGFloat right = MIN(CGRectGetMaxX(anchor), self.bounds.size.width - 6);
-  CGFloat top = up ? CGRectGetMaxY(anchor) - 4 - height
-                   : CGRectGetMinY(anchor) + 4;
-  PlaceCard(_card, CGRectMake(right - kWidth, top, kWidth, height));
-  // (Scaled from its corner by the menu button.)
-  _card.layer.anchorPoint = CGPointMake(1, up ? 1 : 0);
-  _card.frame = CGRectMake(right - kWidth, top, kWidth, height);
 }
 
 - (void)touchesEnded:(NSSet*)touches withEvent:(UIEvent*)event {
@@ -281,6 +399,13 @@ void ShowCard(UIView* card) {
   VIBrowserController* browser = _browser;
   [self dismissThen:^{
     [browser goForward];
+  }];
+}
+
+- (void)home {
+  VIBrowserController* browser = _browser;
+  [self dismissThen:^{
+    [browser goHome];
   }];
 }
 
@@ -381,7 +506,7 @@ void ShowCard(UIView* card) {
 static __weak VIContextMenu* g_context_menu = nil;
 
 @implementation VIContextMenu {
-  UIView* _card;
+  VICard* _card;
   void (^_chosen)(NSUInteger);
   // The size it was placed for.
   CGSize _size;
@@ -409,42 +534,40 @@ static __weak VIContextMenu* g_context_menu = nil;
 
 - (void)buildCardWithTitle:(NSString*)title commands:(NSArray*)commands {
   VIPalette* palette = [VIPalette current];
-  _card = Card(palette);
+  _card = [[VICard alloc] init];
   [self addSubview:_card];
-  CGFloat y = 4;
+  const CGFloat width = WidthFor(commands, 2 * kSide);
+  CGFloat y = 0;
   if (title.length) {
-    UILabel* label =
-        [[UILabel alloc] initWithFrame:CGRectMake(16, 8, kWidth - 32, 36)];
+    UILabel* label = [[UILabel alloc]
+        initWithFrame:CGRectMake(kSide, 6, width - 2 * kSide, 36)];
     label.text = title;
     label.font = [UIFont systemFontOfSize:13];
     label.numberOfLines = 2;
     label.textColor = palette.secondaryText;
     label.backgroundColor = [UIColor clearColor];
-    [_card addSubview:label];
-    UIView* divider = [[UIView alloc]
-        initWithFrame:CGRectMake(0, 51, kWidth,
-                                 1 / [UIScreen mainScreen].scale)];
-    divider.backgroundColor = palette.divider;
-    [_card addSubview:divider];
-    y = 56;
+    [_card.inside addSubview:label];
+    y = 48;
   }
   for (NSUInteger i = 0; i < commands.count; ++i) {
-    UIButton* row = Row(y, palette);
+    UIButton* row = Row(y, width, y == 0, palette);
     row.tag = i;
     [row addTarget:self
                   action:@selector(tapped:)
         forControlEvents:UIControlEventTouchUpInside];
-    [row addSubview:RowTitle([commands objectAtIndex:i], 16, 16, palette)];
-    [_card addSubview:row];
-    y += kItemHeight;
+    [row addSubview:RowTitle([commands objectAtIndex:i], width, palette)];
+    row.accessibilityLabel = [commands objectAtIndex:i];
+    [_card.inside addSubview:row];
+    y += RowHeight();
   }
-  _card.frame = CGRectMake(0, 0, kWidth, y + 4);
+  _card.frame = CGRectMake(0, 0, width, y);
 }
 
 // Under the finger, or over it where there is no room under it: what was
 // pressed stays in sight.
 - (void)placeCardAt:(CGPoint)point area:(CGRect)area {
   constexpr CGFloat kFromFinger = 24;
+  const CGFloat width = _card.bounds.size.width;
   const CGFloat height = _card.bounds.size.height;
   const CGFloat bottom = CGRectGetMaxY(area) - kMargin - height;
   CGFloat top = point.y + kFromFinger;
@@ -454,8 +577,9 @@ static __weak VIContextMenu* g_context_menu = nil;
   top = MAX(CGRectGetMinY(area) + kMargin, MIN(top, bottom));
   const CGFloat left =
       MAX(CGRectGetMinX(area) + kMargin,
-          MIN(point.x - kWidth / 2, CGRectGetMaxX(area) - kMargin - kWidth));
-  PlaceCard(_card, CGRectMake(floor(left), floor(top), kWidth, height));
+          MIN(point.x - width / 2, CGRectGetMaxX(area) - kMargin - width));
+  [_card placeBox:CGRectMake(floor(left), floor(top), width, height)
+          arrowAt:CGPointMake(NAN, NAN)];
 }
 
 // (The interface has turned: the card is where it no longer belongs. Not

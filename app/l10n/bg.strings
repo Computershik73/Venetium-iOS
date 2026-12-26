@@ -61,6 +61,9 @@
 /* vi_settings.mm */
 "Automatic" = "Автоматично";
 
+/* vi_browser.mm */
+"Back" = "Назад";
+
 /* vi_error_page.mm */
 "Back to safety" = "Назад към безопасността";
 
@@ -85,7 +88,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Отметката е добавена";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Отметки";
 
 /* vi_settings.mm */
@@ -97,7 +100,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Кеширани изображения и файлове";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Отказ";
 
 /* vi_settings.mm */
@@ -127,7 +130,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Да се изчисти ли списъкът със скорошни раздели?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Затваряне";
+
+/* vi_tab_stack.mm */
 "Close all" = "Затваряне на всички";
 
 /* vi_settings.mm */
@@ -139,7 +145,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Копиране на връзката";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Изтриване";
 
 /* vi_browser_menu.mm */
@@ -151,7 +157,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Дарение (засега само в ОНД)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Готово";
 
 /* vi_settings.mm */
@@ -163,6 +169,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Търсене в страницата";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Напред";
+
 /* vi_browser.mm */
 "Go to address" = "Към адреса";
 
@@ -172,10 +181,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Скриване на лентата при превъртане";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "История";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Начална страница";
 
 /* vi_settings.mm */
@@ -211,19 +220,25 @@
 /* vi_settings.mm */
 "Log copied" = "Журналът е копиран";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Меню";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Най-посещавани";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Нов раздел";
 
 /* vi_settings.mm */
 "New tab page" = "Страница „Нов раздел“";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Още няма отметки";
 
 /* vi_error_page.mm */
 "No internet" = "Няма връзка с интернет";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Още няма посетени страници";
 
 /* vi_browser_lists.mm */
@@ -241,7 +256,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Отваряне";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Отваряне в нов раздел";
 
 /* vi_browser.mm */
@@ -274,7 +289,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Скорошни раздели";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Наскоро затворени";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Презареждане";
 
 /* vi_settings.mm */
@@ -289,7 +307,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Настройки";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Споделяне";
 
 /* vi_settings.mm */
@@ -298,7 +316,7 @@
 /* vi_settings.mm */
 "Site settings" = "Настройки за сайтовете";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Раздели: %lu";
 
 /* vi_settings.mm */
@@ -330,6 +348,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Страницата на адрес %@ не можа да бъде заредена.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Паметта за страницата свърши и тя беше заредена отново";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Страницата беше затворена: нужна ѝ е повече памет, отколкото има";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "IP адресът на сървъра на %@ не бе намерен.";
@@ -390,8 +414,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium се затвори неочаквано: страницата не е отворена отново";
-"The page ran out of memory and was loaded again" = "Паметта за страницата свърши и тя беше заредена отново";
-"The page was closed: it needs more memory than there is" = "Страницата беше затворена: нужна ѝ е повече памет, отколкото има";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium за Windows 10 Mobile в GitHub";

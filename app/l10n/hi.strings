@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "अपने-आप";
 
+/* vi_browser.mm */
+"Back" = "वापस जाएं";
+
 /* vi_error_page.mm */
 "Back to safety" = "सुरक्षा पर वापस जाएं";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "बुकमार्क किया गया";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "बुकमार्क";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "कैश की गई इमेज और फ़ाइलें";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "रद्द करें";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "हाल ही के टैब की सूची मिटानी है?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "बंद करें";
+
+/* vi_tab_stack.mm */
 "Close all" = "सभी बंद करें";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "लिंक कॉपी करें";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "मिटाएं";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "दान करें (अभी सिर्फ़ सीआईएस देशों में)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "हो गया";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "पेज में ढूंढें";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "आगे जाएं";
+
 /* vi_browser.mm */
 "Go to address" = "पते पर जाएं";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "स्क्रोल करते समय टूलबार छिपाएं";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "इतिहास";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "होम पेज";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "लॉग कॉपी किया गया";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "मेन्यू";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "सबसे ज़्यादा देखे गए";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "नया टैब";
 
 /* vi_settings.mm */
 "New tab page" = "नया टैब पेज";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "अभी तक कोई बुकमार्क नहीं है";
 
 /* vi_error_page.mm */
 "No internet" = "इंटरनेट नहीं है";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "अभी तक कोई पेज नहीं खोला गया";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "खोलें";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "नए टैब में खोलें";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "हाल ही के टैब";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "हाल ही में बंद किए गए";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "फिर से लोड करें";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "सेटिंग";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "शेयर करें";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "साइट सेटिंग";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "टैब: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@ पर मौजूद पेज लोड नहीं हो सका.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "पेज की मेमोरी खत्म हो गई और इसे फिर से लोड किया गया";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "पेज बंद कर दिया गया: उसे उपलब्ध से ज़्यादा मेमोरी चाहिए";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ के सर्वर का IP पता नहीं मिल सका.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium अचानक बंद हो गया: पेज दोबारा नहीं खोला गया";
-"The page ran out of memory and was loaded again" = "पेज की मेमोरी खत्म हो गई और इसे फिर से लोड किया गया";
-"The page was closed: it needs more memory than there is" = "पेज बंद कर दिया गया: उसे उपलब्ध से ज़्यादा मेमोरी चाहिए";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub पर Windows 10 Mobile के लिए Venetium";

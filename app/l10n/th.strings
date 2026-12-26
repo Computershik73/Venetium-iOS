@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "อัตโนมัติ";
 
+/* vi_browser.mm */
+"Back" = "ย้อนกลับ";
+
 /* vi_error_page.mm */
 "Back to safety" = "กลับสู่ความปลอดภัย";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "บุ๊กมาร์กแล้ว";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "บุ๊กมาร์ก";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "รูปภาพและไฟล์ที่แคชไว้";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "ยกเลิก";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "ล้างรายการแท็บล่าสุดใช่ไหม";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "ปิด";
+
+/* vi_tab_stack.mm */
 "Close all" = "ปิดทั้งหมด";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "คัดลอกลิงก์";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "ลบ";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "บริจาค (ขณะนี้เฉพาะในกลุ่ม CIS)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "เสร็จสิ้น";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "ค้นหาในหน้า";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "ไปข้างหน้า";
+
 /* vi_browser.mm */
 "Go to address" = "ไปยังที่อยู่";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "ซ่อนแถบเครื่องมือเมื่อเลื่อน";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "ประวัติการเข้าชม";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "หน้าแรก";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "คัดลอกบันทึกการทำงานแล้ว";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "เมนู";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "เข้าชมบ่อยที่สุด";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "แท็บใหม่";
 
 /* vi_settings.mm */
 "New tab page" = "หน้าแท็บใหม่";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "ยังไม่มีบุ๊กมาร์ก";
 
 /* vi_error_page.mm */
 "No internet" = "ไม่มีอินเทอร์เน็ต";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "ยังไม่มีหน้าที่เข้าชม";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "เปิด";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "เปิดในแท็บใหม่";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "แท็บล่าสุด";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "เพิ่งปิดไป";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "โหลดซ้ำ";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "การตั้งค่า";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "แชร์";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "การตั้งค่าเว็บไซต์";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "แท็บ: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "ไม่สามารถโหลดหน้าเว็บที่ %@";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "หน้าเว็บมีหน่วยความจำไม่พอ จึงโหลดใหม่";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "ปิดหน้าเว็บแล้ว: ต้องใช้หน่วยความจำมากกว่าที่มีอยู่";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "ไม่พบที่อยู่ IP ของเซิร์ฟเวอร์ %@";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium ปิดลงโดยไม่คาดคิด: ไม่ได้เปิดหน้าเว็บอีกครั้ง";
-"The page ran out of memory and was loaded again" = "หน้าเว็บมีหน่วยความจำไม่พอ จึงโหลดใหม่";
-"The page was closed: it needs more memory than there is" = "ปิดหน้าเว็บแล้ว: ต้องใช้หน่วยความจำมากกว่าที่มีอยู่";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium สำหรับ Windows 10 Mobile บน GitHub";

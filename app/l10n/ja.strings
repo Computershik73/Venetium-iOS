@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "自動";
 
+/* vi_browser.mm */
+"Back" = "戻る";
+
 /* vi_error_page.mm */
 "Back to safety" = "セキュリティで保護されたページに戻る";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "ブックマークに追加しました";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "ブックマーク";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "キャッシュされた画像とファイル";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "キャンセル";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "最近使ったタブのリストを削除しますか？";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "閉じる";
+
+/* vi_tab_stack.mm */
 "Close all" = "すべて閉じる";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "リンクをコピー";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "削除";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "寄付（現在は CIS 諸国のみ）";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "完了";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "ページ内検索";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "進む";
+
 /* vi_browser.mm */
 "Go to address" = "このアドレスに移動";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "スクロール時にツールバーを隠す";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "履歴";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "ホームページ";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "ログをコピーしました";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "メニュー";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "よくアクセスするページ";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "新しいタブ";
 
 /* vi_settings.mm */
 "New tab page" = "新しいタブ ページ";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "ブックマークはまだありません";
 
 /* vi_error_page.mm */
 "No internet" = "インターネットに接続されていません";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "まだページを閲覧していません";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "開く";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "新しいタブで開く";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "最近使ったタブ";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "最近閉じたタブ";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "再読み込み";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "設定";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "共有";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "サイトの設定";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "タブ: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@ のページを読み込めませんでした。";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "メモリ不足のため、ページを再読み込みしました";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "ページを閉じました：必要なメモリが足りません";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ のサーバーの IP アドレスが見つかりませんでした。";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium が予期せず終了しました。ページは再度開かれていません";
-"The page ran out of memory and was loaded again" = "メモリ不足のため、ページを再読み込みしました";
-"The page was closed: it needs more memory than there is" = "ページを閉じました：必要なメモリが足りません";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub の Windows 10 Mobile 版 Venetium";

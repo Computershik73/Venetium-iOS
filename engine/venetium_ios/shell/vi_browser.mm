@@ -10,6 +10,10 @@
 #include <initializer_list>
 #include <memory>
 #include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/command_line.h"
@@ -20,6 +24,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/current_thread.h"
@@ -61,6 +66,7 @@
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+#include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
@@ -69,17 +75,31 @@
 #include "url/scheme_host_port.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_look.h"
+#import "venetium_ios/shell/vi_site_icons.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
 
 namespace {
 
-// Chrome for Android's toolbar is 56 dp; a phone of 320 points has less
-// room, as iOS's bars of 44 have.
-constexpr CGFloat kToolbarHeight = 48;
-constexpr CGFloat kFieldHeight = 36;
 constexpr CGFloat kProgressHeight = 2.5;
 constexpr CGFloat kIconSize = 24;
+
+// How long (s) after a page has loaded its site's icon is asked for, and its
+// picture taken: when it is likely done with what it does at first. And how
+// long after its first drawing one is taken for the time being: a heavy page
+// loads for half a minute, and may be left before.
+constexpr NSTimeInterval kIconAfterLoad = 1;
+constexpr NSTimeInterval kPictureAfterLoad = 4;
+constexpr NSTimeInterval kPictureAfterDrawing = 5;
+// Some have only grey boxes to show for themselves by then: so long after a
+// picture there is another, if nobody has touched the page (it is at its top).
+constexpr NSTimeInterval kPictureOnceMore = 12;
+// How many sites have a tile at most (an iPad's new tab page), and how wide one
+// is in points, about: on an iPad and on a phone.
+constexpr NSUInteger kTiles = 9;
+constexpr int kTileWidth = 220;
+constexpr int kPhonesTileWidth = 120;
 
 // "Hide the toolbar when scrolling": how long (s) after the app has shown the
 // toolbar of itself the page's word for how much of it is to show is not taken
@@ -111,14 +131,19 @@ NSUInteger MaxLiveTabs() {
   return max_live_tabs;
 }
 
-// An iPad's width, or a phone's on its side past 600 points: room for
-// Forward, Reload and a new tab button too.
+// An iPad's width, or a phone's on its side past 600 points: room for every
+// button, and for the address to keep its place while one types it. A phone's
+// on its side has room for Forward and Reload.
 BOOL IsWide(CGFloat width) {
   return width >= 600;
 }
 
+BOOL HasRoomForForward(CGFloat width) {
+  return width >= 460;
+}
+
 CGFloat ButtonWidth(CGFloat width) {
-  return IsWide(width) ? 48 : 44;
+  return IsWide(width) ? 40 : 41;
 }
 
 NSString* SpecOf(const GURL& url) {
@@ -190,26 +215,69 @@ NSString* DisplayURL(NSString* url) {
              ?: text;
 }
 
-// The address bar's text: an address (with a scheme, or a word with a dot
-// and no space), else a search of the chosen engine.
-BOOL LooksLikeAddress(NSString* text) {
-  if ([text rangeOfString:@" "].location != NSNotFound) {
-    return NO;
-  }
-  GURL url(base::SysNSStringToUTF8(text));
-  if (url.is_valid() && url.has_scheme() &&
-      [text rangeOfString:@":"].location != NSNotFound &&
-      (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile() ||
-       url.SchemeIs("about") || url.SchemeIs("data"))) {
-    return YES;
-  }
-  return [text rangeOfString:@"."].location != NSNotFound ||
-         [text hasPrefix:@"localhost"];
+// The address bar's text without what is before and after it.
+NSString* Trimmed(NSString* text) {
+  return [text
+      stringByTrimmingCharactersInSet:[NSCharacterSet
+                                          whitespaceAndNewlineCharacterSet]];
 }
 
+// Whether |text| of the address bar is an address, much as Chrome tells it from
+// words to search for. One with a scheme is; else it is one word whose server
+// has an ending that there is ("node.js" has none), or is four numbers, or one
+// of the network at home. (Two words never are, nor is a mail address.)
+BOOL LooksLikeAddress(NSString* text) {
+  text = Trimmed(text);
+  if (!text.length) {
+    return NO;
+  }
+  const BOOL words =
+      [text rangeOfCharacterFromSet:[NSCharacterSet
+                                        whitespaceAndNewlineCharacterSet]]
+          .location != NSNotFound;
+  const std::string spec = base::SysNSStringToUTF8(text);
+  const GURL url(spec);
+  if ([text rangeOfString:@"://"].location != NSNotFound) {
+    return url.is_valid() && (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile());
+  }
+  if (words) {
+    return NO;
+  }
+  if (url.is_valid() && (url.SchemeIs("about") || url.SchemeIs("data"))) {
+    return YES;
+  }
+  const std::string server = spec.substr(0, spec.find_first_of("/?#"));
+  const GURL http("http://" + spec);
+  if (!http.is_valid() || !http.has_host() ||
+      server.find('@') != std::string::npos) {
+    return NO;
+  }
+  if (http.HostIsIPAddress()) {
+    // ("1.5" and "2026" can be written for one too.)
+    return server[0] == '[' ||
+           std::count(server.begin(), server.end(), '.') == 3;
+  }
+  if (http.has_port()) {
+    return YES;
+  }
+  const std::string_view host = http.host();
+  if (host.find('.') == std::string_view::npos) {
+    return host == "localhost" || spec.back() == '/';
+  }
+  for (std::string_view ending :
+       {".local", ".lan", ".home", ".internal", ".localhost", ".test"}) {
+    if (base::EndsWith(host, ending)) {
+      return YES;
+    }
+  }
+  return net::registry_controlled_domains::HostHasRegistryControlledDomain(
+      host, net::registry_controlled_domains::EXCLUDE_UNKNOWN_REGISTRIES,
+      net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+}
+
+// The address of |text|, else a search of the chosen engine for it.
 GURL URLForText(NSString* text) {
-  text = [text stringByTrimmingCharactersInSet:
-                   [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  text = Trimmed(text);
   if (LooksLikeAddress(text)) {
     GURL url(base::SysNSStringToUTF8(text));
     if (url.is_valid() && url.has_scheme() &&
@@ -228,6 +296,27 @@ GURL URLForText(NSString* text) {
       [[VIStore sharedStore] searchURLForQuery:text]));
 }
 
+// |text| with |part| of it (none: NSNotFound) in |partFont| and |partColor|, on
+// a label. iOS 5's labels have one look for all of their text. (The attributes
+// by the values of their names: the names are iOS 6's.)
+void SetMarkedText(UILabel* label,
+                   NSString* text,
+                   NSRange part,
+                   UIFont* partFont,
+                   UIColor* partColor) {
+  label.text = text;
+  if (part.location == NSNotFound || NSMaxRange(part) > text.length ||
+      ![label respondsToSelector:@selector(setAttributedText:)]) {
+    return;
+  }
+  NSMutableAttributedString* marked = [[NSMutableAttributedString alloc]
+      initWithString:text
+          attributes:@{@"NSFont" : label.font, @"NSColor" : label.textColor}];
+  [marked setAttributes:@{@"NSFont" : partFont, @"NSColor" : partColor}
+                  range:part];
+  label.attributedText = marked;
+}
+
 UIView* PageView(content::Shell* shell) {
   return shell->web_contents()->GetNativeView().Get();
 }
@@ -239,9 +328,35 @@ UIView* PageView(content::Shell* shell) {
 - (void)tabChanged:(VITab*)tab;
 - (void)tabStartedNavigation:(VITab*)tab;
 - (void)tabShowsNewPage:(VITab*)tab;
+- (void)tabHasLoaded:(VITab*)tab;
+- (void)tabIsDrawn:(VITab*)tab;
 @end
 
 namespace {
+
+// How well an icon a page names would do for its site's (VISiteIcons), the more
+// the better. One made for a home screen first (it is large and has a ground of
+// its own), else the one nearest to what is wanted.
+int WorthOf(const blink::mojom::FaviconURL& icon) {
+  constexpr int kWanted = 96;
+  const bool touch = icon.icon_type != blink::mojom::FaviconIconType::kFavicon;
+  int size = 0;
+  for (const gfx::Size& named : icon.icon_sizes) {
+    if (!size || std::abs(named.width() - kWanted) < std::abs(size - kWanted)) {
+      size = named.width();
+    }
+  }
+  if (!size) {
+    // (A drawing has any size; nothing said of a home screen's: a large one.)
+    size = base::EndsWith(icon.icon_url.path(), ".svg") ? kWanted
+           : touch                                      ? 120
+           : icon.is_default_icon                       ? 16
+                                                        : 32;
+  }
+  const int worth =
+      size >= 48 ? 400 - std::min(300, std::abs(size - kWanted)) : size;
+  return touch ? worth + 100 : worth;
+}
 
 // A tab's page: its progress, navigations (into the history), title and
 // security; and which pages ask for a site's desktop pages.
@@ -301,6 +416,7 @@ class TabObserver : public content::WebContentsObserver {
     if (VITab* tab = tab_; tab && handle->IsInPrimaryMainFrame() &&
                            handle->HasCommitted() &&
                            !handle->IsSameDocument()) {
+      icons_.clear();
       tab.wideVideo = NO;
       [[VIBrowserController sharedController] tabShowsNewPage:tab];
     }
@@ -323,6 +439,33 @@ class TabObserver : public content::WebContentsObserver {
   }
 
   void DidChangeVisibleSecurityState() override { Changed(); }
+
+  void DidUpdateFaviconURL(
+      content::RenderFrameHost* frame,
+      const std::vector<blink::mojom::FaviconURLPtr>& candidates) override {
+    if (!frame->IsInPrimaryMainFrame()) {
+      return;
+    }
+    std::vector<std::pair<int, GURL>> icons;
+    for (const auto& icon : candidates) {
+      if (icon->icon_url.SchemeIsHTTPOrHTTPS() ||
+          icon->icon_url.SchemeIs("data")) {
+        icons.emplace_back(WorthOf(*icon), icon->icon_url);
+      }
+    }
+    std::ranges::stable_sort(
+        icons, [](const auto& a, const auto& b) { return a.first > b.first; });
+    icons_.clear();
+    for (const auto& [worth, url] : icons) {
+      icons_.push_back(url);
+    }
+  }
+
+  // The page's icons, the best first.
+  const std::vector<GURL>& icons() const { return icons_; }
+
+  // Nobody has touched the page since it was asked for.
+  bool untouched() const { return touched_ < asked_; }
 
   // An error page's buttons (vi_error_page.h): only an error page of the
   // tab's main frame is listened to, and a certificate's exception is only
@@ -374,12 +517,18 @@ class TabObserver : public content::WebContentsObserver {
       loading_ = base::TimeTicks();
     }
     Changed();
+    if (VITab* tab = tab_) {
+      [[VIBrowserController sharedController] tabHasLoaded:tab];
+    }
   }
 
   void DidFirstVisuallyNonEmptyPaint() override {
     if (!loading_.is_null()) {
       LOG(WARNING) << "vi: the page is first drawn " << SinceMs(loading_)
                    << " ms after it was asked for" << GivenWay();
+    }
+    if (VITab* tab = tab_) {
+      [[VIBrowserController sharedController] tabIsDrawn:tab];
     }
   }
 
@@ -466,6 +615,7 @@ class TabObserver : public content::WebContentsObserver {
   unsigned given_way_ = 0;
   // The navigation that the page in front is being left for, if any.
   int64_t leaving_ = 0;
+  std::vector<GURL> icons_;
 };
 
 }  // namespace
@@ -484,6 +634,7 @@ class TabObserver : public content::WebContentsObserver {
 @synthesize canGoBack = _canGoBack;
 @synthesize canGoForward = _canGoForward;
 @synthesize secure = _secure;
+@synthesize badCertificate = _badCertificate;
 @synthesize progress = _progress;
 @synthesize lastShown = _lastShown;
 
@@ -512,209 +663,39 @@ class TabObserver : public content::WebContentsObserver {
   _observer.reset();
 }
 
+- (std::vector<GURL>)icons {
+  return _observer ? _observer->icons() : std::vector<GURL>();
+}
+
+- (BOOL)isUntouched {
+  return _observer && _observer->untouched();
+}
+
 @end
 
-// --- The tab count button ---------------------------------------------------
+// --- A suggestion -----------------------------------------------------------
 
-// The number of tabs in a rounded square, as Chrome for Android's tab
-// switcher button (":D" for a hundred and more, as its).
-@interface VITabCountButton : UIButton
-@property(nonatomic, assign) NSUInteger count;
-@property(nonatomic, strong) UIColor* color;
+// Its icon, what it is and, smaller under that, its address, where Chrome has
+// them.
+@interface VISuggestionCell : UITableViewCell
 @end
 
-@implementation VITabCountButton {
-  UIView* _box;
-  UILabel* _number;
-}
-
-@synthesize count = _count;
-@synthesize color = _color;
-
-- (instancetype)initWithFrame:(CGRect)frame {
-  if ((self = [super initWithFrame:frame])) {
-    _box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 19, 19)];
-    _box.layer.borderWidth = 2;
-    _box.layer.cornerRadius = 4;
-    _box.userInteractionEnabled = NO;
-    [self addSubview:_box];
-    _number = [[UILabel alloc] initWithFrame:_box.bounds];
-    _number.backgroundColor = [UIColor clearColor];
-    _number.textAlignment = NSTextAlignmentCenter;
-    _number.adjustsFontSizeToFitWidth = YES;
-    [_box addSubview:_number];
-  }
-  return self;
-}
-
-- (void)setCount:(NSUInteger)count {
-  _count = count;
-  _number.text = count >= 100
-                     ? @":D"
-                     : [NSString stringWithFormat:@"%lu",
-                                                  (unsigned long)count];
-  _number.font = [UIFont boldSystemFontOfSize:count >= 10 ? 10 : 12];
-}
-
-- (void)setColor:(UIColor*)color {
-  _color = color;
-  _box.layer.borderColor = color.CGColor;
-  _number.textColor = color;
-}
+@implementation VISuggestionCell
 
 - (void)layoutSubviews {
   [super layoutSubviews];
-  _box.center = CGPointMake(floor(self.bounds.size.width / 2),
-                            floor(self.bounds.size.height / 2));
-}
-
-@end
-
-// --- The new tab page -------------------------------------------------------
-
-// Venetium's name, a search box (the address bar's, focused) and the sites
-// visited most, as Chrome for Android's new tab page has Google's.
-@interface VINewTabPage : UIScrollView
-- (instancetype)initWithBrowser:(VIBrowserController*)browser;
-- (void)reload;
-@end
-
-@interface VIBrowserController (NewTabPage)
-- (void)focusAddressBar;
-@end
-
-@implementation VINewTabPage {
-  __weak VIBrowserController* _browser;
-  UILabel* _logo;
-  UIButton* _search;
-  UIImageView* _searchIcon;
-  UILabel* _searchText;
-  NSMutableArray* _tiles;
-  NSArray* _pages;
-}
-
-- (instancetype)initWithBrowser:(VIBrowserController*)browser {
-  if ((self = [super initWithFrame:CGRectZero])) {
-    _browser = browser;
-    self.alwaysBounceVertical = YES;
-    _logo = [[UILabel alloc] init];
-    _logo.text = @"Venetium";
-    _logo.font = [UIFont fontWithName:@"HelveticaNeue-Light" size:44]
-                     ?: [UIFont systemFontOfSize:44];
-    _logo.textAlignment = NSTextAlignmentCenter;
-    _logo.backgroundColor = [UIColor clearColor];
-    [self addSubview:_logo];
-    _search = [UIButton buttonWithType:UIButtonTypeCustom];
-    _search.layer.cornerRadius = 23;
-    [_search addTarget:self
-                  action:@selector(searchTapped)
-        forControlEvents:UIControlEventTouchUpInside];
-    _searchIcon = [[UIImageView alloc] init];
-    [_search addSubview:_searchIcon];
-    _searchText = [[UILabel alloc] init];
-    _searchText.font = [UIFont systemFontOfSize:16];
-    _searchText.backgroundColor = [UIColor clearColor];
-    [_search addSubview:_searchText];
-    [self addSubview:_search];
-    _tiles = [NSMutableArray array];
+  constexpr CGFloat kIcon = 16;
+  constexpr CGFloat kLeft = 42;
+  const CGSize size = self.contentView.bounds.size;
+  const CGFloat width = MAX(0, size.width - kLeft - 10);
+  const CGFloat middle = floor(size.height / 2);
+  self.imageView.frame = CGRectMake(13, middle - kIcon / 2, kIcon, kIcon);
+  if (self.detailTextLabel.text.length) {
+    self.textLabel.frame = CGRectMake(kLeft, middle - 20, width, 22);
+    self.detailTextLabel.frame = CGRectMake(kLeft, middle + 2, width, 16);
+  } else {
+    self.textLabel.frame = CGRectMake(kLeft, 0, width, size.height);
   }
-  return self;
-}
-
-- (void)searchTapped {
-  [_browser focusAddressBar];
-}
-
-// A tile's tag is its page's index; its labels' tags are these (not 1 and
-// 2: viewWithTag: finds the tile itself first, the tiles of pages 1 and 2
-// then took their labels' frames).
-constexpr NSInteger kTileLetterTag = 1001;
-constexpr NSInteger kTileNameTag = 1002;
-
-- (void)tileTapped:(UIButton*)tile {
-  VIPage* page = [_pages objectAtIndex:tile.tag];
-  [_browser navigateToText:page.url];
-}
-
-- (void)reload {
-  VIPalette* palette = [VIPalette current];
-  self.backgroundColor = palette.toolbar;
-  _logo.textColor = palette.text;
-  _search.backgroundColor = palette.field;
-  _searchIcon.image = VIIconImage(VIIconSearch, 20, palette.icon);
-  _searchText.text = L(@"Search or type web address");
-  _searchText.textColor = palette.secondaryText;
-  for (UIView* tile in _tiles) {
-    [tile removeFromSuperview];
-  }
-  [_tiles removeAllObjects];
-  _pages = [[VIStore sharedStore] mostVisited:8];
-  for (NSUInteger i = 0; i < _pages.count; ++i) {
-    VIPage* page = [_pages objectAtIndex:i];
-    // (The site's letter: not www.'s or a mobile site's m.)
-    NSString* host = [[NSURL URLWithString:page.url] host] ?: page.url;
-    for (NSString* prefix in @[ @"www.", @"m." ]) {
-      if ([host hasPrefix:prefix]) {
-        host = [host substringFromIndex:prefix.length];
-      }
-    }
-    UIButton* tile = [UIButton buttonWithType:UIButtonTypeCustom];
-    tile.tag = i;
-    [tile addTarget:self
-                  action:@selector(tileTapped:)
-        forControlEvents:UIControlEventTouchUpInside];
-    UILabel* letter = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 48, 48)];
-    letter.tag = kTileLetterTag;
-    letter.text = host.length ? [[host substringToIndex:1] uppercaseString]
-                              : @"?";
-    letter.font = [UIFont boldSystemFontOfSize:20];
-    letter.textAlignment = NSTextAlignmentCenter;
-    letter.textColor = palette.accent;
-    letter.backgroundColor = palette.field;
-    letter.layer.cornerRadius = 24;
-    letter.clipsToBounds = YES;
-    letter.userInteractionEnabled = NO;
-    [tile addSubview:letter];
-    UILabel* name = [[UILabel alloc] init];
-    name.tag = kTileNameTag;
-    name.text = page.title.length ? page.title : host;
-    name.font = [UIFont systemFontOfSize:12];
-    name.textAlignment = NSTextAlignmentCenter;
-    name.textColor = palette.text;
-    name.backgroundColor = [UIColor clearColor];
-    name.userInteractionEnabled = NO;
-    [tile addSubview:name];
-    [self addSubview:tile];
-    [_tiles addObject:tile];
-  }
-  [self setNeedsLayout];
-}
-
-- (void)layoutSubviews {
-  [super layoutSubviews];
-  CGFloat width = self.bounds.size.width;
-  CGFloat column = MIN(width - 32, 560);
-  CGFloat left = floor((width - column) / 2);
-  CGFloat y = IsWide(width) ? 96 : 48;
-  _logo.frame = CGRectMake(left, y, column, 56);
-  y += 56 + 28;
-  _search.frame = CGRectMake(left, y, column, 46);
-  _searchIcon.frame = CGRectMake(16, 13, 20, 20);
-  _searchText.frame = CGRectMake(48, 0, column - 60, 46);
-  y += 46 + 32;
-  const NSUInteger perRow = 4;
-  CGFloat tileWidth = floor(column / perRow);
-  for (NSUInteger i = 0; i < _tiles.count; ++i) {
-    UIButton* tile = [_tiles objectAtIndex:i];
-    tile.frame = CGRectMake(left + (i % perRow) * tileWidth,
-                            y + (i / perRow) * 96, tileWidth, 88);
-    [tile viewWithTag:kTileLetterTag].frame =
-        CGRectMake(floor((tileWidth - 48) / 2), 4, 48, 48);
-    [tile viewWithTag:kTileNameTag].frame =
-        CGRectMake(4, 58, tileWidth - 8, 20);
-  }
-  NSUInteger rows = (_tiles.count + perRow - 1) / perRow;
-  self.contentSize = CGSizeMake(width, y + rows * 96 + 24);
 }
 
 @end
@@ -755,28 +736,44 @@ CGFloat VIStatusBarInset(UIView* view) {
   GURL _pendingURL;
   BOOL _saveScheduled;
 
+  // The toolbar, with the tabs over it where the window is an iPad's.
   UIView* _toolbar;
-  // The status bar's strip over a toolbar that slides up beneath it.
-  UIView* _strip;
-  UIView* _divider;
+  UIImageView* _toolbarGround;
+  VITabStrip* _tabStrip;
+  // The status bar's strip, where the window has it: over a toolbar that slides
+  // up beneath it.
+  UIView* _statusStrip;
   UIView* _progress;
   UIButton* _back;
   UIButton* _forward;
   UIButton* _reload;
   UIButton* _home;
-  UIButton* _newTab;
   UIButton* _menu;
+  UIButton* _tabsButton;
   UIButton* _cancel;
-  VITabCountButton* _tabsButton;
   UIView* _field;
+  UIImageView* _fieldGround;
   UIImageView* _fieldIcon;
+  UIButton* _star;
   UITextField* _address;
+  // The address as one reads it, over the field that one types in, and what it
+  // was made of.
+  UILabel* _addressLabel;
+  NSString* _addressShown;
   UIView* _content;
   VINewTabPage* _ntp;
   // (Until it is loaded again.)
   __weak VITab* _closedForMemory;
+  // Over the page while one types: a tap there ends it. And the suggestions in
+  // their box.
+  UIControl* _shade;
+  UIView* _suggestionBox;
   UITableView* _suggestions;
   NSArray* _suggestionItems;
+  // One has typed since the field was tapped; and the keyboard alone goes, not
+  // what is typed.
+  BOOL _typed;
+  BOOL _keyboardPutAway;
   // The servers connected to since the typing began, or the app came back.
   NSMutableSet* _connectedAhead;
   // When the app went to the background (0: not yet).
@@ -787,7 +784,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   UITextField* _findText;
   UILabel* _findCount;
   int _findRequest;
-  VITabGrid* _grid;
+  UIImageView* _findGround;
+  UIImageView* _findField;
+  VITabStack* _stack;
   UIView* _notice;
   UILabel* _noticeText;
 
@@ -874,10 +873,10 @@ CGFloat VIStatusBarInset(UIView* view) {
 
 // --- Views ------------------------------------------------------------------
 
-- (UIButton*)iconButton:(VIIcon)icon action:(SEL)action {
+- (UIButton*)iconButton:(VIIcon)icon action:(SEL)action name:(NSString*)name {
   UIButton* button = [UIButton buttonWithType:UIButtonTypeCustom];
   button.tag = icon;
-  button.showsTouchWhenHighlighted = YES;
+  button.accessibilityLabel = name;
   [button addTarget:self
                 action:action
       forControlEvents:UIControlEventTouchUpInside];
@@ -887,10 +886,18 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)paintButton:(UIButton*)button {
   VIPalette* palette = [VIPalette current];
   VIIcon icon = static_cast<VIIcon>(button.tag);
-  [button setImage:VIIconImage(icon, kIconSize, palette.icon)
-          forState:UIControlStateNormal];
-  [button setImage:VIIconImage(icon, kIconSize, palette.disabledIcon)
+  [button
+      setImage:VIBarIconImage(icon, kIconSize, palette.icon, palette.iconLight)
+      forState:UIControlStateNormal];
+  [button setImage:VIBarIconImage(icon, kIconSize, palette.disabledIcon,
+                                  palette.iconLight)
           forState:UIControlStateDisabled];
+  [button setBackgroundImage:VIPressedImage()
+                    forState:UIControlStateHighlighted];
+}
+
+- (NSArray*)toolbarButtons {
+  return @[ _back, _forward, _reload, _home, _menu, _tabsButton, _cancel ];
 }
 
 - (void)loadView {
@@ -907,37 +914,85 @@ CGFloat VIStatusBarInset(UIView* view) {
   _ntp.hidden = YES;
   [_content addSubview:_ntp];
 
+  _shade = [[UIControl alloc] init];
+  _shade.backgroundColor = [UIColor blackColor];
+  _shade.alpha = 0;
+  _shade.hidden = YES;
+  [_shade addTarget:self
+                action:@selector(cancelEditing)
+      forControlEvents:UIControlEventTouchDown];
+  [root addSubview:_shade];
+  _suggestionBox = [[UIView alloc] init];
+  _suggestionBox.hidden = YES;
+  _suggestionBox.layer.shadowColor = [UIColor blackColor].CGColor;
+  _suggestionBox.layer.shadowOpacity = 0.5;
+  _suggestionBox.layer.shadowRadius = 5;
+  _suggestionBox.layer.shadowOffset = CGSizeMake(0, 2);
+  _suggestions = [[UITableView alloc] initWithFrame:CGRectZero
+                                              style:UITableViewStylePlain];
+  _suggestions.dataSource = self;
+  _suggestions.delegate = self;
+  _suggestions.rowHeight = VIIsPad() ? 56 : 50;
+  if ([_suggestions respondsToSelector:@selector(setSeparatorInset:)]) {
+    _suggestions.separatorInset = UIEdgeInsetsZero;
+  }
+  // (No separators under the last suggestion.)
+  _suggestions.tableFooterView = [[UIView alloc] init];
+  _suggestions.autoresizingMask =
+      UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [_suggestionBox addSubview:_suggestions];
+  [root addSubview:_suggestionBox];
+
   _toolbar = [[UIView alloc] init];
   [root addSubview:_toolbar];
-  _strip = [[UIView alloc] init];
-  [root addSubview:_strip];
-  _back = [self iconButton:VIIconBack action:@selector(goBack)];
-  _forward = [self iconButton:VIIconForward action:@selector(goForward)];
-  _reload = [self iconButton:VIIconReload action:@selector(reloadOrStop)];
-  _home = [self iconButton:VIIconHome action:@selector(goHome)];
-  _newTab = [self iconButton:VIIconPlus action:@selector(newTab)];
-  _menu = [self iconButton:VIIconMenu action:@selector(showMenu)];
-  _cancel = [self iconButton:VIIconBack action:@selector(cancelEditing)];
-  _tabsButton = [[VITabCountButton alloc] initWithFrame:CGRectZero];
-  _tabsButton.showsTouchWhenHighlighted = YES;
-  _tabsButton.backgroundColor = [UIColor clearColor];
+  _toolbarGround = [[UIImageView alloc] init];
+  [_toolbar addSubview:_toolbarGround];
+  _tabStrip = [[VITabStrip alloc] initWithBrowser:self];
+  _tabStrip.hidden = YES;
+  [_toolbar addSubview:_tabStrip];
+  _statusStrip = [[UIView alloc] init];
+  [root addSubview:_statusStrip];
+  _back = [self iconButton:VIIconBack action:@selector(goBack) name:L(@"Back")];
+  _forward = [self iconButton:VIIconForward
+                       action:@selector(goForward)
+                         name:L(@"Forward")];
+  _reload = [self iconButton:VIIconReload
+                      action:@selector(reloadOrStop)
+                        name:L(@"Reload")];
+  _home = [self iconButton:VIIconHome
+                    action:@selector(goHome)
+                      name:L(@"Home page")];
+  _menu = [self iconButton:VIIconMenu
+                    action:@selector(showMenu)
+                      name:L(@"Menu")];
+  _tabsButton = [UIButton buttonWithType:UIButtonTypeCustom];
   [_tabsButton addTarget:self
                   action:@selector(showTabSwitcher)
         forControlEvents:UIControlEventTouchUpInside];
-  for (UIView* button in @[ _back, _forward, _reload, _home, _newTab,
-                            _tabsButton, _menu, _cancel ]) {
+  _cancel = [UIButton buttonWithType:UIButtonTypeCustom];
+  _cancel.titleLabel.font = [UIFont boldSystemFontOfSize:14];
+  [_cancel addTarget:self
+                action:@selector(cancelEditing)
+      forControlEvents:UIControlEventTouchUpInside];
+  for (UIView* button in [self toolbarButtons]) {
     [_toolbar addSubview:button];
   }
 
   _field = [[UIView alloc] init];
+  _fieldGround = [[UIImageView alloc] init];
+  [_field addSubview:_fieldGround];
   _fieldIcon = [[UIImageView alloc] init];
   [_field addSubview:_fieldIcon];
   _address = [[UITextField alloc] init];
-  _address.font = [UIFont systemFontOfSize:16];
-  _address.keyboardType = UIKeyboardTypeURL;
+  // The usual keyboard, for what is typed here is as often words to search for:
+  // UIKit's for addresses has no space bar. What an address needs is in a row
+  // over it (vi_keyboard_row.mm).
+  _address.keyboardType = UIKeyboardTypeDefault;
   _address.returnKeyType = UIReturnKeyGo;
+  _address.enablesReturnKeyAutomatically = YES;
   _address.autocapitalizationType = UITextAutocapitalizationTypeNone;
   _address.autocorrectionType = UITextAutocorrectionTypeNo;
+  _address.spellCheckingType = UITextSpellCheckingTypeNo;
   _address.clearButtonMode = UITextFieldViewModeWhileEditing;
   _address.contentVerticalAlignment =
       UIControlContentVerticalAlignmentCenter;
@@ -946,22 +1001,20 @@ CGFloat VIStatusBarInset(UIView* view) {
                 action:@selector(addressTyped)
       forControlEvents:UIControlEventEditingChanged];
   [_field addSubview:_address];
+  _addressLabel = [[UILabel alloc] init];
+  _addressLabel.backgroundColor = [UIColor clearColor];
+  _addressLabel.userInteractionEnabled = NO;
+  [_field addSubview:_addressLabel];
+  _star = [UIButton buttonWithType:UIButtonTypeCustom];
+  _star.accessibilityLabel = L(@"Bookmarks");
+  [_star addTarget:self
+                action:@selector(toggleBookmark)
+      forControlEvents:UIControlEventTouchUpInside];
+  [_field addSubview:_star];
   [_toolbar addSubview:_field];
 
   _progress = [[UIView alloc] init];
   [_toolbar addSubview:_progress];
-  _divider = [[UIView alloc] init];
-  [_toolbar addSubview:_divider];
-
-  _suggestions = [[UITableView alloc] initWithFrame:CGRectZero
-                                              style:UITableViewStylePlain];
-  _suggestions.dataSource = self;
-  _suggestions.delegate = self;
-  _suggestions.rowHeight = 56;
-  // (No separators under the last suggestion.)
-  _suggestions.tableFooterView = [[UIView alloc] init];
-  _suggestions.hidden = YES;
-  [root addSubview:_suggestions];
 
   [self buildFindBar];
   [root addSubview:_findBar];
@@ -985,6 +1038,10 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)buildFindBar {
   _findBar = [[UIView alloc] init];
   _findBar.hidden = YES;
+  _findGround = [[UIImageView alloc] init];
+  [_findBar addSubview:_findGround];
+  _findField = [[UIImageView alloc] init];
+  [_findBar addSubview:_findField];
   _findText = [[UITextField alloc] init];
   _findText.font = [UIFont systemFontOfSize:16];
   _findText.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -1002,9 +1059,15 @@ CGFloat VIStatusBarInset(UIView* view) {
   _findCount.textAlignment = NSTextAlignmentRight;
   _findCount.backgroundColor = [UIColor clearColor];
   [_findBar addSubview:_findCount];
-  [_findBar addSubview:[self iconButton:VIIconUp action:@selector(findPrevious)]];
-  [_findBar addSubview:[self iconButton:VIIconDown action:@selector(findNext)]];
-  [_findBar addSubview:[self iconButton:VIIconClose action:@selector(hideFindBar)]];
+  [_findBar addSubview:[self iconButton:VIIconUp
+                                 action:@selector(findPrevious)
+                                   name:nil]];
+  [_findBar addSubview:[self iconButton:VIIconDown
+                                 action:@selector(findNext)
+                                   name:nil]];
+  [_findBar addSubview:[self iconButton:VIIconClose
+                                 action:@selector(hideFindBar)
+                                   name:L(@"Close")]];
 }
 
 - (void)applyTheme {
@@ -1012,30 +1075,41 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   VIPalette* palette = [VIPalette current];
-  self.view.backgroundColor = palette.toolbar;
-  _toolbar.backgroundColor = palette.toolbar;
-  _divider.backgroundColor = palette.divider;
+  self.view.backgroundColor = palette.frame;
+  _statusStrip.backgroundColor = palette.frame;
   _progress.backgroundColor = palette.accent;
-  for (UIButton* button in @[ _back, _forward, _reload, _home, _newTab, _menu,
-                              _cancel ]) {
+  for (UIButton* button in @[ _back, _forward, _reload, _home, _menu ]) {
     [self paintButton:button];
   }
-  _tabsButton.color = palette.icon;
-  _field.backgroundColor = palette.field;
-  // (The words too: the language may have changed.)
-  _address.placeholder = L(@"Search or type web address");
-  _findText.placeholder = L(@"Find in page");
+  [_tabsButton setBackgroundImage:VIPressedImage()
+                         forState:UIControlStateHighlighted];
+  [_cancel setTitleColor:palette.dark ? palette.text : VIRGB(0x555555)
+                forState:UIControlStateNormal];
+  [_cancel setTitleColor:palette.fieldIcon forState:UIControlStateHighlighted];
+  [_cancel setTitle:L(@"Cancel") forState:UIControlStateNormal];
+  _fieldGround.image = VIFieldImage();
+  _addressShown = nil;
   _address.textColor = palette.text;
+  // (Black before iOS 7 on a phone, as Chrome's was there.)
   _address.keyboardAppearance =
-      palette.dark ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
-  _strip.backgroundColor = palette.toolbar;
-  _content.backgroundColor = palette.toolbar;
+      palette.dark || (!VISystemIsFlat() && !VIIsPad())
+          ? UIKeyboardAppearanceAlert
+          : UIKeyboardAppearanceDefault;
+  __weak VIBrowserController* weakSelf = self;
+  _address.inputAccessoryView = VIKeyboardRow(_address, ^{
+    [weakSelf addressTyped];
+  });
+  // (The words too: the language may have changed.)
+  _findText.placeholder = L(@"Find in page");
+  _content.backgroundColor = palette.page;
+  _suggestionBox.backgroundColor = palette.menu;
   _suggestions.backgroundColor = palette.menu;
   _suggestions.separatorColor = palette.divider;
   [_suggestions reloadData];
-  _findBar.backgroundColor = palette.toolbar;
+  _findField.image = VIFieldImage();
   _findText.textColor = palette.text;
-  _findText.keyboardAppearance = _address.keyboardAppearance;
+  _findText.keyboardAppearance =
+      palette.dark ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
   _findCount.textColor = palette.secondaryText;
   for (UIView* view in _findBar.subviews) {
     if ([view isKindOfClass:[UIButton class]]) {
@@ -1046,21 +1120,21 @@ CGFloat VIStatusBarInset(UIView* view) {
       palette.dark ? [UIColor colorWithWhite:0.22 alpha:0.96]
                    : [UIColor colorWithWhite:0.2 alpha:0.94];
   [_ntp reload];
-  [_grid reload];
+  [_stack reload];
+  [_tabStrip reload];
+  // (White on black, as the window's frame: what iOS 7 has for it is the same.)
+  [[UIApplication sharedApplication]
+      setStatusBarStyle:UIStatusBarStyleBlackOpaque];
   if ([self respondsToSelector:@selector(setNeedsStatusBarAppearanceUpdate)]) {
     [self setNeedsStatusBarAppearanceUpdate];
-  } else {
-    [[UIApplication sharedApplication]
-        setStatusBarStyle:palette.dark ? UIStatusBarStyleBlackOpaque
-                                       : UIStatusBarStyleDefault];
   }
   [self refreshChrome];
+  [self layout];
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
-  // (UIStatusBarStyleLightContent, iOS 7's: 1.)
-  return [VIPalette current].dark ? static_cast<UIStatusBarStyle>(1)
-                                  : UIStatusBarStyleDefault;
+  // (UIStatusBarStyleLightContent, iOS 7's.)
+  return static_cast<UIStatusBarStyle>(1);
 }
 
 - (BOOL)prefersStatusBarHidden {
@@ -1078,6 +1152,22 @@ CGFloat VIStatusBarInset(UIView* view) {
   return !_fullscreen && [VIStore sharedStore].hideToolbarOnScroll;
 }
 
+// How high the tabs over the toolbar are: an iPad's window has them, unless its
+// toolbar is at the bottom, where a button leads to them as on a phone.
+- (CGFloat)stripHeight {
+  if (!VIIsPad() || [VIStore sharedStore].toolbarAtBottom) {
+    return 0;
+  }
+  // (An iPad's screen is wide enough either way up.)
+  return !self.isViewLoaded || IsWide(self.view.bounds.size.width)
+             ? kVITabStripHeight
+             : 0;
+}
+
+- (CGFloat)barsHeight {
+  return [self stripHeight] + kVIToolbarHeight;
+}
+
 // The pages' compositors slide such a toolbar (Shell::SetControlsHeights), so
 // they are told of it: true if they knew otherwise.
 - (BOOL)updateControlsHeights {
@@ -1085,7 +1175,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   static int told_bottom = 0;
   const int height =
       [self toolbarSlides]
-          ? static_cast<int>(kToolbarHeight * [UIScreen mainScreen].scale)
+          ? static_cast<int>([self barsHeight] * [UIScreen mainScreen].scale)
           : 0;
   const BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
   if (told_top == (bottom ? 0 : height) &&
@@ -1098,51 +1188,46 @@ CGFloat VIStatusBarInset(UIView* view) {
   return YES;
 }
 
-// The toolbar at the top (under the status bar from iOS 7 on) or at the
-// bottom ("Address bar at the bottom"), where it rises over the keyboard
-// while one types in it; none in fullscreen. The page takes the room left. If
-// the toolbar slides, the page's view keeps the size it has without one: it
-// goes past the screen's end by as much of a toolbar at the top as shows, and
-// one at the bottom lies over it.
+// The toolbar at the top (under the status bar), with an iPad's tabs over it,
+// or at the bottom ("Address bar at the bottom"), where it rises over the
+// keyboard while one types in it; none in fullscreen. The page takes the room
+// left. If the toolbar slides, the page's view keeps the size it has without
+// one: it goes past the screen's end by as much of a toolbar at the top as
+// shows, and one at the bottom lies over it.
 - (void)layout {
-  CGRect bounds = self.view.bounds;
-  CGFloat width = bounds.size.width;
-  CGFloat height = bounds.size.height;
-  CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
-  BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
-  BOOL slides = [self toolbarSlides];
-  CGFloat hairline = 1 / [UIScreen mainScreen].scale;
-  CGFloat room = _fullscreen ? height : height - inset - kToolbarHeight;
+  const CGRect bounds = self.view.bounds;
+  const CGFloat width = bounds.size.width;
+  const CGFloat height = bounds.size.height;
+  const CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
+  const BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
+  const BOOL slides = [self toolbarSlides];
+  const CGFloat strip = [self stripHeight];
+  const CGFloat room =
+      _fullscreen ? height : height - inset - strip - kVIToolbarHeight;
   const BOOL told = [self updateControlsHeights];
   if (!slides) {
     _toolbarShown = 1;
   }
   _toolbar.hidden = _fullscreen;
-  _strip.hidden = bottom || !slides;
-  _strip.frame = CGRectMake(0, 0, width, MAX(0, inset - kProgressHeight));
-  if (!bottom) {
-    _toolbar.bounds = CGRectMake(0, 0, width, inset + kToolbarHeight);
-    [self layoutToolbarWidth:width top:inset];
-    _divider.frame =
-        CGRectMake(0, inset + kToolbarHeight - hairline, width, hairline);
-    _suggestions.frame =
-        CGRectMake(0, inset + kToolbarHeight, width,
-                   MAX(0, height - inset - kToolbarHeight - _keyboardHeight));
-    _findBar.frame = CGRectMake(0, inset, width, kToolbarHeight);
-  } else {
-    _toolbar.bounds = CGRectMake(0, 0, width, kToolbarHeight);
-    [self layoutToolbarWidth:width top:0];
-    _divider.frame = CGRectMake(0, 0, width, hairline);
-    _suggestions.frame =
-        CGRectMake(0, inset, width,
-                   MAX(0, height - _keyboardHeight - kToolbarHeight - inset));
-    _findBar.frame = CGRectMake(0, height - _keyboardHeight - kToolbarHeight,
-                                width, kToolbarHeight);
-  }
+  _statusStrip.hidden = inset <= 0;
+  _statusStrip.frame = CGRectMake(0, 0, width, inset);
+  // (The toolbar's own row, from its view's top.)
+  const CGFloat top = bottom ? 0 : inset + strip;
+  _toolbar.bounds = CGRectMake(0, 0, width, top + kVIToolbarHeight);
+  _tabStrip.hidden = strip == 0;
+  _tabStrip.frame = CGRectMake(0, inset, width, kVITabStripHeight);
+  _toolbarGround.image = VIToolbarImage(bottom);
+  _toolbarGround.frame = CGRectMake(0, top, width, kVIToolbarHeight);
+  [self layoutToolbarWidth:width top:top];
+  _findBar.frame =
+      CGRectMake(0, bottom ? height - _keyboardHeight - kVIToolbarHeight : top,
+                 width, kVIToolbarHeight);
+  _findGround.image = _toolbarGround.image;
   [self layoutProgress];
   _content.bounds =
       CGRectMake(0, 0, width, MAX(0, slides ? height - inset : room));
   [self placeToolbar];
+  [self layoutSuggestions];
   _ntp.frame = CGRectMake(0, 0, width, MAX(0, room));
   for (UIView* page in _content.subviews) {
     if (page != _ntp && !_pageKeepsSize) {
@@ -1157,11 +1242,11 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self layOutPage];
   }
   [self layoutFindBar];
-  _grid.frame = bounds;
+  _stack.frame = bounds;
   CGFloat noticeWidth = MIN(width - 24, 480);
   CGFloat noticeBottom = height - _keyboardHeight;
   if (bottom && _toolbarShown > 0 && !_fullscreen) {
-    noticeBottom = MIN(noticeBottom, height - kToolbarHeight);
+    noticeBottom = MIN(noticeBottom, height - kVIToolbarHeight);
   }
   _notice.frame = CGRectMake(floor((width - noticeWidth) / 2),
                              noticeBottom - 64, noticeWidth, 48);
@@ -1171,22 +1256,22 @@ CGFloat VIStatusBarInset(UIView* view) {
 // The toolbar where the page's scroll has it, and the page's view with it.
 // (Only moved, a few times in a scroll: nothing is laid out.)
 - (void)placeToolbar {
-  CGRect bounds = self.view.bounds;
-  CGFloat scale = [UIScreen mainScreen].scale;
-  CGFloat away = round(kToolbarHeight * (1 - _toolbarShown) * scale) / scale;
-  CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
+  const CGRect bounds = self.view.bounds;
+  const CGFloat scale = [UIScreen mainScreen].scale;
+  const CGFloat bars = [self barsHeight];
+  const CGFloat away = round(bars * (1 - _toolbarShown) * scale) / scale;
+  const CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
   CGFloat toolbarTop;
   CGFloat contentTop = inset;
   if (![VIStore sharedStore].toolbarAtBottom) {
-    // (Gone, it still colours the status bar's strip.)
     toolbarTop = -away;
     if (!_fullscreen) {
-      contentTop += kToolbarHeight - away;
+      contentTop += bars - away;
     }
   } else if (_editing || _finding) {
-    toolbarTop = bounds.size.height - _keyboardHeight - kToolbarHeight;
+    toolbarTop = bounds.size.height - _keyboardHeight - kVIToolbarHeight;
   } else {
-    toolbarTop = bounds.size.height - kToolbarHeight + away;
+    toolbarTop = bounds.size.height - kVIToolbarHeight + away;
   }
   _toolbar.center = CGPointMake(CGRectGetMidX(bounds),
                                 toolbarTop + _toolbar.bounds.size.height / 2);
@@ -1194,42 +1279,85 @@ CGFloat VIStatusBarInset(UIView* view) {
                                 contentTop + _content.bounds.size.height / 2);
 }
 
+// The buttons Chrome for iOS had on an iPad and on a phone, and the address
+// between them. On a phone it takes the whole bar while one types it.
 - (void)layoutToolbarWidth:(CGFloat)width top:(CGFloat)top {
-  CGFloat buttonWidth = ButtonWidth(width);
+  const BOOL wide = IsWide(width);
+  const BOOL alone = _editing && !wide;
+  const CGFloat buttonWidth = ButtonWidth(width);
   NSArray* left;
   NSArray* right;
-  if (_editing) {
-    left = @[ _cancel ];
-    right = @[];
-  } else if (IsWide(width)) {
-    left = @[ _back, _forward, _reload, _home ];
-    right = @[ _newTab, _tabsButton, _menu ];
+  if (alone) {
+    left = @[];
+    right = @[ _cancel ];
   } else {
-    left = @[ _back, _home ];
-    right = @[ _tabsButton, _menu ];
+    left = wide                       ? @[ _back, _forward, _reload, _home ]
+           : HasRoomForForward(width) ? @[ _back, _forward, _reload ]
+                                      : @[ _back ];
+    right = [self stripHeight] > 0 ? @[ _menu ] : @[ _menu, _tabsButton ];
   }
-  for (UIView* button in @[ _back, _forward, _reload, _home, _newTab,
-                            _tabsButton, _menu, _cancel ]) {
+  for (UIView* button in [self toolbarButtons]) {
     button.hidden =
         ![left containsObject:button] && ![right containsObject:button];
   }
   CGFloat x = 2;
   for (UIView* button in left) {
-    button.frame = CGRectMake(x, top, buttonWidth, kToolbarHeight);
+    button.frame = CGRectMake(x, top, buttonWidth, kVIToolbarHeight);
     x += buttonWidth;
   }
-  CGFloat end = width - 2;
+  CGFloat end = width - (wide ? 0 : 2);
   for (UIView* button in [right reverseObjectEnumerator]) {
-    end -= buttonWidth;
-    button.frame = CGRectMake(end, top, buttonWidth, kToolbarHeight);
+    const CGFloat own = button == _cancel
+                            ? ceil([[_cancel titleForState:UIControlStateNormal]
+                                       sizeWithFont:_cancel.titleLabel.font]
+                                       .width) +
+                                  14
+                            : buttonWidth;
+    end -= own;
+    button.frame = CGRectMake(end, top, own, kVIToolbarHeight);
   }
-  _field.frame = CGRectMake(x + 4, top + (kToolbarHeight - kFieldHeight) / 2,
-                            MAX(0, end - x - 8 - (_editing ? 6 : 0)),
-                            kFieldHeight);
-  _field.layer.cornerRadius = kFieldHeight / 2;
-  _fieldIcon.frame = CGRectMake(12, (kFieldHeight - 18) / 2, 18, 18);
+  x = alone ? 7 : x + 1;
+  end -= alone ? 0 : 2;
+  _field.frame = CGRectMake(x, top + (kVIToolbarHeight - kVIFieldHeight) / 2,
+                            MAX(0, end - x), kVIFieldHeight);
+  _fieldGround.frame = _field.bounds;
+  _fieldIcon.frame = CGRectMake(8, (kVIFieldHeight - 16) / 2, 16, 16);
+  VITab* tab = _selected;
+  _star.hidden = !wide || _editing || tab.ntp || !tab.url.length;
+  _star.frame = CGRectMake(end - x - 34, 0, 34, kVIFieldHeight);
+  const CGFloat text = 30;
+  _address.font = [UIFont systemFontOfSize:wide ? 16 : 15];
+  _addressLabel.font = _address.font;
   _address.frame =
-      CGRectMake(38, 0, _field.bounds.size.width - 38 - 8, kFieldHeight);
+      CGRectMake(text, 0, MAX(0, end - x - text - (_star.hidden ? 5 : 34)),
+                 kVIFieldHeight);
+  _addressLabel.frame = _address.frame;
+  _addressLabel.hidden = _editing;
+}
+
+// The suggestions: under the field and as wide as it on a wide toolbar (over it
+// where the toolbar is at the bottom), and no higher than they are; else all of
+// the room there is beside the keyboard.
+- (void)layoutSuggestions {
+  const CGRect bounds = self.view.bounds;
+  const BOOL bottom = [VIStore sharedStore].toolbarAtBottom;
+  const CGFloat inset = _fullscreen ? 0 : VIStatusBarInset(self.view);
+  const CGFloat top = inset + (bottom ? 0 : [self barsHeight]);
+  const CGFloat end =
+      bounds.size.height - _keyboardHeight - (bottom ? kVIToolbarHeight : 0);
+  _shade.frame =
+      CGRectMake(0, top, bounds.size.width, MAX(0, bounds.size.height - top));
+  CGRect box = CGRectMake(0, top, bounds.size.width, MAX(0, end - top));
+  if (IsWide(bounds.size.width)) {
+    const CGFloat height = MIN(MAX(0, end - top - 10),
+                               _suggestionItems.count * _suggestions.rowHeight);
+    box = CGRectMake(_field.frame.origin.x, bottom ? end - height : top,
+                     _field.frame.size.width, height);
+  }
+  _suggestionBox.frame = box;
+  _suggestionBox.layer.shadowPath =
+      [UIBezierPath bezierPathWithRect:_suggestionBox.bounds].CGPath;
+  _suggestionBox.hidden = !_editing || !_suggestionItems.count;
 }
 
 - (void)layoutProgress {
@@ -1246,8 +1374,9 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)layoutFindBar {
-  CGFloat width = _findBar.bounds.size.width;
-  CGFloat buttonWidth = ButtonWidth(width);
+  const CGFloat width = _findBar.bounds.size.width;
+  const CGFloat buttonWidth = ButtonWidth(width);
+  _findGround.frame = _findBar.bounds;
   NSMutableArray* buttons = [NSMutableArray array];
   for (UIView* view in _findBar.subviews) {
     if ([view isKindOfClass:[UIButton class]]) {
@@ -1257,10 +1386,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   CGFloat end = width - 2;
   for (UIView* button in [buttons reverseObjectEnumerator]) {
     end -= buttonWidth;
-    button.frame = CGRectMake(end, 0, buttonWidth, kToolbarHeight);
+    button.frame = CGRectMake(end, 0, buttonWidth, kVIToolbarHeight);
   }
-  _findCount.frame = CGRectMake(end - 64, 0, 60, kToolbarHeight);
-  _findText.frame = CGRectMake(16, 0, end - 64 - 20, kToolbarHeight);
+  const CGFloat y = (kVIToolbarHeight - kVIFieldHeight) / 2;
+  _findField.frame = CGRectMake(7, y, MAX(0, end - 7 - 3), kVIFieldHeight);
+  _findCount.frame = CGRectMake(end - 74, y, 64, kVIFieldHeight);
+  _findText.frame = CGRectMake(16, y, MAX(0, end - 78 - 16), kVIFieldHeight);
 }
 
 // Every orientation the app has (Info.plist's), or those a fullscreen page
@@ -1407,13 +1538,19 @@ CGFloat VIStatusBarInset(UIView* view) {
 
 // --- The tabs' state in the toolbar -----------------------------------------
 
-- (void)refreshTab:(VITab*)tab {
+// YES if what its tab over the toolbar says has changed.
+- (BOOL)refreshTab:(VITab*)tab {
   if (!tab.shell) {
-    return;
+    return NO;
   }
   content::WebContents* contents = tab.shell->web_contents();
-  tab.url = SpecOf(contents->GetVisibleURL());
-  tab.title = base::SysUTF16ToNSString(contents->GetTitle());
+  NSString* url = SpecOf(contents->GetVisibleURL());
+  NSString* title = base::SysUTF16ToNSString(contents->GetTitle());
+  const BOOL changed = ![tab.url isEqualToString:url] ||
+                       ![tab.title isEqualToString:title] ||
+                       tab.loading != contents->IsLoading();
+  tab.url = url;
+  tab.title = title;
   tab.loading = contents->IsLoading();
   tab.canGoBack = contents->GetController().CanGoBack();
   tab.canGoForward = contents->GetController().CanGoForward();
@@ -1421,11 +1558,14 @@ CGFloat VIStatusBarInset(UIView* view) {
   // error only: not while another address loads, not for an error page.
   content::NavigationController& controller = contents->GetController();
   content::NavigationEntry* entry = controller.GetLastCommittedEntry();
-  tab.secure = entry && entry == controller.GetVisibleEntry() &&
-               entry->GetPageType() == content::PAGE_TYPE_NORMAL &&
-               entry->GetURL().SchemeIsCryptographic() &&
-               entry->GetSSL().certificate &&
-               !net::IsCertStatusError(entry->GetSSL().cert_status);
+  const BOOL signedPage = entry && entry == controller.GetVisibleEntry() &&
+                          entry->GetPageType() == content::PAGE_TYPE_NORMAL &&
+                          entry->GetURL().SchemeIsCryptographic() &&
+                          entry->GetSSL().certificate;
+  tab.badCertificate =
+      signedPage && net::IsCertStatusError(entry->GetSSL().cert_status);
+  tab.secure = signedPage && !tab.badCertificate;
+  return changed;
 }
 
 - (BOOL)canGoBackIn:(VITab*)tab {
@@ -1441,29 +1581,83 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   VITab* tab = _selected;
-  VIPalette* palette = [VIPalette current];
-  if (!_editing) {
-    _address.text = tab.ntp ? @"" : DisplayURL(tab.url ?: @"");
-  }
-  VIIcon icon = VIIconSearch;
-  if (!_editing && !tab.ntp && tab.url.length &&
-      ![tab.url isEqualToString:@"about:blank"]) {
-    icon = tab.secure ? VIIconLock : VIIconInfo;
-  }
-  _fieldIcon.image = VIIconImage(icon, 18, palette.icon);
+  [self refreshAddress];
   _back.enabled = [self canGoBackIn:tab];
   _forward.enabled = tab.ntp ? tab.shell != nullptr : tab.canGoForward;
-  _reload.tag = tab.loading && !tab.ntp ? VIIconClose : VIIconReload;
-  [self paintButton:_reload];
+  const VIIcon reload = tab.loading && !tab.ntp ? VIIconClose : VIIconReload;
+  if (_reload.tag != reload) {
+    _reload.tag = reload;
+    [self paintButton:_reload];
+  }
   _reload.enabled = !tab.ntp;
-  _tabsButton.count = _tabs.count;
   [self layoutProgress];
 }
 
+// The address as one reads it: its server dark, the rest paler, with a lock if
+// the page came over a connection that is safe. For a page of the search
+// engine's what was searched for, as Chrome showed it from 2013 on. (The page's
+// progress comes here too, many times: drawn only if it is another one.)
+- (void)refreshAddress {
+  VITab* tab = _selected;
+  VIPalette* palette = [VIPalette current];
+  const BOOL page =
+      !tab.ntp && tab.url.length && ![tab.url isEqualToString:@"about:blank"];
+  const BOOL starred = page && [[VIStore sharedStore] isBookmarked:tab.url];
+  NSString* now = [NSString
+      stringWithFormat:@"%d%d%d%d%d %@", _editing, page, starred, tab.secure,
+                       tab.badCertificate, page ? tab.url : @""];
+  if ([now isEqualToString:_addressShown]) {
+    return;
+  }
+  const BOOL laidOut = _addressShown != nil;
+  _addressShown = now;
+  NSString* query = page && tab.secure
+                        ? [[VIStore sharedStore] searchQueryOfURL:tab.url]
+                        : nil;
+  NSString* text = query ?: page ? DisplayURL(tab.url) : @"";
+  VIIcon icon = VIIconSearch;
+  UIColor* color = palette.fieldIcon;
+  if (page && !query && !_editing) {
+    icon = tab.secure           ? VIIconLock
+           : tab.badCertificate ? VIIconInfo
+                                : VIIconGlobe;
+    color = tab.secure           ? palette.lock
+            : tab.badCertificate ? VIRGB(0xc5362b)
+                                 : palette.fieldIcon;
+  }
+  _fieldIcon.image = VIIconImage(icon, 16, color);
+  _addressLabel.textColor = palette.text;
+  NSRange path = [text rangeOfString:@"/"];
+  if (query || path.location == NSNotFound) {
+    SetMarkedText(_addressLabel, text, NSMakeRange(NSNotFound, 0), nil, nil);
+  } else {
+    path.length = text.length - path.location;
+    SetMarkedText(_addressLabel, text, path, _addressLabel.font,
+                  palette.secondaryText);
+  }
+  if (!_editing) {
+    _address.text = @"";
+    _address.accessibilityValue = text;
+  }
+  _address.placeholder =
+      _editing || !text.length ? L(@"Search or type web address") : nil;
+  [_star setImage:VIIconImage(starred ? VIIconStarFilled : VIIconStar, 18,
+                              starred ? palette.accent : palette.fieldIcon)
+         forState:UIControlStateNormal];
+  // (The star comes and goes with the page.)
+  if (laidOut && _star.hidden == (page && !_editing)) {
+    [self layoutToolbarWidth:self.view.bounds.size.width
+                         top:_toolbar.bounds.size.height - kVIToolbarHeight];
+  }
+}
+
 - (void)tabChanged:(VITab*)tab {
-  [self refreshTab:tab];
+  const BOOL changed = [self refreshTab:tab];
   if (tab == _selected) {
     [self refreshChrome];
+  }
+  if (changed) {
+    [_tabStrip refresh];
   }
   [self saveTabsSoon];
 }
@@ -1471,6 +1665,8 @@ CGFloat VIStatusBarInset(UIView* view) {
 // A tab on its way to a new page: its toolbar shows again.
 - (void)tabStartedNavigation:(VITab*)tab {
   if (tab == _selected) {
+    // (Of the page that is left.)
+    [self keepPictureOf:tab always:NO];
     [self showToolbarAnimated:YES];
   }
 }
@@ -1486,6 +1682,127 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self showToolbarAnimated:YES];
     [self layOutPage];
   }
+}
+
+// A page is there: its site gets its icon, if there is none of it yet, and its
+// tile a picture, if it is one of those that have a tile. A while later, when
+// the page is done with what it does at first.
+- (void)tabHasLoaded:(VITab*)tab {
+  NSString* url = tab.url;
+  VISiteIcons* icons = [VISiteIcons sharedIcons];
+  __weak VITab* weakTab = tab;
+  if ([icons wantsIconOf:url]) {
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW,
+                      static_cast<int64_t>(kIconAfterLoad * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
+          VITab* now = weakTab;
+          if (now.shell && [now.url isEqualToString:url] &&
+              [icons wantsIconOf:url]) {
+            [icons fetchIconOf:url
+                    candidates:[now icons]
+                       through:now.shell->web_contents()];
+          }
+        });
+  }
+  if (![icons wantsPictureOf:url]) {
+    return;
+  }
+  [self after:kPictureAfterLoad
+         with:tab
+           do:^(VITab* now) {
+             [self keepPictureOf:now always:NO];
+             [self after:kPictureOnceMore
+                    with:now
+                      do:^(VITab* later) {
+                        if ([later isUntouched]) {
+                          [self keepPictureOf:later always:YES];
+                        }
+                      }];
+           }];
+}
+
+- (void)tabIsDrawn:(VITab*)tab {
+  if ([[VISiteIcons sharedIcons] wantsPictureOf:tab.url]) {
+    [self after:kPictureAfterDrawing
+           with:tab
+             do:^(VITab* now) {
+               [self keepPictureOf:now always:NO];
+             }];
+  }
+}
+
+// |what| so much later, if |tab| is still in front with the page it has now.
+- (void)after:(NSTimeInterval)seconds
+         with:(VITab*)tab
+           do:(void (^)(VITab* tab))what {
+  NSString* url = tab.url;
+  __weak VITab* weakTab = tab;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                               static_cast<int64_t>(seconds * NSEC_PER_SEC)),
+                 dispatch_get_main_queue(), ^{
+                   VITab* now = weakTab;
+                   if (now && now == self->_selected && !now.ntp &&
+                       [now.url isEqualToString:url]) {
+                     what(now);
+                   }
+                 });
+}
+
+// Whether the site of |url| is one of those with a tile.
+- (BOOL)hasTile:(NSString*)url {
+  const GURL page(base::SysNSStringToUTF8(url));
+  for (VIPage* tile in [[VIStore sharedStore] mostVisited:kTiles]) {
+    if (net::registry_controlled_domains::SameDomainOrHost(
+            page, GURL(base::SysNSStringToUTF8(tile.url)),
+            net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// The page's picture for the tile of its site, if that has one: where there is
+// none yet or an old one, or |always|. One of a page that still loads is for
+// the time being.
+- (void)keepPictureOf:(VITab*)tab always:(BOOL)always {
+  if (!tab.shell || tab.ntp || _fullscreen) {
+    return;
+  }
+  content::WebContents* contents = tab.shell->web_contents();
+  content::NavigationEntry* entry =
+      contents->GetController().GetLastCommittedEntry();
+  if (!entry || entry->GetPageType() != content::PAGE_TYPE_NORMAL) {
+    return;
+  }
+  // (Not the address that the tab may be on its way to.)
+  NSString* url = SpecOf(entry->GetURL());
+  if (!(always || [[VISiteIcons sharedIcons] wantsPictureOf:url]) ||
+      ![self hasTile:url]) {
+    return;
+  }
+  const BOOL loading = contents->IsLoading();
+  const int width = VIIsPad() ? kTileWidth : kPhonesTileWidth;
+  [self copyPageOf:tab
+            pixels:static_cast<int>(width * [UIScreen mainScreen].scale)
+              then:^(UIImage* picture) {
+                [[VISiteIcons sharedIcons] keepPicture:picture
+                                                    of:url
+                                            forNowOnly:loading];
+              }];
+}
+
+- (void)fetchIconsOfSites:(NSArray*)urls {
+  VISiteIcons* icons = [VISiteIcons sharedIcons];
+  if (!_blank || ![icons wantsIconsOfSites:urls]) {
+    return;
+  }
+  // By the blank page: another's own rules may forbid it what is not its. (A
+  // page that has been hidden for 5 minutes is frozen: it is woken for this.)
+  content::WebContents* contents = _blank->web_contents();
+  contents->WasShown();
+  contents->WasHidden();
+  [icons fetchIconsOfSites:urls through:contents];
 }
 
 // --- The tabs ---------------------------------------------------------------
@@ -1606,7 +1923,46 @@ CGFloat VIStatusBarInset(UIView* view) {
   shell->Close();
 }
 
+// The page as it is shown now, |pixels| wide.
+- (void)copyPageOf:(VITab*)tab
+            pixels:(int)pixels
+              then:(void (^)(UIImage* picture))then {
+  if (tab.ntp || !tab.shell) {
+    return;
+  }
+  content::RenderWidgetHostView* view =
+      tab.shell->web_contents()->GetRenderWidgetHostView();
+  if (!view || !view->IsSurfaceAvailableForCopy()) {
+    return;
+  }
+  const gfx::Size size = view->GetViewBounds().size();
+  if (size.IsEmpty()) {
+    return;
+  }
+  const int height =
+      std::max(1, static_cast<int>(static_cast<double>(size.height()) * pixels /
+                                   size.width()));
+  view->CopyFromSurface(
+      gfx::Rect(), gfx::Size(pixels, height), base::TimeDelta(),
+      base::BindOnce(^(const content::CopyFromSurfaceResult& result) {
+        if (!result.has_value() || result->bitmap.drawsNothing()) {
+          return;
+        }
+        base::apple::ScopedCFTypeRef<CGColorSpaceRef> space(
+            CGColorSpaceCreateDeviceRGB());
+        if (UIImage* image = skia::SkBitmapToUIImageWithColorSpace(
+                result->bitmap, 1, space.get())) {
+          then(image);
+        }
+      }));
+}
+
+// A tab's picture for the tab switcher, where there is one. (An iPad's tabs are
+// over its toolbar.)
 - (void)captureThumbnailOf:(VITab*)tab {
+  if ([self stripHeight] > 0 && !_stack) {
+    return;
+  }
   if (tab.ntp || !tab.shell) {
     if (tab.ntp && _ntp.bounds.size.width > 0) {
       CGSize size = _ntp.bounds.size;
@@ -1617,37 +1973,19 @@ CGFloat VIStatusBarInset(UIView* view) {
     }
     return;
   }
-  content::RenderWidgetHostView* view =
-      tab.shell->web_contents()->GetRenderWidgetHostView();
-  if (!view || !view->IsSurfaceAvailableForCopy()) {
-    return;
-  }
-  gfx::Size size = view->GetViewBounds().size();
-  if (size.IsEmpty()) {
-    return;
-  }
-  // (A card's picture: some 300 pixels wide.)
-  int width = 300;
-  int height = std::max(1, static_cast<int>(size.height() * 300.0 /
-                                            size.width()));
   __weak VITab* weakTab = tab;
   __weak VIBrowserController* weakSelf = self;
-  view->CopyFromSurface(
-      gfx::Rect(), gfx::Size(width, height), base::TimeDelta(),
-      base::BindOnce(^(const content::CopyFromSurfaceResult& result) {
-        if (!result.has_value() || result->bitmap.drawsNothing()) {
-          return;
-        }
-        base::apple::ScopedCFTypeRef<CGColorSpaceRef> space(
-            CGColorSpaceCreateDeviceRGB());
-        weakTab.thumbnail = skia::SkBitmapToUIImageWithColorSpace(
-            result->bitmap, 1, space.get());
-        [weakSelf thumbnailsChanged];
-      }));
+  // (A card's picture: some 300 pixels wide.)
+  [self copyPageOf:tab
+            pixels:300
+              then:^(UIImage* picture) {
+                weakTab.thumbnail = picture;
+                [weakSelf thumbnailsChanged];
+              }];
 }
 
 - (void)thumbnailsChanged {
-  [_grid reload];
+  [_stack reload];
 }
 
 - (void)showSelected {
@@ -1659,6 +1997,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (tab.ntp) {
     [_ntp reload];
     [_content bringSubviewToFront:_ntp];
+  } else {
+    [_ntp giveBack];
   }
   if (tab.shell) {
     UIView* page = PageView(tab.shell);
@@ -1686,16 +2026,19 @@ CGFloat VIStatusBarInset(UIView* view) {
     tab.shell->web_contents()->WasShown();
   }
   [self refreshChrome];
+  [_tabStrip refresh];
 }
 
 - (void)selectTab:(VITab*)tab {
   if (!tab) {
     return;
   }
+  [self cancelEditing];
   [self hideTabSwitcher];
   if (tab != _selected) {
     VITab* old = _selected;
     if (old) {
+      [self keepPictureOf:old always:NO];
       [self captureThumbnailOf:old];
       if (old.shell) {
         old.shell->web_contents()->WasHidden();
@@ -1792,8 +2135,14 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)tabsChanged {
-  _tabsButton.count = _tabs.count;
-  [_grid reload];
+  VIPalette* palette = [VIPalette current];
+  [_tabsButton
+      setImage:VITabCountImage(_tabs.count, palette.icon, palette.iconLight)
+      forState:UIControlStateNormal];
+  _tabsButton.accessibilityLabel =
+      [NSString stringWithFormat:L(@"Tabs: %lu"), (unsigned long)_tabs.count];
+  [_stack reload];
+  [_tabStrip reload];
   [self saveTabsSoon];
 }
 
@@ -1993,6 +2342,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)goBack {
+  [self cancelEditing];
   VITab* tab = _selected;
   if (tab.ntp) {
     if ([self canGoBackIn:tab]) {
@@ -2009,6 +2359,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)goForward {
+  [self cancelEditing];
   VITab* tab = _selected;
   if (tab.ntp) {
     if (tab.shell) {
@@ -2023,6 +2374,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)reloadOrStop {
+  [self cancelEditing];
   VITab* tab = _selected;
   if (tab.ntp || !tab.shell) {
     return;
@@ -2035,6 +2387,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)goHome {
+  [self cancelEditing];
   VITab* tab = _selected;
   if (!tab) {
     return;
@@ -2051,6 +2404,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (tab.ntp) {
     return;
   }
+  // (The page as it is left, for its tile.)
+  [self keepPictureOf:tab always:YES];
   tab.ntp = YES;
   [self showSelected];
 }
@@ -2062,27 +2417,39 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)cancelEditing {
-  [_address resignFirstResponder];
+  if (_address.isFirstResponder) {
+    [_address resignFirstResponder];
+  } else if (_editing) {
+    [self endEditing];
+  }
 }
 
 - (void)textFieldDidBeginEditing:(UITextField*)field {
-  if (field != _address) {
+  if (field != _address || _editing) {
     return;
   }
   _editing = YES;
+  _typed = NO;
   [self showToolbarAnimated:YES];
   [_connectedAhead removeAllObjects];
   VITab* tab = _selected;
-  _address.text = tab.ntp || [tab.url isEqualToString:@"about:blank"]
-                      ? @""
-                      : tab.url;
+  // (A search's page: the words, to be changed.)
+  NSString* text =
+      tab.ntp || [tab.url isEqualToString:@"about:blank"] ? @"" : tab.url;
+  if (NSString* query = tab.secure && text.length
+                            ? [[VIStore sharedStore] searchQueryOfURL:text]
+                            : nil) {
+    text = query;
+  }
+  _address.text = text;
+  [self addressChanged];
+  _shade.hidden = NO;
   [UIView animateWithDuration:0.15
                    animations:^{
+                     self->_shade.alpha = 0.5;
                      [self layout];
                    }];
   [self refreshChrome];
-  [self addressChanged];
-  _suggestions.hidden = NO;
   // (Selected once the field has taken the text in.)
   dispatch_async(dispatch_get_main_queue(), ^{
     [self->_address selectAll:nil];
@@ -2090,16 +2457,22 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)textFieldDidEndEditing:(UITextField*)field {
-  if (field != _address) {
-    return;
+  if (field == _address && !_keyboardPutAway) {
+    [self endEditing];
   }
+}
+
+- (void)endEditing {
   _editing = NO;
   [self letToolbarSlide];
-  _suggestions.hidden = YES;
   [UIView animateWithDuration:0.15
-                   animations:^{
-                     [self layout];
-                   }];
+      animations:^{
+        self->_shade.alpha = 0;
+        [self layout];
+      }
+      completion:^(BOOL) {
+        self->_shade.hidden = !self->_editing;
+      }];
   [self refreshChrome];
 }
 
@@ -2108,8 +2481,11 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self findNext];
     return NO;
   }
-  NSString* text = _address.text;
-  [_address resignFirstResponder];
+  NSString* text = Trimmed(_address.text);
+  if (!text.length) {
+    return NO;
+  }
+  [self cancelEditing];
   [self navigateToText:text];
   return NO;
 }
@@ -2144,11 +2520,9 @@ CGFloat VIStatusBarInset(UIView* view) {
 // (An address that is not known yet may be half of another: nothing is done for
 // it.)
 - (void)addressTyped {
+  _typed = YES;
   [self addressChanged];
-  NSString* text = [[_address.text
-      stringByTrimmingCharactersInSet:[NSCharacterSet
-                                          whitespaceAndNewlineCharacterSet]]
-      lowercaseString];
+  NSString* text = [Trimmed(_address.text) lowercaseString];
   if (text.length < 2) {
     return;
   }
@@ -2165,23 +2539,21 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
 }
 
-// A suggestion: {icon, title, detail, and go: an address, or typed: a text;
-// known: it is from the history or the bookmarks}.
+// A suggestion: {icon, or site: an address whose site's icon it has; title;
+// detail; and go: an address, or typed: a text; known: it is from the history
+// or the bookmarks}. Before one types, the sites visited most (which are on the
+// new tab page as tiles, under this).
 - (void)addressChanged {
-  NSString* text = [_address.text
-      stringByTrimmingCharactersInSet:[NSCharacterSet
-                                          whitespaceAndNewlineCharacterSet]];
+  NSString* text = _typed ? Trimmed(_address.text) : @"";
   NSMutableArray* items = [NSMutableArray array];
   if (text.length) {
     NSString* engine = [[VIStore searchEngineNames]
         objectAtIndex:[VIStore sharedStore].searchEngine];
-    NSString* searchDetail =
-        [NSString stringWithFormat:L(@"%@ search"), engine];
     NSDictionary* search = @{
       @"icon" : [NSNumber numberWithInteger:VIIconSearch],
       @"title" : text,
-      @"detail" : searchDetail,
-      @"go" : SpecOf(URLForText(text)),
+      @"detail" : [NSString stringWithFormat:L(@"%@ search"), engine],
+      @"go" : [[VIStore sharedStore] searchURLForQuery:text],
     };
     if (LooksLikeAddress(text)) {
       [items addObject:@{
@@ -2190,39 +2562,26 @@ CGFloat VIStatusBarInset(UIView* view) {
         @"detail" : L(@"Go to address"),
         @"typed" : text,
       }];
-      [items addObject:@{
-        @"icon" : [NSNumber numberWithInteger:VIIconSearch],
-        @"title" : text,
-        @"detail" : searchDetail,
-        @"go" : [[VIStore sharedStore] searchURLForQuery:text],
-      }];
-    } else {
-      [items addObject:search];
     }
-    VIStore* store = [VIStore sharedStore];
-    for (VIPage* page in [store pagesMatching:text limit:6]) {
-      [items addObject:@{
-        @"icon" : [NSNumber numberWithInteger:[store isBookmarked:page.url]
-                                                  ? VIIconStar
-                                                  : VIIconClock],
-        @"title" : [page displayTitle],
-        @"detail" : DisplayURL(page.url),
-        @"go" : page.url,
-        @"known" : @YES,
-      }];
-    }
-  } else {
-    for (VIPage* page in [[VIStore sharedStore] mostVisited:6]) {
-      [items addObject:@{
-        @"icon" : [NSNumber numberWithInteger:VIIconClock],
-        @"title" : [page displayTitle],
-        @"detail" : DisplayURL(page.url),
-        @"go" : page.url,
-      }];
-    }
+    [items addObject:search];
+  }
+  VIStore* store = [VIStore sharedStore];
+  NSArray* pages = text.length     ? [store pagesMatching:text limit:6]
+                   : _selected.ntp ? @[]
+                                   : [store mostVisited:6];
+  for (VIPage* page in pages) {
+    [items addObject:@{
+      @"site" : page.url,
+      @"title" : [page displayTitle],
+      @"detail" : DisplayURL(page.url),
+      @"go" : page.url,
+      @"known" : @YES,
+    }];
   }
   _suggestionItems = items;
   [_suggestions reloadData];
+  [_suggestions setContentOffset:CGPointZero animated:NO];
+  [self layoutSuggestions];
 }
 
 - (NSInteger)tableView:(UITableView*)table
@@ -2235,23 +2594,36 @@ CGFloat VIStatusBarInset(UIView* view) {
   UITableViewCell* cell =
       [table dequeueReusableCellWithIdentifier:@"suggestion"];
   if (!cell) {
-    cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
-                                  reuseIdentifier:@"suggestion"];
+    cell = [[VISuggestionCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+                                   reuseIdentifier:@"suggestion"];
   }
   VIPalette* palette = [VIPalette current];
   NSDictionary* item = [_suggestionItems objectAtIndex:path.row];
+  NSString* site = [item objectForKey:@"site"];
   cell.backgroundColor = palette.menu;
   cell.contentView.backgroundColor = palette.menu;
   cell.textLabel.backgroundColor = [UIColor clearColor];
   cell.detailTextLabel.backgroundColor = [UIColor clearColor];
-  cell.textLabel.text = [item objectForKey:@"title"];
   cell.textLabel.textColor = palette.text;
   cell.textLabel.font = [UIFont systemFontOfSize:16];
-  cell.detailTextLabel.text = [item objectForKey:@"detail"];
-  cell.detailTextLabel.textColor = palette.secondaryText;
-  cell.imageView.image = VIIconImage(
-      static_cast<VIIcon>([[item objectForKey:@"icon"] integerValue]), 20,
-      palette.icon);
+  cell.textLabel.text = [item objectForKey:@"title"];
+  cell.detailTextLabel.font = [UIFont systemFontOfSize:13];
+  cell.detailTextLabel.textColor = site ? palette.link : palette.secondaryText;
+  // (What was typed is bold where it is in an address.)
+  NSString* detail = [item objectForKey:@"detail"];
+  NSString* typed = _typed ? Trimmed(_address.text) : @"";
+  const NSRange found = site && typed.length
+                            ? [detail rangeOfString:typed
+                                            options:NSCaseInsensitiveSearch]
+                            : NSMakeRange(NSNotFound, 0);
+  SetMarkedText(cell.detailTextLabel, detail, found,
+                [UIFont boldSystemFontOfSize:13], palette.link);
+  cell.imageView.image =
+      site
+          ? [[VISiteIcons sharedIcons] iconOf:site size:16]
+          : VIIconImage(
+                static_cast<VIIcon>([[item objectForKey:@"icon"] integerValue]),
+                16, palette.fieldIcon);
   UIView* selection = [[UIView alloc] init];
   selection.backgroundColor = palette.highlight;
   cell.selectedBackgroundView = selection;
@@ -2261,7 +2633,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)tableView:(UITableView*)table didSelectRowAtIndexPath:(NSIndexPath*)path {
   NSDictionary* item = [_suggestionItems objectAtIndex:path.row];
   [table deselectRowAtIndexPath:path animated:NO];
-  [_address resignFirstResponder];
+  [self cancelEditing];
   if (NSString* typed = [item objectForKey:@"typed"]) {
     [self navigateToText:typed];
     return;
@@ -2281,7 +2653,10 @@ CGFloat VIStatusBarInset(UIView* view) {
 
 - (void)scrollViewWillBeginDragging:(UIScrollView*)scrollView {
   if (scrollView == _suggestions) {
+    // The keyboard makes room for them, and what is typed stays.
+    _keyboardPutAway = YES;
     [_address resignFirstResponder];
+    _keyboardPutAway = NO;
   } else if ([self isSelectedPage:scrollView]) {
     _pageDragging = YES;
     _toolbarHeldUntil = 0;
@@ -2492,6 +2867,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 // --- The menu and what it opens ---------------------------------------------
 
 - (void)showMenu {
+  [self cancelEditing];
   [VIMenu showInView:self.view
               anchor:[self.view convertRect:_menu.frame fromView:_toolbar]
              browser:self];
@@ -2538,6 +2914,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     [store addBookmark:tab.url title:tab.title];
     [self showNotice:L(@"Bookmarked")];
   }
+  [self refreshAddress];
 }
 
 - (BOOL)isDesktopSite {
@@ -2744,35 +3121,35 @@ CGFloat VIStatusBarInset(UIView* view) {
 }
 
 - (void)showTabSwitcher {
-  if (_grid) {
+  if (_stack) {
     [self hideTabSwitcher];
     return;
   }
-  [_address resignFirstResponder];
+  [self cancelEditing];
+  _stack = [[VITabStack alloc] initWithBrowser:self];
   [self captureThumbnailOf:_selected];
-  _grid = [[VITabGrid alloc] initWithBrowser:self];
-  _grid.frame = self.view.bounds;
-  _grid.alpha = 0;
-  [self.view addSubview:_grid];
-  [_grid reload];
+  _stack.frame = self.view.bounds;
+  _stack.alpha = 0;
+  [self.view addSubview:_stack];
+  [_stack reload];
   [UIView animateWithDuration:0.2
                    animations:^{
-                     self->_grid.alpha = 1;
+                     self->_stack.alpha = 1;
                    }];
 }
 
 - (void)hideTabSwitcher {
-  if (!_grid) {
+  if (!_stack) {
     return;
   }
-  VITabGrid* grid = _grid;
-  _grid = nil;
+  VITabStack* stack = _stack;
+  _stack = nil;
   [UIView animateWithDuration:0.15
       animations:^{
-        grid.alpha = 0;
+        stack.alpha = 0;
       }
       completion:^(BOOL) {
-        [grid removeFromSuperview];
+        [stack removeFromSuperview];
       }];
 }
 
@@ -2784,6 +3161,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (history) {
     [[VIStore sharedStore] clearHistory];
     [[VIStore sharedStore] clearRecentlyClosed];
+    [[VISiteIcons sharedIcons] clear];
     [_ntp reload];
   }
   content::BrowserContext* context = [self browserContext];
@@ -2855,7 +3233,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     }
     [self hideTabSwitcher];
     [self hideFindBar];
-    [_address resignFirstResponder];
+    [self cancelEditing];
     if (self.presentedViewController) {
       [self dismissViewControllerAnimated:NO completion:nil];
     }
@@ -2883,6 +3261,23 @@ CGFloat VIStatusBarInset(UIView* view) {
   };
   if ([name isEqualToString:@"close"]) {
     [self closeTab:_selected];
+  } else if ([name hasPrefix:@"type:"]) {
+    // (As if typed into the address bar; "enter" is the keyboard's Go.)
+    [self focusAddressBar];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      self->_address.text = [name substringFromIndex:5];
+      [self addressTyped];
+    });
+  } else if ([name hasPrefix:@"judge:"]) {
+    // (What the address bar would make of a text, into the log.)
+    NSString* text = [name substringFromIndex:6];
+    LOG(WARNING) << "vi: "
+                 << (LooksLikeAddress(text) ? "an address: " : "a search: ")
+                 << URLForText(text).spec();
+  } else if ([name isEqualToString:@"enter"]) {
+    if (_editing) {
+      [self textFieldShouldReturn:_address];
+    }
   } else if ([name isEqualToString:@"fullscreen"]) {
     // (The window laid out as for a page's element gone fullscreen, and
     // back: the page itself is not told.)
@@ -2892,6 +3287,36 @@ CGFloat VIStatusBarInset(UIView* view) {
     // (The toolbar's place, as the settings set it.)
     [VIStore sharedStore].toolbarAtBottom = [name isEqualToString:@"bottom"];
     [self applyToolbarSettings];
+  } else if ([name hasPrefix:@"size:"]) {
+    // (A phone's look on an iPad: "size:320x460"; "size:" alone ends it.)
+    NSArray* sides =
+        [[name substringFromIndex:5] componentsSeparatedByString:@"x"];
+    static CGSize whole;
+    CGSize size = whole;
+    if (sides.count == 2) {
+      if (VIIsPad()) {
+        whole = self.view.bounds.size;
+      }
+      size = CGSizeMake([[sides objectAtIndex:0] floatValue],
+                        [[sides objectAtIndex:1] floatValue]);
+    }
+    VILookAsPhone(sides.count == 2);
+    self.view.bounds = CGRectMake(0, 0, size.width, size.height);
+    [self applyTheme];
+    [self tabsChanged];
+  } else if ([name isEqualToString:@"upright"] ||
+             [name isEqualToString:@"free"]) {
+    // (As a fullscreen page locks the interface's orientation, and lets go.)
+    [self lockOrientations:[name isEqualToString:@"upright"]
+                               ? UIInterfaceOrientationMaskPortrait
+                               : 0
+                  forShell:_selected.shell];
+  } else if ([name isEqualToString:@"dark"] ||
+             [name isEqualToString:@"light"]) {
+    [VIStore sharedStore].darkTheme = [name isEqualToString:@"dark"];
+    [self applyTheme];
+  } else if ([name hasPrefix:@"panel:"]) {
+    [_ntp showPanel:[[name substringFromIndex:6] intValue]];
   } else if ([name hasPrefix:@"language:"]) {
     // ("language:" alone: the system's.)
     VISetChosenLanguage([name substringFromIndex:9]);

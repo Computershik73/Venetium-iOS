@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "خودکار";
 
+/* vi_browser.mm */
+"Back" = "برگشت";
+
 /* vi_error_page.mm */
 "Back to safety" = "بازگشت به امنیت";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "نشانک‌گذاری شد";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "نشانک‌ها";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "تصاویر و فایل‌های حافظه پنهان";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "لغو";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "فهرست برگه‌های اخیر پاک شود؟";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "بستن";
+
+/* vi_tab_stack.mm */
 "Close all" = "بستن همه";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "کپی پیوند";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "حذف";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "کمک مالی (فعلاً فقط در کشورهای همسود)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "تمام";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "پیدا کردن در صفحه";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "جلو";
+
 /* vi_browser.mm */
 "Go to address" = "رفتن به نشانی";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "پنهان کردن نوار ابزار هنگام پیمایش";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "سابقه";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "صفحه اصلی";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "گزارش کپی شد";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "منو";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "پربازدیدترین";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "برگه جدید";
 
 /* vi_settings.mm */
 "New tab page" = "صفحه برگه جدید";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "هنوز نشانکی وجود ندارد";
 
 /* vi_error_page.mm */
 "No internet" = "اتصال اینترنت برقرار نیست";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "هنوز از هیچ صفحه‌ای بازدید نشده است";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "باز کردن";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "باز کردن در برگه جدید";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "برگه‌های اخیر";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "تازه بسته‌شده";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "بارگیری مجدد";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "تنظیمات";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "هم‌رسانی";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "تنظیمات سایت";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "برگه‌ها: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "صفحه موجود در %@ بار نشد.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "حافظهٔ صفحه تمام شد و دوباره بارگیری شد";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "صفحه بسته شد: به حافظه‌ای بیش از آنچه هست نیاز دارد";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "نشانی IP سرور %@ پیدا نشد.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium به‌طور غیرمنتظره بسته شد: صفحه دوباره باز نشد";
-"The page ran out of memory and was loaded again" = "حافظهٔ صفحه تمام شد و دوباره بارگیری شد";
-"The page was closed: it needs more memory than there is" = "صفحه بسته شد: به حافظه‌ای بیش از آنچه هست نیاز دارد";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "پروژه Venetium برای Windows 10 Mobile در GitHub";

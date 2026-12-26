@@ -9,11 +9,12 @@
 #import <UIKit/UIKit.h>
 
 @class VIBrowserController;
+@class VIPage;
 
-// Chrome for Android's menu (vi_browser_menu.mm): a card from the menu
-// button (down from it, or up from a toolbar at the bottom), its first row
-// Forward, the bookmark star, Share and Reload as icons, then the commands,
-// scrolling where the screen is short. A tap beside it closes it.
+// The menu (vi_browser_menu.mm), as Chrome for iOS's on iOS 6: a card that points
+// to the menu's button (down from it, or up from a toolbar at the bottom), a
+// phone's with what its toolbar has no room for as icons in a first row, then
+// the commands, scrolling where the screen is short. A tap beside it closes it.
 @interface VIMenu : UIView
 + (void)showInView:(UIView*)view
             anchor:(CGRect)anchor
@@ -39,14 +40,40 @@
             chosen:(void (^)(NSUInteger index))chosen;
 @end
 
-// The tab switcher (vi_tab_grid.mm): the tabs as a grid of cards, each its
-// page's picture, title and a close button, under a bar with a new tab
-// button and the number of tabs. Over the whole window.
-@interface VITabGrid : UIView
+// The new tab page (vi_new_tab_page.mm): the sites visited most, the tabs closed
+// lately, the bookmarks and the history.
+@interface VINewTabPage : UIView
+- (instancetype)initWithBrowser:(VIBrowserController*)browser;
+// What it shows may have changed (or the theme, or the language).
+- (void)reload;
+// It is not shown: nothing is kept of what reload makes again.
+- (void)giveBack;
+// 0: the sites visited most, 1: the bookmarks, 2: the history.
+- (void)showPanel:(int)panel;
+@end
+
+// The tabs over the toolbar of a window wide enough for them (vi_tab_strip.mm):
+// kVITabStripHeight high.
+@interface VITabStrip : UIView
+- (instancetype)initWithBrowser:(VIBrowserController*)browser;
+// There are other tabs, or another is in front; and: what one says of itself
+// has changed.
+- (void)reload;
+- (void)refresh;
+@end
+
+// The tab switcher of the others (vi_tab_stack.mm): the tabs as cards over each
+// other, over the whole window.
+@interface VITabStack : UIView
 - (instancetype)initWithBrowser:(VIBrowserController*)browser;
 // The tabs or their pictures changed.
 - (void)reload;
 @end
+
+// The keys over the keyboard as an address is typed (vi_keyboard_row.mm), for
+// |field|: what addresses are made of and a keyboard with a space bar has not at
+// hand. |typed| is called after each.
+UIView* VIKeyboardRow(UITextField* field, void (^typed)(void));
 
 // The lists (vi_browser_lists.mm) and the settings (vi_settings.mm), each
 // in a navigation controller to be presented.
@@ -71,6 +98,10 @@ CGFloat VIStatusBarInset(UIView* view);
 // theme's colours, and a list in a navigation controller of the theme.
 void VIPaintTable(UITableView* table);
 void VIPaintCell(UITableViewCell* cell);
+// A page's row: its site's icon, its title and its address. And the history as
+// {title: a day, pages}, newest first.
+void VIPaintPageCell(UITableViewCell* cell, VIPage* page);
+NSArray* VIHistoryByDays();
 UINavigationController* VIInNavigation(UIViewController* root);
 // A navigation bar's Done (UIKit's own says it in the system's language,
 // not always the interface's).

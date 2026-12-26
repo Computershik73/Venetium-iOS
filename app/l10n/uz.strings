@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "Avtomatik";
 
+/* vi_browser.mm */
+"Back" = "Orqaga";
+
 /* vi_error_page.mm */
 "Back to safety" = "Xavfsiz sahifaga qaytish";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Bukmarklarga qo‘shildi";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Bukmarklar";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Keshlangan rasm va fayllar";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Bekor qilish";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Oxirgi varaqlar ro‘yxati tozalansinmi?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Yopish";
+
+/* vi_tab_stack.mm */
 "Close all" = "Hammasini yopish";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Havoladan nusxa olish";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "O‘chirish";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Xayriya (hozircha faqat MDH ichida)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Tayyor";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Sahifadan topish";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Oldinga";
+
 /* vi_browser.mm */
 "Go to address" = "Manzilga o‘tish";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Aylantirganda panelni yashirish";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Tarix";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Bosh sahifa";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "Jurnaldan nusxa olindi";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Menyu";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Ko‘p ochilgan";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Yangi varaq";
 
 /* vi_settings.mm */
 "New tab page" = "Yangi varaq sahifasi";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Hozircha bukmarklar yo‘q";
 
 /* vi_error_page.mm */
 "No internet" = "Internet aloqasi yo‘q";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Hozircha hech qaysi sahifa ochilmagan";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Ochish";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Yangi varaqda ochish";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Oxirgi varaqlar";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Yaqinda yopilgan";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Qayta yuklash";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Sozlamalar";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Ulashish";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "Sayt sozlamalari";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Varaqlar: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@ manzilidagi sahifani yuklab bo‘lmadi.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Sahifaga xotira yetmadi va u qayta yuklandi";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Sahifa yopildi: unga bor xotiradan ko‘proq kerak";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ serverining IP manzili topilmadi.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium kutilmaganda yopildi: sahifa qayta ochilmadi";
-"The page ran out of memory and was loaded again" = "Sahifaga xotira yetmadi va u qayta yuklandi";
-"The page was closed: it needs more memory than there is" = "Sahifa yopildi: unga bor xotiradan ko‘proq kerak";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub’dagi Windows 10 Mobile uchun Venetium";

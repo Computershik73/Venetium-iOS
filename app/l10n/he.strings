@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "אוטומטי";
 
+/* vi_browser.mm */
+"Back" = "חזרה";
+
 /* vi_error_page.mm */
 "Back to safety" = "חזרה לאזור הבטוח";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "נוספה סימנייה";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "סימניות";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "תמונות וקבצים שנשמרו במטמון";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "ביטול";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "לנקות את רשימת הכרטיסיות האחרונות?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "סגירה";
+
+/* vi_tab_stack.mm */
 "Close all" = "סגירת הכול";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "העתקת הקישור";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "מחיקה";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "תרומה (כרגע רק בחבר המדינות)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "סיום";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "חיפוש בדף";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "קדימה";
+
 /* vi_browser.mm */
 "Go to address" = "מעבר לכתובת";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "הסתרת סרגל הכלים בגלילה";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "היסטוריה";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "דף הבית";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "היומן הועתק";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "תפריט";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "הנצפים ביותר";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "כרטיסייה חדשה";
 
 /* vi_settings.mm */
 "New tab page" = "דף כרטיסייה חדשה";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "עדיין אין סימניות";
 
 /* vi_error_page.mm */
 "No internet" = "אין חיבור לאינטרנט";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "עדיין לא ביקרת בדפים";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "פתיחה";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "פתיחה בכרטיסייה חדשה";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "כרטיסיות אחרונות";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "נסגרו לאחרונה";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "טעינה מחדש";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "הגדרות";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "שיתוף";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "הגדרות אתר";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "כרטיסיות: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "לא ניתן היה לטעון את הדף בכתובת %@.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "לדף אזל הזיכרון והוא נטען מחדש";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "הדף נסגר: הוא זקוק ליותר זיכרון ממה שיש";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "לא ניתן למצוא את כתובת ה-IP של השרת של %@.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium נסגר באופן בלתי צפוי: הדף לא נפתח מחדש";
-"The page ran out of memory and was loaded again" = "לדף אזל הזיכרון והוא נטען מחדש";
-"The page was closed: it needs more memory than there is" = "הדף נסגר: הוא זקוק ליותר זיכרון ממה שיש";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "פרויקט Venetium ל-Windows 10 Mobile ב-GitHub";

@@ -61,6 +61,9 @@
 /* vi_settings.mm */
 "Automatic" = "Automaticky";
 
+/* vi_browser.mm */
+"Back" = "Zpět";
+
 /* vi_error_page.mm */
 "Back to safety" = "Zpět do bezpečí";
 
@@ -85,7 +88,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Přidáno do záložek";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Záložky";
 
 /* vi_settings.mm */
@@ -97,7 +100,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Obrázky a soubory v mezipaměti";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Zrušit";
 
 /* vi_settings.mm */
@@ -127,7 +130,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Vymazat seznam nedávných karet?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Zavřít";
+
+/* vi_tab_stack.mm */
 "Close all" = "Zavřít vše";
 
 /* vi_settings.mm */
@@ -139,7 +145,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Kopírovat odkaz";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Smazat";
 
 /* vi_browser_menu.mm */
@@ -151,7 +157,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Přispět (zatím jen v rámci SNS)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Hotovo";
 
 /* vi_settings.mm */
@@ -163,6 +169,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Najít na stránce";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Vpřed";
+
 /* vi_browser.mm */
 "Go to address" = "Přejít na adresu";
 
@@ -172,10 +181,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Skrývat lištu při posouvání";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Historie";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Domovská stránka";
 
 /* vi_settings.mm */
@@ -211,19 +220,25 @@
 /* vi_settings.mm */
 "Log copied" = "Protokol zkopírován";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Nabídka";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Nejnavštěvovanější";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Nová karta";
 
 /* vi_settings.mm */
 "New tab page" = "Stránka Nová karta";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Zatím žádné záložky";
 
 /* vi_error_page.mm */
 "No internet" = "Bez připojení k internetu";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Zatím žádné navštívené stránky";
 
 /* vi_browser_lists.mm */
@@ -241,7 +256,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Otevřít";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Otevřít v nové kartě";
 
 /* vi_browser.mm */
@@ -274,7 +289,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Nedávné karty";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Nedávno zavřené";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Načíst znovu";
 
 /* vi_settings.mm */
@@ -289,7 +307,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Nastavení";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Sdílet";
 
 /* vi_settings.mm */
@@ -298,7 +316,7 @@
 /* vi_settings.mm */
 "Site settings" = "Nastavení webů";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Karty: %lu";
 
 /* vi_settings.mm */
@@ -330,6 +348,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Stránku na adrese %@ nelze načíst.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Stránce došla paměť, a proto byla znovu načtena";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Stránka byla zavřena: potřebuje více paměti, než je k dispozici";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "IP adresu serveru webu %@ nelze najít.";
@@ -390,8 +414,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium se neočekávaně ukončil: stránka nebyla znovu otevřena";
-"The page ran out of memory and was loaded again" = "Stránce došla paměť, a proto byla znovu načtena";
-"The page was closed: it needs more memory than there is" = "Stránka byla zavřena: potřebuje více paměti, než je k dispozici";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium pro Windows 10 Mobile na GitHubu";

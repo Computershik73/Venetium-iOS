@@ -5,9 +5,13 @@
 // not; native lists stand in for them, as Chrome for iOS has. The settings
 // are vi_settings.mm.
 
+#include <math.h>
+
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_look.h"
+#import "venetium_ios/shell/vi_site_icons.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
 
@@ -38,10 +42,12 @@ void VIPaintCell(UITableViewCell* cell) {
   cell.detailTextLabel.backgroundColor = [UIColor clearColor];
 }
 
+// (Before iOS 7 Chrome's own were black in either theme, as the window's
+// frame.)
 UINavigationController* VIInNavigation(UIViewController* root) {
   UINavigationController* navigation =
       [[UINavigationController alloc] initWithRootViewController:root];
-  if ([VIPalette current].dark) {
+  if ([VIPalette current].dark || !VISystemIsFlat()) {
     navigation.navigationBar.barStyle = UIBarStyleBlack;
   }
   return navigation;
@@ -66,6 +72,55 @@ NSString* ShortURL(NSString* url) {
   return [url stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding]
              ?: url;
 }
+
+}  // namespace
+
+void VIPaintPageCell(UITableViewCell* cell, VIPage* page) {
+  VIPalette* palette = [VIPalette current];
+  VIPaintCell(cell);
+  cell.textLabel.text = [page displayTitle];
+  cell.textLabel.font = [UIFont systemFontOfSize:15];
+  cell.detailTextLabel.text = ShortURL(page.url);
+  cell.detailTextLabel.font = [UIFont systemFontOfSize:12];
+  cell.detailTextLabel.textColor = palette.link;
+  cell.imageView.image = [[VISiteIcons sharedIcons] iconOf:page.url size:16];
+  if (palette.dark) {
+    UIView* selection = [[UIView alloc] init];
+    selection.backgroundColor = palette.highlight;
+    cell.selectedBackgroundView = selection;
+  }
+}
+
+NSArray* VIHistoryByDays() {
+  // (The days in the interface's language.)
+  NSDateFormatter* format = [[NSDateFormatter alloc] init];
+  format.locale =
+      [[NSLocale alloc] initWithLocaleIdentifier:VICurrentLanguage()];
+  format.dateStyle = NSDateFormatterLongStyle;
+  format.timeStyle = NSDateFormatterNoStyle;
+  // (A day is named once, not for each of its pages: a formatter is slow.)
+  NSTimeZone* zone = [NSTimeZone localTimeZone];
+  NSMutableArray* sections = [NSMutableArray array];
+  double day = NAN;
+  NSMutableArray* current = nil;
+  for (VIPage* page in [[VIStore sharedStore] history]) {
+    NSDate* date = [NSDate dateWithTimeIntervalSinceReferenceDate:page.time];
+    const double pageDay =
+        floor((page.time + [zone secondsFromGMTForDate:date]) / (24 * 3600));
+    if (pageDay != day) {
+      day = pageDay;
+      current = [NSMutableArray array];
+      [sections addObject:@{
+        @"title" : [format stringFromDate:date],
+        @"pages" : current
+      }];
+    }
+    [current addObject:page];
+  }
+  return sections;
+}
+
+namespace {
 
 enum ListKind {
   kHistoryList,
@@ -111,7 +166,7 @@ enum ListKind {
 
 - (void)viewDidLoad {
   [super viewDidLoad];
-  self.tableView.rowHeight = 56;
+  self.tableView.rowHeight = 48;
   VIPaintTable(self.tableView);
   [self reload];
 }
@@ -123,26 +178,7 @@ enum ListKind {
                                              : [store recentlyClosed];
     _sections = pages.count ? @[ @{@"title" : @"", @"pages" : pages} ] : @[];
   } else {
-    // (The days in the interface's language.)
-    NSDateFormatter* format = [[NSDateFormatter alloc] init];
-    format.locale =
-        [[NSLocale alloc] initWithLocaleIdentifier:VICurrentLanguage()];
-    format.dateStyle = NSDateFormatterLongStyle;
-    format.timeStyle = NSDateFormatterNoStyle;
-    NSMutableArray* sections = [NSMutableArray array];
-    NSString* day = nil;
-    NSMutableArray* current = nil;
-    for (VIPage* page in [store history]) {
-      NSString* pageDay = [format
-          stringFromDate:[NSDate dateWithTimeIntervalSinceReferenceDate:page.time]];
-      if (![pageDay isEqualToString:day]) {
-        day = pageDay;
-        current = [NSMutableArray array];
-        [sections addObject:@{@"title" : day, @"pages" : current}];
-      }
-      [current addObject:page];
-    }
-    _sections = sections;
+    _sections = VIHistoryByDays();
   }
   self.navigationItem.rightBarButtonItem.enabled = _sections.count > 0;
   [self.tableView reloadData];
@@ -213,15 +249,7 @@ enum ListKind {
     cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
                                   reuseIdentifier:@"page"];
   }
-  VIPage* page = [self pageAt:path];
-  cell.textLabel.text = [page displayTitle];
-  cell.textLabel.font = [UIFont systemFontOfSize:16];
-  cell.detailTextLabel.text = ShortURL(page.url);
-  VIIcon icon = _kind == kHistoryList     ? VIIconGlobe
-                : _kind == kBookmarksList ? VIIconStar
-                                          : VIIconTabs;
-  cell.imageView.image = VIIconImage(icon, 20, [VIPalette current].icon);
-  VIPaintCell(cell);
+  VIPaintPageCell(cell, [self pageAt:path]);
   return cell;
 }
 

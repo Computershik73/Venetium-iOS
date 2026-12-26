@@ -61,6 +61,9 @@
 /* vi_settings.mm */
 "Automatic" = "Automatikus";
 
+/* vi_browser.mm */
+"Back" = "Vissza";
+
 /* vi_error_page.mm */
 "Back to safety" = "Vissza a biztonságba";
 
@@ -85,7 +88,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Könyvjelző hozzáadva";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Könyvjelzők";
 
 /* vi_settings.mm */
@@ -97,7 +100,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gyorsítótárazott képek és fájlok";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Mégse";
 
 /* vi_settings.mm */
@@ -127,7 +130,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Törli a legutóbbi lapok listáját?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Bezárás";
+
+/* vi_tab_stack.mm */
 "Close all" = "Összes bezárása";
 
 /* vi_settings.mm */
@@ -139,7 +145,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Link másolása";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Törlés";
 
 /* vi_browser_menu.mm */
@@ -151,7 +157,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Adomány (egyelőre csak a FÁK-ban)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Kész";
 
 /* vi_settings.mm */
@@ -163,6 +169,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Keresés az oldalon";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Előre";
+
 /* vi_browser.mm */
 "Go to address" = "Ugrás a címre";
 
@@ -172,10 +181,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Eszköztár elrejtése görgetéskor";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Előzmények";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Kezdőlap";
 
 /* vi_settings.mm */
@@ -211,19 +220,25 @@
 /* vi_settings.mm */
 "Log copied" = "Napló másolva";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Menü";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Leglátogatottabb";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Új lap";
 
 /* vi_settings.mm */
 "New tab page" = "Új lap oldal";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Még nincsenek könyvjelzők";
 
 /* vi_error_page.mm */
 "No internet" = "Nincs internetkapcsolat";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Még nem látogatott meg oldalt";
 
 /* vi_browser_lists.mm */
@@ -241,7 +256,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Megnyitás";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Megnyitás új lapon";
 
 /* vi_browser.mm */
@@ -274,7 +289,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Legutóbbi lapok";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Nemrég bezárt";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Újratöltés";
 
 /* vi_settings.mm */
@@ -289,7 +307,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Beállítások";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Megosztás";
 
 /* vi_settings.mm */
@@ -298,7 +316,7 @@
 /* vi_settings.mm */
 "Site settings" = "Webhelybeállítások";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Lapok: %lu";
 
 /* vi_settings.mm */
@@ -330,6 +348,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Nem sikerült betölteni a(z) %@ címen lévő oldalt.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Az oldal kifogyott a memóriából, ezért újratöltődött";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Az oldal bezárult: több memóriát igényel, mint amennyi van";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "A(z) %@ szerverének IP-címe nem található.";
@@ -390,8 +414,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "A Venetium váratlanul bezárult: az oldal nem nyílt meg újra";
-"The page ran out of memory and was loaded again" = "Az oldal kifogyott a memóriából, ezért újratöltődött";
-"The page was closed: it needs more memory than there is" = "Az oldal bezárult: több memóriát igényel, mint amennyi van";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "A Windows 10 Mobile-os Venetium a GitHubon";

@@ -61,6 +61,9 @@
 /* vi_settings.mm */
 "Automatic" = "Automatisch";
 
+/* vi_browser.mm */
+"Back" = "Terug";
+
 /* vi_error_page.mm */
 "Back to safety" = "Terug naar veiligheid";
 
@@ -85,7 +88,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Bladwijzer toegevoegd";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Bladwijzers";
 
 /* vi_settings.mm */
@@ -97,7 +100,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gecachte afbeeldingen en bestanden";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Annuleren";
 
 /* vi_settings.mm */
@@ -127,7 +130,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Lijst met recente tabbladen wissen?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Sluiten";
+
+/* vi_tab_stack.mm */
 "Close all" = "Alles sluiten";
 
 /* vi_settings.mm */
@@ -139,7 +145,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Link kopiëren";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Verwijderen";
 
 /* vi_browser_menu.mm */
@@ -151,7 +157,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Doneren (voorlopig binnen het GOS)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Gereed";
 
 /* vi_settings.mm */
@@ -163,6 +169,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Zoeken op pagina";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Vooruit";
+
 /* vi_browser.mm */
 "Go to address" = "Naar adres gaan";
 
@@ -172,10 +181,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Werkbalk verbergen bij scrollen";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Geschiedenis";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Startpagina";
 
 /* vi_settings.mm */
@@ -211,19 +220,25 @@
 /* vi_settings.mm */
 "Log copied" = "Logboek gekopieerd";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Menu";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Meest bezocht";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Nieuw tabblad";
 
 /* vi_settings.mm */
 "New tab page" = "Nieuwe-tabbladpagina";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Nog geen bladwijzers";
 
 /* vi_error_page.mm */
 "No internet" = "Geen internet";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Nog geen pagina's bezocht";
 
 /* vi_browser_lists.mm */
@@ -241,7 +256,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Openen";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Openen in nieuw tabblad";
 
 /* vi_browser.mm */
@@ -274,7 +289,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Recente tabbladen";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Recent gesloten";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Opnieuw laden";
 
 /* vi_settings.mm */
@@ -289,7 +307,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Instellingen";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Delen";
 
 /* vi_settings.mm */
@@ -298,7 +316,7 @@
 /* vi_settings.mm */
 "Site settings" = "Site-instellingen";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Tabbladen: %lu";
 
 /* vi_settings.mm */
@@ -330,6 +348,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "De pagina op %@ kan niet worden geladen.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "De pagina had te weinig geheugen en is opnieuw geladen";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "De pagina is gesloten: ze heeft meer geheugen nodig dan er is";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Het IP-adres van de server van %@ is niet gevonden.";
@@ -390,8 +414,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium is onverwacht gesloten: de pagina is niet opnieuw geopend";
-"The page ran out of memory and was loaded again" = "De pagina had te weinig geheugen en is opnieuw geladen";
-"The page was closed: it needs more memory than there is" = "De pagina is gesloten: ze heeft meer geheugen nodig dan er is";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium voor Windows 10 Mobile op GitHub";

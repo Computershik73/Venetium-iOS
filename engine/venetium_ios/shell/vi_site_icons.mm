@@ -1,0 +1,469 @@
+// Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
+
+#import "venetium_ios/shell/vi_site_icons.h"
+
+#include <stdlib.h>
+#include <sys/stat.h>
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "base/apple/scoped_cftyperef.h"
+#include "base/compiler_specific.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
+#include "base/strings/sys_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/time/time.h"
+#include "content/public/browser/web_contents.h"
+#include "skia/ext/image_operations.h"
+#include "skia/ext/skia_utils_ios.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/codec/png_codec.h"
+#include "ui/gfx/geometry/size.h"
+#include "url/gurl.h"
+#import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_look.h"
+
+NSString* const VISiteIconsChanged = @"VISiteIconsChanged";
+
+namespace {
+
+// An icon is kept as large as this at the most, in pixels: 48 points of a
+// screen of scale 2.
+constexpr int kMostPixels = 96;
+// A page's own icon is asked for in this size, where it can be had in any.
+constexpr int kAskedPixels = 96;
+// Larger ones than this are not taken in.
+constexpr int kLargestPixels = 512;
+
+// After so many days an icon, or that there is none, is looked at anew; and a
+// picture. An icon that was only looked for where most have one is made as old
+// as that at once: the page's own takes its place at the next visit.
+constexpr NSTimeInterval kIconAge = 14 * 24 * 3600;
+constexpr NSTimeInterval kPictureAge = 24 * 3600;
+
+// A site: its host without "www.", "m." or "mobile.", which have the same
+// icon. Nil for an address that is none of the web's.
+NSString* SiteOf(NSString* url) {
+  NSURL* parsed = [NSURL URLWithString:url];
+  if (![[parsed.scheme lowercaseString] hasPrefix:@"http"]) {
+    return nil;
+  }
+  NSString* host = [parsed.host lowercaseString];
+  for (NSString* prefix in @[ @"www.", @"m.", @"mobile." ]) {
+    if ([host hasPrefix:prefix] && host.length > prefix.length + 3) {
+      host = [host substringFromIndex:prefix.length];
+      break;
+    }
+  }
+  // (It names a file.)
+  if (!host.length || host.length > 200 ||
+      [host rangeOfString:@"/"].location != NSNotFound ||
+      [host hasPrefix:@"."]) {
+    return nil;
+  }
+  return host;
+}
+
+NSString* Directory() {
+  static NSString* directory = [] {
+    const char* documents = getenv("VI_DOCUMENTS");
+    NSString* path = documents ? [NSString stringWithUTF8String:documents]
+                               : [NSSearchPathForDirectoriesInDomains(
+                                     NSDocumentDirectory, NSUserDomainMask, YES)
+                                     objectAtIndex:0];
+    path = [path stringByAppendingPathComponent:@"sites"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:path
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:nil];
+    return path;
+  }();
+  return directory;
+}
+
+NSString* PathOf(NSString* site, NSString* type) {
+  return [Directory()
+      stringByAppendingPathComponent:[site stringByAppendingString:type]];
+}
+
+// So many sites are asked for their icons at a time.
+constexpr int kRowsAtOnce = 3;
+
+// How old a file is, in seconds; nullopt if there is none.
+std::optional<NSTimeInterval> AgeOf(NSString* path) {
+  struct stat info;
+  if (stat(path.fileSystemRepresentation, &info) != 0) {
+    return std::nullopt;
+  }
+  return [[NSDate date] timeIntervalSince1970] - info.st_mtime;
+}
+
+// (Files are written and deleted one after the other.)
+base::SequencedTaskRunner* Files() {
+  static base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>> files(
+      base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+  return files->get();
+}
+
+// |age|: how old (s) it is to be from the start.
+void WriteSoon(NSString* path,
+               std::vector<uint8_t> bytes,
+               NSTimeInterval age = 0) {
+  Files()->PostTask(FROM_HERE,
+                    base::BindOnce(
+                        [](const base::FilePath& to, std::vector<uint8_t> what,
+                           NSTimeInterval age) {
+                          // (Whole or not at all.)
+                          const base::FilePath beside = to.AddExtension("new");
+                          if (base::WriteFile(beside, what)) {
+                            const base::Time then =
+                                base::Time::Now() - base::Seconds(age);
+                            base::TouchFile(beside, then, then);
+                            base::ReplaceFile(beside, to, nullptr);
+                          }
+                        },
+                        base::FilePath(path.fileSystemRepresentation),
+                        std::move(bytes), age));
+}
+
+UIImage* ImageOf(const SkBitmap& bitmap) {
+  base::apple::ScopedCFTypeRef<CGColorSpaceRef> space(
+      CGColorSpaceCreateDeviceRGB());
+  return skia::SkBitmapToUIImageWithColorSpace(bitmap, 1, space.get());
+}
+
+// Of the pictures in one icon's file the smallest that is large enough, else
+// the largest; no larger than kMostPixels.
+SkBitmap Chosen(const std::vector<SkBitmap>& bitmaps) {
+  const SkBitmap* best = nullptr;
+  for (const SkBitmap& bitmap : bitmaps) {
+    if (bitmap.drawsNothing() || bitmap.width() < 8 || bitmap.height() < 8) {
+      continue;
+    }
+    if (!best || (best->width() < 48 ? bitmap.width() > best->width()
+                                     : bitmap.width() >= 48 &&
+                                           bitmap.width() < best->width())) {
+      best = &bitmap;
+    }
+  }
+  if (!best) {
+    return SkBitmap();
+  }
+  if (std::max(best->width(), best->height()) <= kMostPixels) {
+    return *best;
+  }
+  const float scale =
+      static_cast<float>(kMostPixels) / std::max(best->width(), best->height());
+  return skia::ImageOperations::Resize(
+      *best, skia::ImageOperations::RESIZE_GOOD,
+      std::max(1, static_cast<int>(best->width() * scale)),
+      std::max(1, static_cast<int>(best->height() * scale)));
+}
+
+}  // namespace
+
+@implementation VISiteIcons {
+  NSCache* _icons;
+  NSCache* _pictures;
+  // Sites without one, as far as their files say; asked again in the next run.
+  NSMutableSet* _withoutIcon;
+  NSMutableSet* _withoutPicture;
+  // Sites whose pages were asked in this run, and those looked at without one.
+  NSMutableSet* _asked;
+  NSMutableSet* _guessed;
+  // Of fetchIconsOfSites: those of its fetches that are under way.
+  NSMutableSet* _rows;
+}
+
++ (VISiteIcons*)sharedIcons {
+  static VISiteIcons* icons = [[VISiteIcons alloc] init];
+  return icons;
+}
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    _icons = [[NSCache alloc] init];
+    _icons.countLimit = 60;
+    _pictures = [[NSCache alloc] init];
+    _pictures.countLimit = 12;
+    _withoutIcon = [NSMutableSet set];
+    _withoutPicture = [NSMutableSet set];
+    _asked = [NSMutableSet set];
+    _guessed = [NSMutableSet set];
+    _rows = [NSMutableSet set];
+  }
+  return self;
+}
+
+- (UIImage*)imageOf:(NSString*)url
+               type:(NSString*)type
+              cache:(NSCache*)cache
+            without:(NSMutableSet*)without {
+  NSString* site = SiteOf(url);
+  if (!site || [without containsObject:site]) {
+    return nil;
+  }
+  UIImage* image = [cache objectForKey:site];
+  if (!image) {
+    // (Written here by ourselves; an empty file: the site has none.)
+    image = [UIImage imageWithContentsOfFile:PathOf(site, type)];
+    if (image) {
+      [cache setObject:image forKey:site];
+    } else {
+      [without addObject:site];
+    }
+  }
+  return image;
+}
+
+- (UIImage*)iconOf:(NSString*)url {
+  return [self imageOf:url type:@".png" cache:_icons without:_withoutIcon];
+}
+
+- (UIImage*)pictureOf:(NSString*)url {
+  return [self imageOf:url
+                  type:@".jpg"
+                 cache:_pictures
+               without:_withoutPicture];
+}
+
+- (UIImage*)iconOf:(NSString*)url size:(CGFloat)size {
+  UIImage* icon = [self iconOf:url];
+  if (!icon) {
+    return VIIconImage(VIIconGlobe, size, [VIPalette current].fieldIcon);
+  }
+  NSString* key = [NSString stringWithFormat:@"%@ %.0f", SiteOf(url), size];
+  UIImage* sized = [_icons objectForKey:key];
+  if (!sized) {
+    sized = VIImageOfSize(icon, size);
+    [_icons setObject:sized forKey:key];
+  }
+  return sized;
+}
+
+- (BOOL)wantsIconOf:(NSString*)url {
+  NSString* site = SiteOf(url);
+  if (!site || [_asked containsObject:site]) {
+    return NO;
+  }
+  const std::optional<NSTimeInterval> age = AgeOf(PathOf(site, @".png"));
+  return !age || *age > kIconAge;
+}
+
+- (BOOL)wantsPictureOf:(NSString*)url {
+  NSString* site = SiteOf(url);
+  if (!site) {
+    return NO;
+  }
+  const std::optional<NSTimeInterval> age = AgeOf(PathOf(site, @".jpg"));
+  return !age || *age > kPictureAge;
+}
+
+- (void)changed {
+  [[NSNotificationCenter defaultCenter] postNotificationName:VISiteIconsChanged
+                                                      object:self];
+}
+
+- (void)keepIcon:(const SkBitmap&)bitmap
+          ofSite:(NSString*)site
+           guess:(BOOL)guess {
+  UIImage* image = ImageOf(bitmap);
+  std::optional<std::vector<uint8_t>> png =
+      gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, /*discard_transparency=*/false);
+  if (!image || !png) {
+    return;
+  }
+  // (Those of other sizes too.)
+  [_icons removeAllObjects];
+  [_icons setObject:image forKey:site];
+  [_withoutIcon removeObject:site];
+  WriteSoon(PathOf(site, @".png"), std::move(*png), guess ? kIconAge : 0);
+  [self changed];
+}
+
+- (void)fetchIconOf:(NSString*)url
+         candidates:(const std::vector<GURL>&)candidates
+            through:(content::WebContents*)contents {
+  NSString* site = SiteOf(url);
+  if (site && contents) {
+    [_asked addObject:site];
+    [self fetchIconOfSite:site
+               candidates:candidates
+                       at:0
+                    guess:NO
+                  through:contents->GetWeakPtr()
+                     then:nil];
+  }
+}
+
+- (void)fetchIconOfSite:(NSString*)site
+             candidates:(std::vector<GURL>)candidates
+                     at:(size_t)index
+                  guess:(BOOL)guess
+                through:(base::WeakPtr<content::WebContents>)contents
+                   then:(void (^)(void))then {
+  if (!contents || index >= candidates.size()) {
+    // (None of them: so says an empty file, for the time an icon is kept. A
+    // page that went away meanwhile says nothing.)
+    if (contents && !candidates.empty() && ![self hasIconOfSite:site]) {
+      WriteSoon(PathOf(site, @".png"), {}, guess ? kIconAge : 0);
+    }
+    if (then) {
+      then();
+    }
+    return;
+  }
+  const GURL url = candidates[index];
+  __weak VISiteIcons* weakSelf = self;
+  contents->DownloadImage(url, /*is_favicon=*/true,
+                          gfx::Size(kAskedPixels, kAskedPixels), kLargestPixels,
+                          /*bypass_cache=*/false,
+                          base::BindOnce(^(int, int, const GURL&,
+                                           const std::vector<SkBitmap>& bitmaps,
+                                           const std::vector<gfx::Size>&) {
+                            VISiteIcons* icons = weakSelf;
+                            const SkBitmap chosen = Chosen(bitmaps);
+                            if (!chosen.drawsNothing()) {
+                              [icons keepIcon:chosen ofSite:site guess:guess];
+                              if (then) {
+                                then();
+                              }
+                              return;
+                            }
+                            [icons fetchIconOfSite:site
+                                        candidates:candidates
+                                                at:index + 1
+                                             guess:guess
+                                           through:contents
+                                              then:then];
+                          }));
+}
+
+- (BOOL)hasIconOfSite:(NSString*)site {
+  return [_icons objectForKey:site] != nil ||
+         (![_withoutIcon containsObject:site] &&
+          AgeOf(PathOf(site, @".png")).has_value());
+}
+
+- (NSString*)firstToGuess:(NSArray*)urls {
+  for (NSString* url in urls) {
+    NSString* site = SiteOf(url);
+    if (site && ![_asked containsObject:site] && ![_rows containsObject:site] &&
+        ![_guessed containsObject:site]) {
+      const std::optional<NSTimeInterval> age = AgeOf(PathOf(site, @".png"));
+      if (!age || *age > 2 * kIconAge) {
+        return url;
+      }
+    }
+  }
+  return nil;
+}
+
+- (BOOL)wantsIconsOfSites:(NSArray*)urls {
+  return [self firstToGuess:urls] != nil;
+}
+
+- (void)fetchIconsOfSites:(NSArray*)urls
+                  through:(content::WebContents*)contents {
+  while (contents && _rows.count < kRowsAtOnce) {
+    NSString* url = [self firstToGuess:urls];
+    if (!url) {
+      return;
+    }
+    NSString* site = SiteOf(url);
+    [_rows addObject:site];
+    // (Where iOS looks for a home screen's icon, and where browsers have looked
+    // since 1999. By https: the few that have it by http only do without.)
+    const GURL page(base::SysNSStringToUTF8(url));
+    GURL::Replacements https;
+    https.SetSchemeStr("https");
+    const GURL root = page.ReplaceComponents(https).GetWithEmptyPath();
+    base::WeakPtr<content::WebContents> weak = contents->GetWeakPtr();
+    void (^goOn)(void) = ^{
+      if ([self->_rows containsObject:site]) {
+        [self->_rows removeObject:site];
+        [self->_guessed addObject:site];
+        [self fetchIconsOfSites:urls through:weak.get()];
+      }
+    };
+    // (No answer comes from a page that was frozen meanwhile.)
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC),
+                   dispatch_get_main_queue(), goOn);
+    [self fetchIconOfSite:site
+               candidates:{root.Resolve("/apple-touch-icon.png"),
+                           root.Resolve("/favicon.ico")}
+                       at:0
+                    guess:YES
+                  through:weak
+                     then:goOn];
+  }
+}
+
+- (void)forgetPictures {
+  [_pictures removeAllObjects];
+}
+
+- (void)keepPicture:(UIImage*)picture
+                 of:(NSString*)url
+         forNowOnly:(BOOL)forNow {
+  NSString* site = SiteOf(url);
+  const CGSize size = picture.size;
+  if (!site || size.width < 100 || size.height < 60) {
+    return;
+  }
+  // The page's top, 3 to 2.
+  const CGFloat width = MIN(size.width * picture.scale, 440);
+  const CGSize kept = CGSizeMake(width, round(width * 2 / 3));
+  UIGraphicsBeginImageContextWithOptions(kept, YES, 1);
+  [[UIColor whiteColor] setFill];
+  UIRectFill(CGRectMake(0, 0, kept.width, kept.height));
+  [picture
+      drawInRect:CGRectMake(0, 0, width, size.height * width / size.width)];
+  UIImage* image = UIGraphicsGetImageFromCurrentImageContext();
+  UIGraphicsEndImageContext();
+  NSData* jpeg = UIImageJPEGRepresentation(image, 0.7);
+  if (!jpeg) {
+    return;
+  }
+  [_pictures setObject:image forKey:site];
+  [_withoutPicture removeObject:site];
+  const uint8_t* bytes = static_cast<const uint8_t*>(jpeg.bytes);
+  WriteSoon(PathOf(site, @".jpg"),
+            std::vector<uint8_t>(bytes, UNSAFE_TODO(bytes + jpeg.length)),
+            forNow ? kPictureAge : 0);
+  [self changed];
+}
+
+- (void)clear {
+  [_icons removeAllObjects];
+  [_pictures removeAllObjects];
+  [_withoutIcon removeAllObjects];
+  [_withoutPicture removeAllObjects];
+  [_asked removeAllObjects];
+  [_guessed removeAllObjects];
+  // (Now, and once more after what is still to be written.)
+  void (^remove)(void) = ^{
+    NSFileManager* files = [[NSFileManager alloc] init];
+    for (NSString* name in [files contentsOfDirectoryAtPath:Directory()
+                                                      error:nil]) {
+      [files removeItemAtPath:[Directory() stringByAppendingPathComponent:name]
+                        error:nil];
+    }
+  };
+  remove();
+  Files()->PostTask(FROM_HERE, base::BindOnce(remove));
+  [self changed];
+}
+
+@end

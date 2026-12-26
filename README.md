@@ -19,11 +19,12 @@ Android's interface drawn natively in UIKit.
 
 ## What it does
 
-- **Chrome for Android's interface**, as venetium-w10m lays it out, drawn
-  in UIKit (for iOS 5's frames and autoresizing): Home, the address bar with
-  suggestions, a new tab, the tab count (a grid of tabs) and the menu: new
-  tab, history, bookmarks, recent tabs, find in page, desktop site, share,
-  clear browsing data, settings, About.
+- **The interface of Chrome for iOS** as it was on iOS 6, drawn in UIKit: an
+  iPad's tabs over the toolbar, a phone's as a stack of cards; an address bar
+  that takes addresses and words to search for, with suggestions; a new tab
+  page with the sites visited most, their icons and pictures; and the menu: new
+  tab, bookmarks, recent tabs, history, share, find in page, desktop site,
+  block ads, clear browsing data, settings, About.
 - **Settings**: the address bar at the bottom, the toolbar hidden while a
   page scrolls down, a black theme, the search engine, the home page and new
   tab page, page zoom, desktop site by default, JavaScript, images, pop-ups,

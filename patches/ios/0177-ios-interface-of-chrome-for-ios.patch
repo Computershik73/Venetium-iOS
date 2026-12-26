@@ -1,0 +1,45 @@
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 7aa00733..91e84ed3 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -333,7 +333,7 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_platform_delegate.mm",
+         "$content_shell_ios_ui_dir/vi_web_contents_view_delegate.mm",
+ 
+-        # Venetium's interface (vi_browser.h): Chrome for Android's.
++        # Venetium's interface (vi_browser.h): Chrome for iOS's of iOS 6.
+         "$content_shell_ios_ui_dir/vi_browser.h",
+         "$content_shell_ios_ui_dir/vi_browser.mm",
+         "$content_shell_ios_ui_dir/vi_browser_lists.mm",
+@@ -345,12 +345,19 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_identity.cc",
+         "$content_shell_ios_ui_dir/vi_identity.h",
+         "$content_shell_ios_ui_dir/vi_icons.mm",
++        "$content_shell_ios_ui_dir/vi_keyboard_row.mm",
++        "$content_shell_ios_ui_dir/vi_look.h",
++        "$content_shell_ios_ui_dir/vi_look.mm",
+         "$content_shell_ios_ui_dir/vi_memory_report.h",
+         "$content_shell_ios_ui_dir/vi_memory_report.mm",
++        "$content_shell_ios_ui_dir/vi_new_tab_page.mm",
+         "$content_shell_ios_ui_dir/vi_settings.mm",
++        "$content_shell_ios_ui_dir/vi_site_icons.h",
++        "$content_shell_ios_ui_dir/vi_site_icons.mm",
+         "$content_shell_ios_ui_dir/vi_store.h",
+         "$content_shell_ios_ui_dir/vi_store.mm",
+-        "$content_shell_ios_ui_dir/vi_tab_grid.mm",
++        "$content_shell_ios_ui_dir/vi_tab_stack.mm",
++        "$content_shell_ios_ui_dir/vi_tab_strip.mm",
+         "$content_shell_ios_ui_dir/vi_typed_address.cc",
+         "$content_shell_ios_ui_dir/vi_typed_address.h",
+ 
+@@ -489,6 +496,10 @@ static_library("content_shell_lib") {
+       "//components/subresource_filter/core/mojom",
+       "//components/url_pattern_index/proto:url_pattern_index",
+       "//services/resource_coordinator/public/cpp/memory_instrumentation",
++
++      # Its sites' icons (vi_site_icons.h).
++      "//skia",
++      "//ui/gfx/codec",
+     ]
+   }
+ 

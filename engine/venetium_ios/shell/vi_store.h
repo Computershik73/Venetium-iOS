@@ -30,8 +30,10 @@
 // The search engines one may choose, by name, and the one chosen.
 + (NSArray*)searchEngineNames;
 @property(nonatomic, assign) NSInteger searchEngine;
-// A search of the chosen engine for |query|.
+// A search of the chosen engine for |query|; and what |url| is a search for, if
+// it is such a page of the engine (else nil): the address bar shows that.
 - (NSString*)searchURLForQuery:(NSString*)query;
+- (NSString*)searchQueryOfURL:(NSString*)url;
 
 // Desktop pages for every site ("Desktop site by default").
 @property(nonatomic, assign) BOOL desktopByDefault;
@@ -100,8 +102,10 @@
 - (NSArray*)history;
 - (void)removeFromHistory:(NSString*)url;
 - (void)clearHistory;
-// The pages visited most (the new tab page's tiles), one a site.
+// The pages visited most (the new tab page's tiles), one a site; and one that is
+// to be among them no more, with every page of its site.
 - (NSArray*)mostVisited:(NSUInteger)limit;
+- (void)hideFromMostVisited:(NSString*)url;
 
 // --- Bookmarks --------------------------------------------------------------
 

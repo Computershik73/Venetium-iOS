@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "Аўтаматычна";
 
+/* vi_browser.mm */
+"Back" = "Назад";
+
 /* vi_error_page.mm */
 "Back to safety" = "Вярнуцца ў бяспечнае месца";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Дададзена ў закладкі";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Закладкі";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Відарысы і файлы ў кэшы";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Скасаваць";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Ачысціць спіс нядаўніх укладак?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Закрыць";
+
+/* vi_tab_stack.mm */
 "Close all" = "Закрыць усе";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Капіраваць спасылку";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Выдаліць";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Ахвяраваць (пакуль толькі ў СНД)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Гатова";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Знайсці на старонцы";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Наперад";
+
 /* vi_browser.mm */
 "Go to address" = "Перайсці па адрасе";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Хаваць панэль пры пракручванні";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Гісторыя";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Галоўная старонка";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "Журнал скапіраваны";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Меню";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Часта наведваныя";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Новая ўкладка";
 
 /* vi_settings.mm */
 "New tab page" = "Старонка новай укладкі";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Закладак пакуль няма";
 
 /* vi_error_page.mm */
 "No internet" = "Няма падключэння да інтэрнэту";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Наведаных старонак пакуль няма";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Адкрыць";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Адкрыць у новай укладцы";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Нядаўнія ўкладкі";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Нядаўна закрытыя";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Перазагрузіць";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Налады";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Абагуліць";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "Налады сайтаў";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Укладкі: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Не ўдалося загрузіць старонку па адрасе %@.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Старонцы не хапіла памяці, яна загружана зноў";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Старонка закрыта: ёй патрэбна больш памяці, чым ёсць";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Не ўдалося знайсці IP-адрас сервера %@.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium нечакана закрыўся: старонка не адкрыта зноў";
-"The page ran out of memory and was loaded again" = "Старонцы не хапіла памяці, яна загружана зноў";
-"The page was closed: it needs more memory than there is" = "Старонка закрыта: ёй патрэбна больш памяці, чым ёсць";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium для Windows 10 Mobile на GitHub";

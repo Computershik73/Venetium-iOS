@@ -60,6 +60,9 @@
 /* vi_settings.mm */
 "Automatic" = "자동";
 
+/* vi_browser.mm */
+"Back" = "뒤로";
+
 /* vi_error_page.mm */
 "Back to safety" = "안전한 페이지로 돌아가기";
 
@@ -84,7 +87,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "북마크에 추가됨";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "북마크";
 
 /* vi_settings.mm */
@@ -96,7 +99,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "캐시된 이미지 및 파일";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "취소";
 
 /* vi_settings.mm */
@@ -126,7 +129,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "최근 탭 목록을 삭제하시겠습니까?";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "닫기";
+
+/* vi_tab_stack.mm */
 "Close all" = "모두 닫기";
 
 /* vi_settings.mm */
@@ -138,7 +144,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "링크 복사";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "삭제";
 
 /* vi_browser_menu.mm */
@@ -150,7 +156,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "후원(현재는 독립국가연합 내에서만)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "완료";
 
 /* vi_settings.mm */
@@ -162,6 +168,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "페이지에서 찾기";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "앞으로";
+
 /* vi_browser.mm */
 "Go to address" = "이 주소로 이동";
 
@@ -171,10 +180,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "스크롤 시 툴바 숨기기";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "방문 기록";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "홈페이지";
 
 /* vi_settings.mm */
@@ -210,19 +219,25 @@
 /* vi_settings.mm */
 "Log copied" = "로그 복사됨";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "메뉴";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "자주 방문한 페이지";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "새 탭";
 
 /* vi_settings.mm */
 "New tab page" = "새 탭 페이지";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "아직 북마크가 없습니다";
 
 /* vi_error_page.mm */
 "No internet" = "인터넷에 연결되어 있지 않음";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "아직 방문한 페이지가 없습니다";
 
 /* vi_browser_lists.mm */
@@ -240,7 +255,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "열기";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "새 탭에서 열기";
 
 /* vi_browser.mm */
@@ -273,7 +288,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "최근 탭";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "최근에 닫은 탭";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "새로고침";
 
 /* vi_settings.mm */
@@ -288,7 +306,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "설정";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "공유";
 
 /* vi_settings.mm */
@@ -297,7 +315,7 @@
 /* vi_settings.mm */
 "Site settings" = "사이트 설정";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "탭: %lu";
 
 /* vi_settings.mm */
@@ -329,6 +347,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@의 페이지를 로드할 수 없습니다.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "메모리가 부족하여 페이지를 다시 불러왔습니다";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "페이지를 닫았습니다: 사용할 수 있는 것보다 많은 메모리가 필요합니다";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@의 서버 IP 주소를 찾을 수 없습니다.";
@@ -389,8 +413,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium이 예기치 않게 종료되었습니다. 페이지를 다시 열지 않았습니다";
-"The page ran out of memory and was loaded again" = "메모리가 부족하여 페이지를 다시 불러왔습니다";
-"The page was closed: it needs more memory than there is" = "페이지를 닫았습니다: 사용할 수 있는 것보다 많은 메모리가 필요합니다";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub의 Windows 10 Mobile용 Venetium";

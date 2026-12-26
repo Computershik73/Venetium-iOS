@@ -287,7 +287,7 @@ lets the button have the tap from iOS 6 on, but only for an app linked
 for iOS 6 or later. The tab switcher's cards (a tap selects the tab)
 took the taps of their close buttons, which did nothing on any iOS; the
 card's recognizer now refuses a touch on a control
-(shell/vi_tab_grid.mm).
+(shell/vi_tab_stack.mm).
 
 A page's view is the first responder whenever the page has the focus,
 a text field or not, and UIKit shows a first responder's accessory view
@@ -716,21 +716,48 @@ the content layer) as one executable, `Venetium`:
   anchors, UIAlertController, UIScene, UIContextMenuInteraction); shell/ has
   them for iOS 5 (frames and autoresizing, menus of its own), put in their
   place by `content_shell_ios_ui_dir`;
-- Venetium's interface (shell/vi_browser.h) is Chrome for Android's on a
-  phone, as venetium-w10m lays Chrome out, drawn natively in UIKit for iOS 5.
-  Chrome's own interface is its browser layer (//chrome, Views), which
-  neither builds for iOS nor fits a 32-bit address space beside the engine.
-  - The toolbar has Back (iOS has no Back key), Home, the address bar, the
-    tab count and the menu; an iPad adds Forward, Reload and a new tab
-    button.
-  - While one types, the address bar takes the whole toolbar, with
-    suggestions under it from the bookmarks and the history.
-  - The menu's first row is Forward, the bookmark star, Share and Reload.
-    Then come, in Chrome for Android's order: New tab, History, Clear
-    browsing data, Bookmarks, Recent tabs (the tabs closed lately, reopened
-    as tabs), Find in page, Desktop site (remembered per site, as on Chrome
-    for Android), Block ads, Settings and About Venetium. It scrolls where
-    the screen is short (a phone on its side).
+- Venetium's interface (shell/vi_browser.h) is that of Chrome for iOS as it was
+  on iOS 6 (2012 and 2013), drawn natively in UIKit for iOS 5. (Up to .19 it was
+  Chrome for Android's on a phone, as venetium-w10m lays Chrome out.) Chrome's
+  own interface is its browser layer (//chrome, Views, and for iOS one that needs
+  a system of today), which neither builds here nor fits a 32-bit address space
+  beside the engine.
+  - Its shapes, sizes and colours were measured on screenshots of that Chrome
+    published then. shell/vi_look.mm draws them once for each theme, as images
+    that stretch (the toolbar, a tab, the address's field, a tile, a card), so a
+    bar that slides or a tab that grows costs no drawing; shell/vi_icons.mm has
+    the icons and the palette, with a dark one made of the same shapes.
+  - An iPad has its tabs over the toolbar (shell/vi_tab_strip.mm): each with its
+    site's icon, its title and a button that closes it. They grow narrower as
+    there are more, then the strip scrolls. The toolbar has Back, Forward,
+    Reload, Home, the address (with the star of the bookmarks) and the menu.
+    With the toolbar at the bottom there is no strip, but the button of a phone.
+  - A phone has Back, the address, the menu and the number of its tabs, which
+    leads to them as cards that lie over each other (shell/vi_tab_stack.mm):
+    each with its page's picture (`CopyFromSurface`) and its title; a card is
+    closed by its button or thrown out sideways. Forward, the star, Home, Share
+    and Reload are icons in the menu's first row.
+  - The address bar shows a page's address with its server darker than the rest,
+    and a green lock; of a page of the search engine what was searched for, as
+    Chrome did from 2013 on (`searchQueryOfURL` in vi_store.mm).
+  - What is typed there is an address or a search (`LooksLikeAddress` in
+    vi_browser.mm). An address is one with a scheme, or one word whose server has
+    an ending that there is (the registry list says so: "node.js" has none), a
+    port, four numbers, or a name of the network at home. Everything else is a
+    search with the chosen engine, Google's unless the settings say another.
+    UIKit's keyboard for addresses has no space bar, and up to .19 it was that
+    one, so nobody could type two words. It is the usual keyboard now, with a row
+    of keys over it (`:` `.` `-` `/` `.com` and the ending of the interface's
+    language, shell/vi_keyboard_row.mm), as Chrome had.
+  - While one types, a phone's address bar takes the whole toolbar, with Cancel
+    beside it; an iPad's stays where it is. The suggestions, from the bookmarks
+    and the history, are under it with their sites' icons, and what was typed is
+    bold in their addresses. The page is dark behind them, and a tap there ends
+    it.
+  - The menu is a card with an arrow to its button: New tab, Bookmarks, Recent
+    tabs (the tabs closed lately, reopened as tabs), History, Share (an iPad's),
+    Find in page, Desktop site (remembered per site), Block ads, Clear browsing
+    data, Settings and About Venetium. It scrolls where the screen is short.
   - A site is its registrable domain to "Desktop site", not a host. YouTube
     sends a desktop's browser from m.youtube.com to www.youtube.com: a choice
     kept for the host could be turned on on the one and not off on the other,
@@ -762,10 +789,25 @@ the content layer) as one executable, `Venetium`:
       for the room the controls leave, and what the one had not told the other
       yet came on top: the last lines stayed out of sight. The compositor keeps
       the page where it was (`LayerTreeHostImpl::ActivateSyncTree`).
-  - The tab switcher is a grid of cards: each page's picture
-    (`CopyFromSurface`), its title and a close button.
-  - The new tab page is native: Venetium's name, a search box and the sites
-    visited most.
+  - The new tab page (shell/vi_new_tab_page.mm) has the sites visited most as
+    tiles, each with the picture of its page (3 to 2, from its top), or its icon
+    until the site has been visited, and under them the tabs closed lately. The
+    picture is taken once a day: 5 s after the page is first drawn, again 4 s
+    after it has loaded, once more 12 s later if nobody has touched it (some have
+    only grey boxes to show until then), and whenever the page is left before. The bar at its bottom leads to the
+    bookmarks and to the history. A long press on a tile opens it in a new tab or
+    takes it off. While a page is shown the tiles and their pictures are not kept
+    in memory.
+  - The sites' icons (shell/vi_site_icons.mm) are fetched and decoded by the
+    engine (`WebContents::DownloadImage`), not by iOS: what a site sends is not
+    for the decoders of 2012, which know neither WebP nor SVG. Of those a page
+    names (`DidUpdateFaviconURL`) the one for a home screen is taken first, as it
+    is large, a second after the page has loaded, and kept for two weeks. A site
+    that was visited before there were icons is asked at the two addresses where
+    most have one, by content_shell's blank window (a page's own rules may forbid
+    it another site's icon; and a page hidden for 5 minutes is frozen, so the
+    blank one is woken for it), until it is visited again. Icons and pictures are
+    files in `sites` beside the history and go with it when it is cleared.
   - Native lists stand in for Chrome's pages (chrome://history...): the
     history, the bookmarks, the recent tabs and the settings
     (shell/vi_settings.mm), in Chrome's sections and with venetium-w10m's
@@ -1918,9 +1960,10 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
 - [ ] iOS 8 (users' devices): it started and drew pages; the keyboard
   ended it (fixed above, not confirmed on a device yet)
 - [ ] iOS 9, 12; touch, keyboard, scrolling
-- [x] the Venetium interface (the layout of Chrome for Android, as in
-  venetium-w10m): on an iPad 2, the toolbar, menu, tab switcher, new tab
-  page, address bar suggestions, history and find in page
+- [x] the Venetium interface (the look of Chrome for iOS on iOS 6): on an
+  iPad 2, the tabs, toolbar, menu, new tab page, address bar with its keyboard
+  and suggestions, history and find in page; a phone's look there too, on a
+  part of the screen (the test command `size:320x460`)
 - [x] its ad blocker (EasyList and EasyPrivacy through the subresource
   filter's parts, as venetium-w10m's)
 - [x] error pages and certificates' warnings as Chrome's, with a site's
@@ -2120,8 +2163,11 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   `type TEXT` (as into the address bar), or a command of the interface: menu,
   tabs, newtab, home, back, forward, history, bookmarks, settings, find,
   bookmark, desktop, address, close, fullscreen (the window laid out as for a
-  fullscreen page, and back) or dismiss. With SIGUSR1's snapshots, a computer
-  sees the interface without touching the screen.
+  fullscreen page, and back), type:WORDS and enter (typed into the address bar,
+  with its suggestions), judge:WORDS (an address or a search, into the log), dark, light, top, bottom, panel:N (the new tab page's),
+  size:320x460 (a phone's look on an iPad; size: ends it), upright and free (the
+  interface's orientation locked, and not) or dismiss. With SIGUSR1's snapshots,
+  a computer sees the interface without touching the screen.
 - `venetium://open?url=ADDRESS` opens an address of the web, percent-encoded,
   from another app, and nothing else. Any app and any page in Safari can open
   such a link, and up to .13 it took a `javascript:` address too, which runs in

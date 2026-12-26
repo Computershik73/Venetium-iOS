@@ -61,6 +61,9 @@
 /* vi_settings.mm */
 "Automatic" = "Αυτόματα";
 
+/* vi_browser.mm */
+"Back" = "Πίσω";
+
 /* vi_error_page.mm */
 "Back to safety" = "Επιστροφή στην ασφάλεια";
 
@@ -85,7 +88,7 @@
 /* vi_browser.mm */
 "Bookmarked" = "Προστέθηκε σελιδοδείκτης";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "Bookmarks" = "Σελιδοδείκτες";
 
 /* vi_settings.mm */
@@ -97,7 +100,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Αποθηκευμένες εικόνες και αρχεία";
 
-/* vi_browser_lists.mm, vi_settings.mm, vi_web_contents_view_delegate.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
 "Cancel" = "Ακύρωση";
 
 /* vi_settings.mm */
@@ -127,7 +130,10 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Διαγραφή της λίστας πρόσφατων καρτελών;";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+"Close" = "Κλείσιμο";
+
+/* vi_tab_stack.mm */
 "Close all" = "Κλείσιμο όλων";
 
 /* vi_settings.mm */
@@ -139,7 +145,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy link" = "Αντιγραφή συνδέσμου";
 
-/* vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
 "Delete" = "Διαγραφή";
 
 /* vi_browser_menu.mm */
@@ -151,7 +157,7 @@
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Δωρεά (προς το παρόν μόνο στην ΚΑΚ)";
 
-/* vi_browser_lists.mm, vi_tab_grid.mm */
+/* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Τέλος";
 
 /* vi_settings.mm */
@@ -163,6 +169,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Εύρεση στη σελίδα";
 
+/* vi_browser.mm, vi_browser_menu.mm */
+"Forward" = "Εμπρός";
+
 /* vi_browser.mm */
 "Go to address" = "Μετάβαση στη διεύθυνση";
 
@@ -172,10 +181,10 @@
 /* vi_settings.mm */
 "Hide the toolbar when scrolling" = "Απόκρυψη γραμμής κατά την κύλιση";
 
-/* vi_browser_lists.mm, vi_browser_menu.mm */
+/* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Ιστορικό";
 
-/* vi_settings.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Αρχική σελίδα";
 
 /* vi_settings.mm */
@@ -211,19 +220,25 @@
 /* vi_settings.mm */
 "Log copied" = "Το αρχείο καταγραφής αντιγράφηκε";
 
-/* vi_browser.mm, vi_browser_menu.mm */
+/* vi_browser.mm */
+"Menu" = "Μενού";
+
+/* vi_new_tab_page.mm */
+"Most visited" = "Συχνές επισκέψεις";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Νέα καρτέλα";
 
 /* vi_settings.mm */
 "New tab page" = "Σελίδα νέας καρτέλας";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Δεν υπάρχουν ακόμη σελιδοδείκτες";
 
 /* vi_error_page.mm */
 "No internet" = "Δεν υπάρχει σύνδεση στο διαδίκτυο";
 
-/* vi_browser_lists.mm */
+/* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Δεν έχετε επισκεφτεί ακόμη σελίδες";
 
 /* vi_browser_lists.mm */
@@ -241,7 +256,7 @@
 /* vi_web_contents_view_delegate.mm */
 "Open" = "Άνοιγμα";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Άνοιγμα σε νέα καρτέλα";
 
 /* vi_browser.mm */
@@ -274,7 +289,10 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Πρόσφατες καρτέλες";
 
-/* vi_error_page.mm */
+/* vi_new_tab_page.mm */
+"Recently closed" = "Έκλεισαν πρόσφατα";
+
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Επαναφόρτωση";
 
 /* vi_settings.mm */
@@ -289,7 +307,7 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ρυθμίσεις";
 
-/* vi_settings.mm */
+/* vi_browser_menu.mm, vi_settings.mm */
 "Share" = "Κοινοποίηση";
 
 /* vi_settings.mm */
@@ -298,7 +316,7 @@
 /* vi_settings.mm */
 "Site settings" = "Ρυθμίσεις ιστοτόπων";
 
-/* vi_tab_grid.mm */
+/* vi_browser.mm */
 "Tabs: %lu" = "Καρτέλες: %lu";
 
 /* vi_settings.mm */
@@ -330,6 +348,12 @@
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Δεν ήταν δυνατή η φόρτωση της σελίδας στη διεύθυνση %@.";
+
+/* vi_browser.mm */
+"The page ran out of memory and was loaded again" = "Η μνήμη της σελίδας εξαντλήθηκε και φορτώθηκε ξανά";
+
+/* vi_browser.mm */
+"The page was closed: it needs more memory than there is" = "Η σελίδα έκλεισε: χρειάζεται περισσότερη μνήμη από όση υπάρχει";
 
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Δεν ήταν δυνατή η εύρεση της διεύθυνσης IP του διακομιστή του %@.";
@@ -390,8 +414,6 @@
 
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Το Venetium έκλεισε απροσδόκητα: η σελίδα δεν άνοιξε ξανά";
-"The page ran out of memory and was loaded again" = "Η μνήμη της σελίδας εξαντλήθηκε και φορτώθηκε ξανά";
-"The page was closed: it needs more memory than there is" = "Η σελίδα έκλεισε: χρειάζεται περισσότερη μνήμη από όση υπάρχει";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Το Venetium για Windows 10 Mobile στο GitHub";

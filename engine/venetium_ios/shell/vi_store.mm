@@ -27,6 +27,7 @@ NSString* const kPageZoomKey = @"VIPageZoom";
 NSString* const kJavaScriptOffKey = @"VIJavaScriptOff";
 NSString* const kImagesOffKey = @"VIImagesOff";
 NSString* const kPopupsAllowedKey = @"VIPopupsAllowed";
+NSString* const kHiddenTilesKey = @"VIHiddenTiles";
 
 struct SearchEngine {
   NSString* name;
@@ -160,6 +161,52 @@ NSString* HostOf(NSString* url) {
       CFSTR("!*'();:@&=+$,/?%#[]"), kCFStringEncodingUTF8));
   return [NSString stringWithFormat:kSearchEngines[self.searchEngine].url,
                                     escaped];
+}
+
+// (The page the engine answers with has more in its address, and Google's is of
+// one's own country: the same path and the same parameter are what counts.)
+- (NSString*)searchQueryOfURL:(NSString*)url {
+  NSURL* page = [NSURL URLWithString:url];
+  NSURL* search = [NSURL URLWithString:[self searchURLForQuery:@"q"]];
+  NSString* scheme = page.scheme;
+  if (![scheme isEqualToString:@"https"] && ![scheme isEqualToString:@"http"]) {
+    return nil;
+  }
+  NSString* host = HostOf(url);
+  NSString* wanted = HostOf(search.absoluteString);
+  // ("google." of any country, else the engine's own host.)
+  const BOOL google = [wanted isEqualToString:@"google.com"];
+  if (google ? ![host hasPrefix:@"google."] : ![host isEqualToString:wanted]) {
+    return nil;
+  }
+  NSString* (^path)(NSURL*) = ^NSString*(NSURL* of) {
+    NSString* text = of.path ?: @"";
+    return [text hasSuffix:@"/"] ? [text substringToIndex:text.length - 1]
+                                 : text;
+  };
+  if (![path(page) isEqualToString:path(search)]) {
+    return nil;
+  }
+  NSString* name =
+      [[search.query componentsSeparatedByString:@"="] objectAtIndex:0];
+  // (A search of pictures, of news...: its address says more than its words.)
+  NSString* query = nil;
+  for (NSString* part in [page.query componentsSeparatedByString:@"&"]) {
+    NSRange is = [part rangeOfString:@"="];
+    if (is.location == NSNotFound) {
+      continue;
+    }
+    NSString* key = [part substringToIndex:is.location];
+    NSString* value = [part substringFromIndex:is.location + 1];
+    if ([key isEqualToString:name]) {
+      query = [[value stringByReplacingOccurrencesOfString:@"+" withString:@" "]
+          stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    } else if (([key isEqualToString:@"tbm"] || [key isEqualToString:@"udm"]) &&
+               value.length) {
+      return nil;
+    }
+  }
+  return query.length ? query : nil;
 }
 
 - (BOOL)desktopByDefault {
@@ -490,18 +537,32 @@ NSString* HostOf(NSString* url) {
 }
 
 - (void)clearHistory {
+  [[NSUserDefaults standardUserDefaults] removeObjectForKey:kHiddenTilesKey];
   [_history removeAllObjects];
   [self saveHistorySoon];
 }
 
+- (void)hideFromMostVisited:(NSString*)url {
+  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+  NSString* host = HostOf(url);
+  NSMutableArray* hidden = [[defaults arrayForKey:kHiddenTilesKey] mutableCopy]
+                               ?: [NSMutableArray array];
+  if (host.length && ![hidden containsObject:host]) {
+    [hidden addObject:host];
+    [defaults setObject:hidden forKey:kHiddenTilesKey];
+  }
+}
+
 - (NSArray*)mostVisited:(NSUInteger)limit {
+  NSArray* hidden =
+      [[NSUserDefaults standardUserDefaults] arrayForKey:kHiddenTilesKey];
   NSMutableDictionary* bySite = [NSMutableDictionary dictionary];
   for (VIPage* page in _history) {
     if (![page.url hasPrefix:@"http"]) {
       continue;
     }
     NSString* host = HostOf(page.url);
-    if (!host.length) {
+    if (!host.length || [hidden containsObject:host]) {
       continue;
     }
     VIPage* best = [bySite objectForKey:host];
