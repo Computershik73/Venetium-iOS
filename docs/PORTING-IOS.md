@@ -1379,7 +1379,10 @@ and `-file=` writes Chromium's own trace of a video's frames.
   pixels are repeated there (`RepeatLastWholePixels`). The color planes of other
   pictures scaled down stay halved, as in those shown whole: half of the memory.
 - The scripts' text is compressed when the page is idle, not only in the
-  background.
+  background. It is also when memory is short, and then the compressed text, of up
+  to some megabytes, may find no room itself: that ended the app (rutube.ru after
+  vc.ru on an iPad 2, 1.6 MB with 85 MB of addresses left in small pieces). The text
+  stays as it is then (patch 0169).
 - PartitionAlloc gives empty pages back, and what the threads' caches hold,
   every few seconds, but at first a minute after the start: a heavy first page
   held twice what it needed until then (in desktop Chrome, rutube.ru 62 MB, then
@@ -1692,7 +1695,9 @@ ahead:
   it is another build's, and is left alone.
 
 `--vi-programs-ahead=0` does without. In a minute of habr.com on an iPhone 4 as it
-is after a start of the phone, compiling then took 0.3 s, not 7.5.
+is after a start of the phone, compiling then took 0.3 s, not 7.5. On an iPad 2,
+104 programs took 7.3 s of one of its two cores, within the 19 s in which the first
+page was loaded and scrolled.
 
 One program took the driver 2.6 s: SVG's noise (`feTurbulence`), which an
 advertisement uses, with `feDisplacementMap`, to give a box ragged edges. Such a

@@ -34,6 +34,25 @@ the same engine on a PC. Numbers like 0167 are patches in `patches/ios`.
 | One letter's pictures | 4 x 393 us | 143 us, once | iPhone 4 |
 | AES-128-GCM / X25519 | 3.5 MB/s / 793 a second | 31 / 1745 | iPad 2 |
 
+### .17 and .19 side by side
+
+Both builds on the same iPad 2 within an hour (2026-12-26), in pictures a second over
+all scrolls of a site, and the longest time a page stood still. "After a restart": with
+the graphics driver's cache emptied (iOS empties it as the device starts).
+
+| | .17 | .19 | .17 after a restart | .19 after a restart |
+|---|---|---|---|---|
+| m.youtube.com | 39, 0.65 s | 56, 0.15 s | 35, 0.75 s | 55, 0.56 s |
+| habr.com | 35, 0.74 s | 56, 0.10 s | 35, 0.74 s | 53, 0.26 s |
+| pikabu.ru | 46, 0.36 s | 55, 0.22 s | 43, 0.36 s | 48, 0.73 s |
+| vc.ru | 24, 0.38 s | 54, 0.19 s | 13, 1.15 s | 50, 0.36 s |
+| rutube.ru | 16, 2.5 s | 51, 0.21 s | 24, 0.31 s | 42, 0.83 s |
+| the five | 34 | 55 | 31 | 51 |
+
+What did not change there: scripts beside 97 placeholders (376 and 379 rounds a second)
+and a page of such placeholders scrolled (58 to 60 pictures a second with either): two
+cores have the time for them.
+
 ## How the causes were found
 
 What worked, in the order worth trying:
@@ -239,6 +258,15 @@ place, and those are what a user sees.
   was the page in all runs that had the line).
 - **A chip that waits looks busy.** glFinish() around a frame took 5 or 15 ms for the same
   picture: the 10 are the wait for the screen to give a buffer back.
+- **An error page scrolls too.** A page that has loaded half a second after it was asked
+  for, was never "first drawn" and then scrolls at 42 pictures a second without any
+  wait is Chromium's own page for "no connection".
+- **A VPN on the device may have stopped carrying anything**, with its programs alive.
+  Those for iOS 5 and 6 turn connections round with the packet filter: `pfctl -s rules |
+  grep -c .` says 0 then. On the iPad 2 a second VPN client was installed, whose daemon
+  is started by launchd whenever it has ended, and as it starts it sets the filter anew:
+  the rules of the one in use are gone, and the next page has no connection. (Such a
+  daemon is likely what iOS ends first when a page needs the memory.)
 - **The first run after changing the version** has cold shader caches: compare second
   runs, or make both cold on purpose (delete the driver's cache).
 - **A sampler slows a scroll down.** For speed, runs without one.
@@ -298,11 +326,17 @@ On the PC this was done on, in `work/` (not in git, as its logs hold browsed add
   (pikabu, the plain page): compositor 9.3 and 3.8, viz 5.1 and 2.8, graphics 5.6 and
   2.8, main 8.4 and 3.8 (that one goes by the touches, not by the pictures). The page
   has 74 layers, 39 of them only because they lie over something animated.
-- `programs-543.bin`, the first list of GL programs for A5 and A6, is to be made on an
-  iPad 2; .19 has not run on one yet.
 - The driver's cache is on by itself on iOS 6 and 7 only. Whether iOS 8 to 10 leave the
   app alive in the background with it (`drivercache`) needs a tester: without it these
   compile every program at every start.
+- **Five to eight heavy sites in a row end the app on an iPad 2**, with either build
+  (YouTube, habr.com, pikabu.ru, vc.ru, rutube.ru, lenta.ru, drom.ru, and again: .17 at
+  the fifth, .19 at the fifth and at the eighth). Not the memory runs out but its
+  addresses: some 80 MB are free, none of it 2 MB in one piece. Of the 958 MB in use
+  then: 237 the system's shared cache, 118 the binary, 185 PartitionAlloc (94 of them
+  in RAM), 106 the graphics driver, 65 V8, 41 stacks, 38 system malloc's regions (3
+  used), 34 two fonts for Chinese and Japanese, 18 the system's ICU, 11 UIKit's
+  pictures. The fonts, malloc's regions and the stacks are the next to look at.
 - On pikabu.ru a sound device ran all the time with no video in sight: 3 % of an A4
   here and 4 % in iOS's mediaserverd.
 - The threads of the one process tell each other everything by messages: writing them

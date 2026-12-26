@@ -610,7 +610,7 @@ std::vector<Job> InOrder(Kept kept, bool from_app) {
 }
 
 // The programs that come with the app for a device's graphics chip: a file of a
-// run on such a device (work of tools/keep-programs.sh).
+// run on such a device (tools/gl-programs.py makes it).
 std::string FileOfApp(const std::string& renderer) {
   if (renderer.find("SGX") == std::string::npos) {
     return std::string();

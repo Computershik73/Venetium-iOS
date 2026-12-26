@@ -1,0 +1,18 @@
+diff --git a/third_party/blink/renderer/platform/bindings/parkable_string.cc b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+index dff20525..40c52672 100644
+--- a/third_party/blink/renderer/platform/bindings/parkable_string.cc
++++ b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+@@ -891,6 +891,13 @@ void ParkableStringImpl::CompressInBackground(
+     params->string->Unlock();
+ #endif  // defined(ADDRESS_SANITIZER)
+ 
++    if (ok) {
++      // Venetium: a Vector that finds no room ends the app, and strings are
++      // compressed just when there is little: 1.6 MB of a script were asked for
++      // on an iPad 2 with 85 MB of addresses left, all of them in small pieces.
++      // Without room for it the string stays as it is.
++      ok = NullableCharBuffer(compressed_size).data() != nullptr;
++    }
+     if (ok) {
+       compressed = std::make_unique<Vector<uint8_t>>();
+       // Not using realloc() as we want the compressed data to be a regular
