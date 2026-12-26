@@ -182,7 +182,9 @@ the address space into the log, and saves the screen as `snapshot-101.png`.
   what runs laid out together, BoringSSL's assembly made for iOS, locks, a
   message pump and thread-locals that iOS 5 to 9 have no quick ones of.
 
-[docs/PORTING-IOS.md](docs/PORTING-IOS.md) tells how and why, piece by piece.
+[docs/PORTING-IOS.md](docs/PORTING-IOS.md) tells how and why, piece by piece;
+[docs/SPEED.md](docs/SPEED.md) what made it fast on such devices, and how that
+was found.
 
 ## Layout
 
@@ -196,7 +198,7 @@ args/                  the GN arguments, per architecture
 app/                   theos: the bundle, its translations and icons, the .deb
 tools/                 the build, step by step (build-all.sh runs them all);
                        idevice.py: a device over USB (install, logs, SSH)
-docs/                  PORTING-IOS.md: how and why
+docs/                  PORTING-IOS.md: how and why; SPEED.md: what made it fast
 ```
 
 ## Build

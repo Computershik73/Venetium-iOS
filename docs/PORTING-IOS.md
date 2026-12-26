@@ -988,6 +988,9 @@ layer, which autofill reached; it now takes only its feature list),
 
 ## Speed and memory
 
+(What was slow, how the causes were found, what each change gave and what did not
+help is in [SPEED.md](SPEED.md); here is how it is now.)
+
 An iPad 2 (two Cortex-A9 of 1 GHz, 512 MB, iOS 6.1.3) is the measure: a
 stack sampler that runs beside the app there told what to change, YouTube's
 mobile site and a long article of Wikipedia's were the pages. What was
@@ -1471,6 +1474,16 @@ and `-file=` writes Chromium's own trace of a video's frames.
   strings, JSON, new code) ran 1.4 times a second next to them when cold and 8 times
   when warm; now it is 12 and 116, and 14 and 138 without placeholders. With time to
   spare they move as before. `--vi-ornament-share=0` is the way before.
+- An animation that goes on for more than a minute is an ornament too: pikabu.ru
+  has spinners of a thousand turns beside pictures that were loaded long ago, and
+  they kept 60 frames a second going for good (patch 0168).
+- What is animated so is a layer of its own, and so is what lies above it. Each
+  costs an A4 a sixth of a millisecond a frame, moving or not: a page with a hundred
+  shimmering boxes scrolled at 18 to 24 pictures a second, at 29 with the shimmer
+  stopped, at 55 without it. On one processor the first twelve ornaments of a page
+  run, the most that a spinner is made of, and what comes after them stands still, as
+  its page has it without the animation: 48 to 57 (`IsOneOrnamentTooMany` in Blink's
+  css_animations.cc; `--vi-most-ornaments=0` for all).
 - Animated images have a clock each, and a forum's page a dozen smileys in
   sight: some frame of one of them is due at nearly every refresh of the screen,
   and has its tile drawn and the layers composited again. Where there are more

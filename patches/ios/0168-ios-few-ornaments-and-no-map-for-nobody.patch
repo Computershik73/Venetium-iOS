@@ -1,0 +1,233 @@
+diff --git a/cc/animation/keyframe_effect.cc b/cc/animation/keyframe_effect.cc
+index 405a08d5..afd7813d 100644
+--- a/cc/animation/keyframe_effect.cc
++++ b/cc/animation/keyframe_effect.cc
+@@ -801,8 +801,11 @@ base::TimeDelta KeyframeEffect::MinimumTickInterval() const {
+       continue;
+     }
+     base::TimeDelta interval = model->curve()->TickInterval();
+-    // (What goes on forever is an ornament, for which half the frames do.)
+-    if (interval.is_zero() && !std::isfinite(model->iterations())) {
++    // (What goes on forever is an ornament, for which half the frames do. For
++    // more than a minute as well: spinners are given a thousand turns.)
++    if (interval.is_zero() &&
++        (!std::isfinite(model->iterations()) ||
++         model->curve()->Duration() * model->iterations() > base::Minutes(1))) {
+       interval = base::Hertz(30);
+     }
+     if (interval.is_zero())
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index cc524857..8645078a 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -3768,6 +3768,17 @@ std::optional<viz::HitTestRegionList> LayerTreeHostImpl::BuildHitTestData() {
+   hit_test_region_list->bounds = active_tree_->GetDeviceViewport();
+   hit_test_region_list->transform = DrawTransform();
+ 
++  // Venetium: what overlaps what is asked for surfaces only that input may go
++  // to, the frames of other processes, and most pages have none: 9 % of the
++  // compositor's work in a scroll was a map of all layers for nobody.
++  if (std::ranges::none_of(*active_tree(), [](const LayerImpl* layer) {
++        return layer->is_surface_layer() &&
++               static_cast<const SurfaceLayerImpl*>(layer)
++                   ->surface_hit_testable();
++      })) {
++    return hit_test_region_list;
++  }
++
+   float device_scale_factor = active_tree()->device_scale_factor();
+ 
+   Region overlapping_region;
+diff --git a/components/viz/service/display/direct_renderer.cc b/components/viz/service/display/direct_renderer.cc
+index e7d4d65c..3151454a 100644
+--- a/components/viz/service/display/direct_renderer.cc
++++ b/components/viz/service/display/direct_renderer.cc
+@@ -250,6 +250,45 @@ void DirectRenderer::DrawFrame(
+       LOG(WARNING) << "vi: pictures of their own in a frame:"
+                    << (pictures.empty() ? " none" : pictures);
+     }
++    // (--vi-scrolls=quads: every two seconds also what a frame is drawn of,
++    // from the front to the back, and how many times over that covers the
++    // screen.)
++    static const bool lists =
++        base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++            "vi-scrolls") == "quads";
++    static base::TimeTicks listed;
++    if (lists && base::TimeTicks::Now() - listed > base::Seconds(2)) {
++      listed = base::TimeTicks::Now();
++      std::string parts;
++      float area = 0;
++      for (const DrawQuad* quad : root_render_pass->quad_list) {
++        const SharedQuadState& state = *quad->shared_quad_state;
++        gfx::RectF rect = state.quad_to_target_transform.MapRect(
++            gfx::RectF(quad->visible_rect));
++        if (state.clip_rect) {
++          rect.Intersect(gfx::RectF(*state.clip_rect));
++        }
++        rect.Intersect(gfx::RectF(root_render_pass->damage_rect));
++        if (rect.IsEmpty()) {
++          continue;
++        }
++        area += rect.size().GetArea();
++        base::StrAppend(
++            &parts,
++            {" ", base::NumberToString(static_cast<int>(quad->material)), ":",
++             gfx::ToEnclosingRect(rect).ToString(),
++             quad->ShouldDrawWithBlending() ? " blended" : "",
++             state.mask_filter_info.HasRoundedCorners() ? " rounded" : "",
++             state.quad_to_target_transform.IsIdentityOrIntegerTranslation()
++                 ? ""
++                 : " scaled",
++             ";"});
++      }
++      LOG(WARNING) << "vi: a frame of " << root_render_pass->quad_list.size()
++                   << " quads, " << area / device_viewport_size.GetArea()
++                   << " times the screen, damage "
++                   << root_render_pass->damage_rect.ToString() << ":" << parts;
++    }
+   }
+ #endif
+ 
+diff --git a/third_party/blink/renderer/core/animation/css/css_animations.cc b/third_party/blink/renderer/core/animation/css/css_animations.cc
+index 57346365..f6c94772 100644
+--- a/third_party/blink/renderer/core/animation/css/css_animations.cc
++++ b/third_party/blink/renderer/core/animation/css/css_animations.cc
+@@ -34,6 +34,12 @@
+ #include <bitset>
+ #include <tuple>
+ 
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "build/build_config.h"
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#include "base/ios/old_processor.h"
++#endif
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_computed_effect_timing.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_timeline_range_offset.h"
+@@ -1805,6 +1811,47 @@ void CSSAnimations::CalculateTimelineUpdate(
+   CalculateTimelineAttachmentUpdate(update, animating_element);
+ }
+ 
++// Venetium for iOS: whether |document| has as many ornaments as it may have at
++// a time (DocumentTimeline::IsOrnament; see also base/ios/ornament_share.h).
++// What is animated so is a layer of its own, moving or not, and each costs an
++// A4 a sixth of a millisecond a frame: a page with a hundred shimmering boxes
++// scrolled at 22 pictures a second, at 29 with the shimmer stopped, at 55
++// without it. There the first twelve run, the most that a spinner is made of,
++// and what comes after them has the look that its page gives it without the
++// animation. (--vi-most-ornaments=0: all, to compare.)
++static bool IsOneOrnamentTooMany(const Document& document,
++                                 const Timing& timing) {
++  static const int most = [] {
++    int number = 0;
++    if (base::StringToInt(
++            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                "vi-most-ornaments"),
++            &number)) {
++      return number;
++    }
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    if (base::ios::GetOldProcessor() == base::ios::OldProcessor::kA4) {
++      return 12;
++    }
++#endif
++    return 0;
++  }();
++  if (most == 0 || !DocumentTimeline::IsOrnament(timing)) {
++    return false;
++  }
++  PostStyleUpdateScope::AnimationData* beginning =
++      PostStyleUpdateScope::CurrentAnimationData();
++  if (document.Timeline().OrnamentsRunning() +
++          (beginning ? beginning->ornaments : 0) >=
++      most) {
++    return true;
++  }
++  if (beginning) {
++    ++beginning->ornaments;
++  }
++  return false;
++}
++
+ void CSSAnimations::CalculateAnimationUpdate(
+     CSSAnimationUpdate& update,
+     Element& animating_element,
+@@ -2021,6 +2068,10 @@ void CSSAnimations::CalculateAnimationUpdate(
+         }
+       } else {
+         DCHECK(!is_animation_style_change);
++        if (!is_paused && IsOneOrnamentTooMany(animating_element.GetDocument(),
++                                               specified_timing)) {
++          continue;
++        }
+         AnimationTimeline* timeline =
+             ComputeTimeline(&animating_element, style_timeline, update,
+                             /* existing_timeline */ nullptr);
+diff --git a/third_party/blink/renderer/core/animation/document_timeline.cc b/third_party/blink/renderer/core/animation/document_timeline.cc
+index 9e0561a2..353d7bb0 100644
+--- a/third_party/blink/renderer/core/animation/document_timeline.cc
++++ b/third_party/blink/renderer/core/animation/document_timeline.cc
+@@ -58,7 +58,7 @@ namespace {
+ bool IsEndless(const Animation& animation) {
+   return animation.effect() && !animation.pending() &&
+          !animation.CompositorPending() &&
+-         !std::isfinite(animation.effect()->SpecifiedTiming().iteration_count);
++         DocumentTimeline::IsOrnament(animation.effect()->SpecifiedTiming());
+ }
+ #endif
+ 
+@@ -126,6 +126,22 @@ DocumentTimeline::InitialStartTimeForAnimations() {
+   return std::nullopt;
+ }
+ 
++bool DocumentTimeline::IsOrnament(const Timing& timing) {
++  return !std::isfinite(timing.iteration_count) ||
++         (timing.iteration_duration &&
++          timing.iteration_duration->InSecondsF() * timing.iteration_count >
++              60);
++}
++
++int DocumentTimeline::OrnamentsRunning() const {
++  int running = 0;
++  for (const auto& animation : animations_needing_update_) {
++    running += animation->effect() &&
++               IsOrnament(animation->effect()->SpecifiedTiming());
++  }
++  return running;
++}
++
+ void DocumentTimeline::ScheduleNextService() {
+   DCHECK_EQ(outdated_animation_count_, 0U);
+ 
+diff --git a/third_party/blink/renderer/core/animation/document_timeline.h b/third_party/blink/renderer/core/animation/document_timeline.h
+index 2d4b0fb5..ff398af2 100644
+--- a/third_party/blink/renderer/core/animation/document_timeline.h
++++ b/third_party/blink/renderer/core/animation/document_timeline.h
+@@ -74,6 +74,12 @@ class CORE_EXPORT DocumentTimeline : public AnimationTimeline {
+   std::optional<base::TimeDelta> InitialStartTimeForAnimations() override;
+   bool HasPendingUpdates() const { return !animations_needing_update_.empty(); }
+ 
++  // Venetium: an animation without an end is an ornament, and so is one that
++  // goes on for more than a minute (spinners are given a thousand turns).
++  static bool IsOrnament(const Timing& timing);
++  // How many of them are running.
++  int OrnamentsRunning() const;
++
+   // The zero time of DocumentTimeline is computed by adding a separate
+   // |origin_time_| from DocumentTimelineOptions.
+   // https://w3.org/TR/web-animations-1/#origin-time
+diff --git a/third_party/blink/renderer/core/css/post_style_update_scope.h b/third_party/blink/renderer/core/css/post_style_update_scope.h
+index 90ed7f61..8a3971ae 100644
+--- a/third_party/blink/renderer/core/css/post_style_update_scope.h
++++ b/third_party/blink/renderer/core/css/post_style_update_scope.h
+@@ -62,6 +62,9 @@ class CORE_EXPORT PostStyleUpdateScope {
+ 
+     bool HasOldStyles() const { return !old_styles_.empty(); }
+ 
++    // Venetium: how many animations without an end are to begin.
++    int ornaments = 0;
++
+    private:
+     friend class PostStyleUpdateScope;
+     friend class ContainerQueryTest;
