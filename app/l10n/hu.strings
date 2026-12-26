@@ -391,6 +391,7 @@
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "A Venetium váratlanul bezárult: az oldal nem nyílt meg újra";
 "The page ran out of memory and was loaded again" = "Az oldal kifogyott a memóriából, ezért újratöltődött";
+"The page was closed: it needs more memory than there is" = "Az oldal bezárult: több memóriát igényel, mint amennyi van";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "A Windows 10 Mobile-os Venetium a GitHubon";

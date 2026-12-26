@@ -1,0 +1,112 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+index e68e8399..5b32db6d 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+@@ -34,9 +34,9 @@
+ #endif
+ 
+ #if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+-// Venetium: called when the reserve of addresses was given up, as nothing else
+-// was left (shell/vi_platform_delegate.mm sets it). Under PartitionAlloc's
+-// locks: it must not allocate.
++// Venetium: called each time a part of the reserve of addresses comes into use,
++// as nothing else is left (shell/vi_platform_delegate.mm sets it). Under
++// PartitionAlloc's locks: it must not allocate.
+ extern "C" {
+ void (*vi_reserve_of_addresses_used)() = nullptr;
+ }
+@@ -572,6 +572,63 @@ bool ReleaseReservation() {
+   return true;
+ }
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++// Venetium: (these three are declared by their callers.)
++
++// `length` bytes of the reserve, mapped and inaccessible as they are; 0 if it
++// has not as much. Set free for a moment they would be everybody's, and the
++// first small mapping would end up in the middle of them.
++uintptr_t TakeFromReservation(size_t length) {
++  constexpr size_t kSuperPage = size_t{2} << 20;
++  const size_t taken = internal::base::bits::AlignUp(length, kSuperPage);
++  internal::ScopedGuard guard(GetReserveLock());
++  if (!length || s_reservation_size < taken) {
++    return 0;
++  }
++  const uintptr_t address = s_reservation_address;
++  s_reservation_size -= taken;
++  s_reservation_address = s_reservation_size ? address + taken : 0;
++  if (taken > length) {
++    FreePages(address + length, taken - length);
++  }
++  g_addresses_are_short.store(true, std::memory_order_relaxed);
++  if (vi_reserve_of_addresses_used) {
++    vi_reserve_of_addresses_used();
++  }
++  return address;
++}
++
++// Whether there is a reserve of `size` or more: a new one if there is room, in
++// the place of what is left of the last.
++bool RenewReservation(size_t size) {
++  constexpr size_t kSuperPage = size_t{2} << 20;
++  internal::ScopedGuard guard(GetReserveLock());
++  if (s_reservation_size < size) {
++    const uintptr_t address = internal::SystemAllocAlignedPagesInternal(
++        0, size, kSuperPage,
++        PageAccessibilityConfiguration(
++            PageAccessibilityConfiguration::kInaccessible),
++        PageTag::kChromium);
++    if (!address) {
++      return false;
++    }
++    g_total_mapped_address_space.fetch_add(size, std::memory_order_relaxed);
++    if (s_reservation_address) {
++      FreePages(s_reservation_address, s_reservation_size);
++    }
++    s_reservation_address = address;
++    s_reservation_size = size;
++  }
++  g_addresses_are_short.store(false, std::memory_order_relaxed);
++  return true;
++}
++
++size_t ReservationLeft() {
++  internal::ScopedGuard guard(GetReserveLock());
++  return s_reservation_size;
++}
++#endif  // PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++
+ bool HasReservationForTesting() {
+   internal::ScopedGuard guard(GetReserveLock());
+   return s_reservation_address;
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+index cd913334..e23e4bea 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+@@ -40,7 +40,9 @@
+ 
+ #if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+ namespace partition_alloc {
+-extern std::atomic<bool> g_addresses_are_short;  // page_allocator.cc
++// (page_allocator.cc.)
++extern std::atomic<bool> g_addresses_are_short;
++uintptr_t TakeFromReservation(size_t length);
+ }
+ #endif
+ 
+@@ -198,8 +200,13 @@ uintptr_t ReserveMemory(pool_handle pool,
+   }
+   uintptr_t address =
+       ReserveMemoryFromPool(pool, requested_address, requested_size);
+-  if (!address && !may_refuse && ReleaseReservation()) {
+-    address = ReserveMemoryFromPool(pool, 0, requested_size);
++  if (!address && !may_refuse) {
++    address = TakeFromReservation(requested_size);
++    if (address) {
++      AddressPoolManager::GetInstance().MarkUsed(pool, address, requested_size);
++    } else if (ReleaseReservation()) {
++      address = ReserveMemoryFromPool(pool, 0, requested_size);
++    }
+   }
+   return address;
+ #else

@@ -773,6 +773,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   UITextField* _address;
   UIView* _content;
   VINewTabPage* _ntp;
+  // (Until it is loaded again.)
+  __weak VITab* _closedForMemory;
   UITableView* _suggestions;
   NSArray* _suggestionItems;
   // The servers connected to since the typing began, or the app came back.
@@ -1750,17 +1752,18 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
 }
 
-- (void)reloadForMemory {
+- (void)closeForMemory {
   VITab* tab = _selected;
-  static NSTimeInterval last = 0;
-  const NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-  if (!tab.shell || tab.ntp || !tab.url.length || now - last < 60) {
+  if (!tab.shell || tab.ntp || !tab.url.length) {
     LOG(WARNING) << "vi: no addresses are left, and there is no page to close";
     return;
   }
+  static NSTimeInterval last = 0;
+  const NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  const BOOL again = now - last < 60;
   last = now;
-  LOG(WARNING) << "vi: no addresses are left for the page: it is closed and "
-                  "loaded again";
+  LOG(WARNING) << "vi: no addresses are left for the page: it is closed"
+               << (again ? ", for the second time in a minute" : "");
   if (_fullscreen) {
     tab.shell->web_contents()->ExitFullscreen(true);
     [self showFullscreen:NO];
@@ -1768,8 +1771,24 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self stopWaitingForLock];
   [self lockOrientations:0 forShell:nullptr];
   [self closePageOf:tab];
-  [self selectTab:tab];
+  if (again) {
+    tab.ntp = YES;
+    [self selectTab:tab];
+    [self showNotice:L(@"The page was closed: it needs more memory than there "
+                       @"is")];
+    return;
+  }
+  _closedForMemory = tab;
   [self showNotice:L(@"The page ran out of memory and was loaded again")];
+}
+
+- (void)loadAfterMemory {
+  VITab* tab = _closedForMemory;
+  _closedForMemory = nil;
+  if (tab && tab == _selected && !tab.shell && !tab.ntp) {
+    LOG(WARNING) << "vi: the page closed for want of addresses is loaded again";
+    [self selectTab:tab];
+  }
 }
 
 - (void)tabsChanged {

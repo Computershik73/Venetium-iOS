@@ -1,0 +1,124 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+index 460e7df3..e68e8399 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator.cc
+@@ -44,6 +44,12 @@ void (*vi_reserve_of_addresses_used)() = nullptr;
+ 
+ namespace partition_alloc {
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++// Venetium: from then on until there is a new one: who may be refused is
++// refused (partition_bucket.cc).
++std::atomic<bool> g_addresses_are_short{false};
++#endif
++
+ namespace {
+ 
+ internal::Lock g_reserve_lock;
+@@ -259,7 +265,9 @@ uintptr_t AllocAlignedPages(uintptr_t hint,
+     ret = internal::SystemAllocAlignedPagesInternal(0, length, align,
+                                                     accessibility, page_tag);
+   }
+-  if (!ret && ReleaseReservation()) {
++  // (PartitionAlloc's own pages: only for who may not be refused, which
++  // partition_bucket.cc knows.)
++  if (!ret && page_tag != PageTag::kPartitionAlloc && ReleaseReservation()) {
+     ret = internal::SystemAllocAlignedPagesInternal(0, length, align,
+                                                     accessibility, page_tag);
+   }
+@@ -521,6 +529,7 @@ bool ReserveAddressSpace(size_t size) {
+       g_total_mapped_address_space.fetch_add(size, std::memory_order_relaxed);
+       s_reservation_address = mem;
+       s_reservation_size = size;
++      g_addresses_are_short.store(false, std::memory_order_relaxed);
+       return true;
+     }
+     return false;
+@@ -549,6 +558,9 @@ bool ReleaseReservation() {
+     return false;
+   }
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  g_addresses_are_short.store(true, std::memory_order_relaxed);
++#endif
+   FreePages(s_reservation_address, s_reservation_size);
+   s_reservation_address = 0;
+   s_reservation_size = 0;
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+index fc00b068..ca9978b8 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+@@ -5,6 +5,7 @@
+ #include "partition_alloc/partition_bucket.h"
+ 
+ #include <array>
++#include <atomic>
+ #include <cstdint>
+ #include <tuple>
+ #include <utility>
+@@ -37,6 +38,12 @@
+ #include "partition_alloc/slot_start.h"
+ #include "partition_alloc/tagging.h"
+ 
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++namespace partition_alloc {
++extern std::atomic<bool> g_addresses_are_short;  // page_allocator.cc
++}
++#endif
++
+ namespace partition_alloc::internal {
+ 
+ namespace {
+@@ -176,6 +183,30 @@ uintptr_t ReserveMemoryFromPool(pool_handle pool,
+   return reserved_address;
+ }
+ 
++// Venetium: as ReserveMemoryFromPool(). The reserve of addresses is for those
++// whom a refusal ends the process for: a page that asked for array buffers
++// until it was refused had taken it too, and the next small thing anybody made
++// was the end. So who can be refused is not given it, nor anything else until
++// there is a new one.
++uintptr_t ReserveMemory(pool_handle pool,
++                        uintptr_t requested_address,
++                        size_t requested_size,
++                        bool may_refuse) {
++#if PA_BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  if (may_refuse && g_addresses_are_short.load(std::memory_order_relaxed)) {
++    return 0;
++  }
++  uintptr_t address =
++      ReserveMemoryFromPool(pool, requested_address, requested_size);
++  if (!address && !may_refuse && ReleaseReservation()) {
++    address = ReserveMemoryFromPool(pool, 0, requested_size);
++  }
++  return address;
++#else
++  return ReserveMemoryFromPool(pool, requested_address, requested_size);
++#endif
++}
++
+ SlotSpanMetadata* PartitionDirectMap(PartitionRoot* root,
+                                      AllocFlags flags,
+                                      size_t raw_size,
+@@ -265,7 +296,8 @@ SlotSpanMetadata* PartitionDirectMap(PartitionRoot* root,
+ #if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+       ScopedSyscallTimer timer{root};
+ #endif
+-      reservation_start = ReserveMemoryFromPool(pool, 0, reservation_size);
++      reservation_start =
++          ReserveMemory(pool, 0, reservation_size, /*may_refuse=*/return_null);
+     }
+     if (!reservation_start) [[unlikely]] {
+       if (return_null) {
+@@ -821,8 +853,9 @@ uintptr_t PartitionBucket::AllocNewSuperPageSpan(PartitionRoot* root,
+   // architectures.
+   uintptr_t requested_address = root->next_super_page_;
+   pool_handle pool = root->ChoosePool();
+-  uintptr_t super_page_span_start = ReserveMemoryFromPool(
+-      pool, requested_address, super_page_count * kSuperPageSize);
++  uintptr_t super_page_span_start = ReserveMemory(
++      pool, requested_address, super_page_count * kSuperPageSize,
++      /*may_refuse=*/ContainsFlags(flags, AllocFlags::kReturnNull));
+   if (!super_page_span_start) [[unlikely]] {
+     if (ContainsFlags(flags, AllocFlags::kReturnNull)) {
+       return 0;

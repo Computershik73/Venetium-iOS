@@ -575,12 +575,31 @@ the content layer) as one executable, `Venetium`:
     address. Super pages get the lowest of all, whatever was hinted.
   - 16 MB are kept from everybody (`partition_alloc::ReserveAddressSpace`,
     which Chromium has for 32-bit Windows; `WatchReserve` in shell/
-    vi_platform_delegate.mm). When PartitionAlloc finds nothing else it has
-    them, and the shell is told by a semaphore, as that is under the
-    allocator's locks: all caches let go, the tabs behind close. If no new
-    reserve is to be had 3 s later, the page in front is what takes the
-    addresses. It is closed and loaded again with a word about it, as Safari
-    does, and the app goes on (`reloadForMemory`; not twice in a minute).
+    vi_platform_delegate.mm). When PartitionAlloc finds nothing else it has its
+    super pages from them, one by one and as they are mapped: set free for a
+    moment they were everybody's, and small mappings broke them up (patch 0176).
+    The shell is told by a semaphore, as that is under the allocator's locks:
+    all caches let go, the tabs behind close. If no new reserve is to be had
+    within 3 s, or less than 8 MB of this one are left, the page in front is
+    what takes the addresses. It is closed, what it had is collected, and it is
+    loaded again with a word about it, as Safari does, and the app goes on
+    (`closeForMemory`). The second time in a minute it is closed for good, and
+    its tab is an empty one.
+  - The reserve is for those whom a refusal ends the process for (patch 0174). A
+    page asks for an ArrayBuffer with `TryAlloc` and gets a RangeError where
+    there is no room; one that asked until then had taken the reserve too, and
+    the next string anybody made was the end. Until there is a new reserve who
+    can be refused is.
+  - Super pages with nothing in them go back to the system when addresses are
+    short, and after a page was closed for them (patch 0175,
+    `MemoryReclaimer::GiveBackSuperPages`). PartitionAlloc never does that: what
+    was a super page once stays its partition's, so a page that had filled 440
+    MB with small ArrayBuffers left them to the next one as room for small
+    ArrayBuffers. Every slot span of such a page is decommitted; they are taken
+    out of their buckets' lists, the extents are made anew, and the end of the
+    page is forgotten as a place for short spans (patch 0130). In the Linux
+    build it ran every 5 ms beside ten sites, 11,000 and 18,000 times, and
+    beside four threads at work.
   - A large block PartitionAlloc cannot map no longer ends the process
     (patch 0065). PartitionAlloc maps a block of 1 MB or more as one
     reservation aligned to 2 MB, and its malloc terminates on failure. The
@@ -624,7 +643,16 @@ the content layer) as one executable, `Venetium`:
     system's code must not see a region that is not whole. (Blocks above 127 KB
     are the system's as before: it maps each by itself.) Tweaks of a jailbroken
     device may have begun threads before main(): all others are stopped for that
-    moment, and nothing is changed while one of them is in malloc.
+    moment, and nothing is changed while one of them is in malloc. A zone has to
+    know the blocks it makes now: the Objective-C runtime and SQLite ask the zone
+    itself for a block's size, not malloc_size(), and libobjc divides by the
+    answer (the first build of .20 said 0 and ended within its first second).
+  - What is done to iOS's own code at the start may not suit every version of it,
+    and few were there to try. So a file `zones` is written before it and removed
+    when the app is up: where it is found at the next start, that one leaves iOS's
+    libraries alone, the one after tries once more, and after a second failure
+    all of that build do without (`IsToBeTried` in shell/vi_system_memory.cc;
+    the log says so in the line "... MB free at start").
   - JavaScriptCore reserves no 16 MB for compiled code. iOS 5's and 6's text
     fields are WebKit's, and set it up as the address bar is first used; the
     room for its compiler is given only to apps that may run what they write, as
@@ -638,7 +666,14 @@ the content layer) as one executable, `Venetium`:
     Chinese, Japanese and Korean, opened for some character that no other font
     has, were 43 MB on an iPad 2. Of the largest only one weight is opened now,
     and bold text made from it (patch 0172); the log says which character it was
-    ("vi: the font ... for U+...").
+    ("vi: the font ... for U+..."). A script that asks for fonts by their names,
+    to tell one device from another, opens them too: on pikabu.ru and others
+    STHeiti-Light.ttc, 27 MB, with Avenir and Palatino.
+  - What all of this gives on an iPad 2 with iOS 6.1.3: 536 MB are free at the
+    start, where it was 470 to 490, and in one piece. Nine heavy sites in a row,
+    at the fifth to eighth of which .19 ended, leave 160 to 190 MB. YouTube in
+    1080p60 settles at 217 MB after some minutes, where 17 minutes had ended the
+    app.
   - The thread pool is a phone's (patch 0072): Chrome for Android's 6
     threads that stay, not a desktop's 16. V8 took the
     pool's size for the number of cores to split a garbage collection

@@ -31,6 +31,8 @@ the same engine on a PC. Numbers like 0167 are patches in `patches/ios`.
 | A video begins behind a busy page | 2.6-3.2 s | 1.0-1.2 | iPhone 4 |
 | The next page while the old one's script runs | 5.5-5.9 s after its answer | 0.2-0.7 | iPhone 4 |
 | 1080p60 | every 5th frame lost, stops | every 20th, no stops | iPad 2 |
+| Heavy sites in a row before the app ends (.19 to .20) | 5 to 8 | not in three runs of 9; 160 to 190 MB of addresses are free then | iPad 2 |
+| Addresses free after minutes of 1080p60 (.19 to .20) | 58 MB after 17, and the end | 217 MB after 9, no longer falling | iPad 2 |
 | One letter's pictures | 4 x 393 us | 143 us, once | iPhone 4 |
 | AES-128-GCM / X25519 | 3.5 MB/s / 793 a second | 31 / 1745 | iPad 2 |
 
@@ -216,6 +218,40 @@ reference counts for `raw_ptr`, photographs scaled before they are uploaded (rut
 95 to 11 MB), the smallest holes of Blink's heap filled first, an SVG icon's document
 let go, layout's results on pages of their own. See "Memory".
 
+### Addresses, not memory (.20)
+
+Five to eight heavy sites in a row, or 17 minutes of films in 1080p60, ended the app on an
+iPad 2 with 58 to 85 MB of addresses free and memory left.
+
+- **How it was found.** The log writes the process's own map when memory is critical: MB by
+  the kernel's tags, files, gaps. Of 958 MB in use 237 were the system's shared cache, 118
+  the binary, 185 PartitionAlloc, 106 the graphics driver, 65 V8, 41 stacks, 38 system
+  malloc's regions (3 of them used), 43 fonts, 18 the system's ICU, 16 JavaScriptCore's
+  room for a compiler nobody uses. And nine gaps of 2 MB were there 35 s before a super
+  page of 2 MB found none.
+- **What was done.** The kernel looks for aligned gaps (`vm_map` with a mask, 0170). iOS's
+  malloc and JavaScriptCore do without their rooms (`shell/vi_system_memory.cc`), stacks
+  have 512 KB (0171), a large font one file (0172). For the worst case there is a reserve,
+  the page is closed and loaded again instead of the app ending (0170, 0174, 0176), and
+  empty super pages go back (0175).
+- **What it gave**, MB free on the iPad 2 (largest piece), each run in one tab:
+
+| | .19 | .20 |
+|---|---|---|
+| at the start | 470 to 490 | 536 (533) |
+| after YouTube, habr.com, pikabu.ru, vc.ru, rutube.ru | some 85, no 2 MB for a super page; the end | 241 (201) |
+| after nine sites (and two that only checked for robots) | not reached | 191 (147) |
+| after nine sites, with fonts of 47 MB and a film on rutube.ru | not reached | 162 (18; 63 places for 2 MB) |
+| films in 1080p60 | 58 after 17 min; the end | 217 (181) after 9 min |
+
+- Pages scroll as in .19 (49 to 57 pictures a second on seven sites, 63 scrolls), and the same
+  film in 1080p60 loses as many pictures: 14 to 18 of the first 600, then 1.2 %.
+- **Tests of the worst case** (`work/bench/pages/eat.html`, `work/prof/eat2.sh`): a page that
+  takes all addresses within a second, by blocks of 2.5 MB or 900 KB. It is closed 0.6 s
+  later, 500 MB are free again, and it loads.
+- PartitionAlloc's super pages are not worth giving back all the time: in the Linux build
+  five sites in a row left 96 of them, 9 with nothing in them (`linux32/superpages.py`).
+
 ## The compiler
 
 ThinLTO without a linker that knows it (`thin_link.py`), PGO from Android's profile with
@@ -244,6 +280,12 @@ place, and those are what a user sees.
   way.
 - Moving classes between the spaces of Blink's heap: 0 to 6 %.
 - `sched_yield()` or a thread of the background class, to let a VPN's program run.
+- A higher priority for the page's thread beside a film in 1080p60 on an iPad 2, for
+  YouTube's player to answer sooner. All of both cores is in use then (the app 950 ms of
+  each second, backboardd 230, a VPN's two programs 240, the kernel some 450), and a task
+  of the page's thread may have 158 of its 1306 ms. With 12 more its share grows by 15 to
+  50 %, and 33 of the first 600 pictures are lost where it was 7 to 18; and the same film
+  has such tasks in one run and none in the next.
 
 ## Traps in measuring
 
@@ -267,6 +309,9 @@ place, and those are what a user sees.
   is started by launchd whenever it has ended, and as it starts it sets the filter anew:
   the rules of the one in use are gone, and the next page has no connection. (Such a
   daemon is likely what iOS ends first when a page needs the memory.)
+- **A page that answers for a site's weight changes by the hour**: pikabu.ru took 47 MB
+  more addresses at one time than an hour before, for fonts that some script asked for.
+  Compare builds within minutes, or say "between ... and ...".
 - **The first run after changing the version** has cold shader caches: compare second
   runs, or make both cold on purpose (delete the driver's cache).
 - **A sampler slows a scroll down.** For speed, runs without one.
@@ -329,24 +374,15 @@ On the PC this was done on, in `work/` (not in git, as its logs hold browsed add
 - The driver's cache is on by itself on iOS 6 and 7 only. Whether iOS 8 to 10 leave the
   app alive in the background with it (`drivercache`) needs a tester: without it these
   compile every program at every start.
-- **Five to eight heavy sites in a row end the app on an iPad 2**, with either build
-  (YouTube, habr.com, pikabu.ru, vc.ru, rutube.ru, lenta.ru, drom.ru, and again: .17 at
-  the fifth, .19 at the fifth and at the eighth), and so did 17 minutes of films in
-  1080p60. Not the memory runs out but its addresses: 58 to 85 MB were free. Of the 958
-  MB in use then: 237 the system's shared cache, 118 the binary, 185 PartitionAlloc (94
-  of them in RAM), 106 the graphics driver, 65 V8, 41 stacks, 38 system malloc's regions
-  (3 used), 43 fonts for Chinese, Japanese and Korean, 18 the system's ICU, 16
-  JavaScriptCore's room for a compiler nobody uses, 11 UIKit's pictures. (The log's own
-  map of the process, written when memory is critical, told all of this.) .20 has the
-  kernel look for aligned gaps (0170), the system's malloc and JavaScriptCore without
-  their rooms, stacks of 512 KB (0171), one file of a large font (0172) and 16 MB in
-  reserve: reasoned, and **not run on a device yet**.
-- PartitionAlloc's own super pages are not what to give back: in the Linux build five
-  sites in a row left 96 of them, 9 with nothing in them (`linux32/superpages.py`).
-- YouTube's player stands still (its time, its buttons) while its film goes on, for
-  seconds: the page's thread is at one task, after a film has begun up to 8 s of the next
-  40. What of it is collecting, layout or unpacking of scripts' texts the log says from
-  .20 on (0173).
+- iOS 5, 7 and later have not run .20's changes to iOS's own malloc zones. The app heals
+  itself if they do not suit one (PORTING-IOS.md, "Memory"); its log then has "iOS's
+  libraries are left alone".
+- STHeiti-Light.ttc, 27 MB of addresses, is opened on pikabu.ru and others by a script that
+  asks for fonts by name. A page that is not in Chinese could be told there is none.
+- YouTube's player stood still (its time, its buttons) for seconds while its film went on,
+  once, in .19, in a minute in which addresses were short and all caches were emptied
+  again and again. .20 has the room. Such tasks are 1 to 2 s now where there are any, most
+  of it waiting for a processor (0173 says how much).
 - On pikabu.ru a sound device ran all the time with no video in sight: 3 % of an A4
   here and 4 % in iOS's mediaserverd.
 - The threads of the one process tell each other everything by messages: writing them

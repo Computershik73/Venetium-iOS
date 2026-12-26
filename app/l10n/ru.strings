@@ -390,6 +390,7 @@
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium неожиданно закрылся: страница не открыта заново";
 "The page ran out of memory and was loaded again" = "Странице не хватило памяти, она загружена заново";
+"The page was closed: it needs more memory than there is" = "Страница закрыта: ей нужно больше памяти, чем есть";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium для Windows 10 Mobile на GitHub";

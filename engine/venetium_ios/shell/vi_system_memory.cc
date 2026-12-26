@@ -5,12 +5,14 @@
 #if !defined(__LP64__)
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 #include <mach/mach.h>
 #include <malloc/malloc.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -312,9 +314,16 @@ bool IsOwn(const void* block) {
   return g_own_zone->size(g_own_zone, block) != 0;
 }
 
+// (A block made since is this zone's too: the Objective-C runtime and SQLite
+// ask the zone that made a block, not malloc_size(), and divide by the answer.)
 size_t FormerZoneSize(malloc_zone_t* zone, const void* block) {
-  return RegionOf(block) && !IsOldBlock(block) ? 0
-                                               : Former(zone).size(zone, block);
+  if (!IsOldBlock(block)) {
+    const size_t size = g_own_zone->size(g_own_zone, block);
+    if (size || RegionOf(block)) {
+      return size;
+    }
+  }
+  return Former(zone).size(zone, block);
 }
 
 void* FormerZoneMalloc(malloc_zone_t* zone, size_t size) {
@@ -836,14 +845,113 @@ void ChangeLibrary(const struct mach_header* header, intptr_t slide) {
   }
 }
 
+// --- Whether it is done ------------------------------------------------------
+
+// The build's number (LC_UUID), as 32 digits.
+std::array<char, 33> BuildNumber() {
+  std::array<char, 33> number = {};
+  const struct mach_header* header =
+      reinterpret_cast<const struct mach_header*>(_dyld_get_image_header(0));
+  const struct load_command* command =
+      reinterpret_cast<const struct load_command*>(header + 1);
+  for (uint32_t i = 0; i < header->ncmds; ++i) {
+    if (command->cmd == LC_UUID) {
+      const uint8_t* uuid =
+          reinterpret_cast<const struct uuid_command*>(command)->uuid;
+      for (size_t k = 0; k < 16; ++k) {
+        snprintf(&number[2 * k], 3, "%02x", uuid[k]);
+      }
+    }
+    command = reinterpret_cast<const struct load_command*>(
+        reinterpret_cast<const char*>(command) + command->cmdsize);
+  }
+  return number;
+}
+
+// The file that says how the last starts went: the build, how many tries did
+// not come through, and whether the last start was one ("try") or did without
+// ("rest"). There is none while all is well.
+std::array<char, 1024> g_tries_path = {};
+
+bool WriteTries(const char* build, int failed, const char* last) {
+  const int fd = open(g_tries_path.data(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (fd < 0) {
+    return false;
+  }
+  std::array<char, 64> line = {};
+  const int length =
+      snprintf(line.data(), line.size(), "%s %d %s\n", build, failed, last);
+  const bool written = write(fd, line.data(), length) == length;
+  close(fd);
+  return written;
+}
+
+bool IsToBeTried(const char* documents) {
+  std::array<char, 1024> path = {};
+  if (!*documents) {
+    return true;
+  }
+  snprintf(path.data(), path.size(), "%s/nozone", documents);
+  if (access(path.data(), F_OK) == 0) {
+    return false;
+  }
+  snprintf(g_tries_path.data(), g_tries_path.size(), "%s/zones", documents);
+  const std::array<char, 33> build = BuildNumber();
+  std::array<char, 65> line = {};
+  const int fd = open(g_tries_path.data(), O_RDONLY);
+  if (fd >= 0) {
+    if (read(fd, line.data(), line.size() - 1) < 0) {
+      line[0] = 0;
+    }
+    close(fd);
+  }
+  std::array<char, 65> of_build = {};
+  std::array<char, 65> last = {};
+  int failed = 0;
+  if (sscanf(line.data(), "%64s %d %64s", of_build.data(), &failed,
+             last.data()) != 3 ||
+      strcmp(of_build.data(), build.data()) != 0) {
+    failed = 0;
+  } else if (strcmp(last.data(), "try") == 0) {
+    WriteTries(build.data(), failed + 1, "rest");
+    return false;
+  } else if (failed > 1) {
+    return false;
+  }
+  // (Without the file a start that fails could not be told: rather not then.)
+  return WriteTries(build.data(), failed, "try");
+}
+
+bool g_is_try = false;
+
 }  // namespace
 #endif  // !defined(__LP64__)
 
-void SaveSystemsAddresses() {
+void SaveSystemsAddresses(const char* documents) {
 #if !defined(__LP64__)
+  g_is_try = IsToBeTried(documents);
+  if (!g_is_try) {
+    return;
+  }
   EmptyFormerZones();
   // (Before any graphics library makes a zone.)
   _dyld_register_func_for_add_image(&ChangeLibrary);
+#endif
+}
+
+void SystemsAddressesCameThrough() {
+#if !defined(__LP64__)
+  if (g_is_try && g_tries_path[0]) {
+    unlink(g_tries_path.data());
+  }
+#endif
+}
+
+bool AreSystemsAddressesSaved() {
+#if !defined(__LP64__)
+  return g_is_try;
+#else
+  return false;
 #endif
 }
 

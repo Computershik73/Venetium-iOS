@@ -653,10 +653,9 @@ void ReadHotCodeAhead(const char* executable) {
 int main(int argc, char** argv) {
   // (Before there is another thread, and before iOS's libraries ask for more.)
   const char* const home_directory = getenv("HOME");
-  if (!home_directory ||
-      !HasDocument(DocumentsDirectory(argv[0], home_directory), "nozone")) {
-    venetium::SaveSystemsAddresses();
-  }
+  venetium::SaveSystemsAddresses(
+      home_directory ? DocumentsDirectory(argv[0], home_directory).c_str()
+                     : "");
   ReadHotCodeAhead(argv[0]);
   static const char* const kSwitches[] = {
       "--single-process",

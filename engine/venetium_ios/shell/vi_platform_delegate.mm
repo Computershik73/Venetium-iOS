@@ -57,6 +57,7 @@
 #include "content/shell/browser/shell.h"
 #include "content/shell/browser/shell_content_browser_client.h"
 #include "content/shell/browser/shell_file_select_helper.h"
+#include "partition_alloc/memory_reclaimer.h"
 #include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_root.h"
 #include "partition_alloc/partition_stats.h"
@@ -70,8 +71,8 @@
 #import "venetium_ios/shell/vi_browser.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
-#include "venetium_ios/shell/vi_system_memory.h"
 #include "venetium_ios/shell/vi_strings.h"
+#include "venetium_ios/shell/vi_system_memory.h"
 
 // (libproc's: a mapped file's path, compat/libsystem.c's where iOS 5 has it
 // not.)
@@ -81,6 +82,12 @@ extern "C" int proc_regionfilename(int pid, uint64_t address, void* buffer,
 #if !defined(__LP64__)
 // (partition_alloc/page_allocator.cc.)
 extern "C" void (*vi_reserve_of_addresses_used)();
+namespace partition_alloc {
+// (There too: whether a part of the reserve was used and there is no new one.)
+extern std::atomic<bool> g_addresses_are_short;
+bool RenewReservation(size_t size);
+size_t ReservationLeft();
+}  // namespace partition_alloc
 #endif
 
 namespace {
@@ -774,9 +781,7 @@ MemoryRoom ReadMemoryRoom() {
   }
   room.free = address_space > memory.mapped ? address_space - memory.mapped : 0;
 #if !defined(__LP64__)
-  if (partition_alloc::HasReservationForTesting()) {
-    room.free += kReserveOfAddresses;
-  }
+  room.free += partition_alloc::ReservationLeft();
 #endif
   if (room.free < 48 * kMB || !HasGapOf(kCriticalGap) ||
       (room.available >= 0 && room.available < kCriticalPercent) ||
@@ -794,22 +799,82 @@ MemoryRoom ReadMemoryRoom() {
 // --- The last addresses ------------------------------------------------------
 //
 // PartitionAlloc ends the app where it finds no 2 MB of addresses for a super
-// page. 16 MB are kept from everybody for that moment
-// (partition_alloc::ReserveAddressSpace). When they come into use, all caches let
-// go and the tabs behind close their pages; and if there is no room for a new
-// reserve 3 s later, the page in front is what takes the addresses, and it is
-// closed and loaded again.
+// page. 16 MB are kept from everybody for that moment, and it has its super
+// pages from them then, one by one (who can be refused is, until there is a new
+// reserve). With the first of them all caches let go and the tabs behind close
+// their pages. If there is no room for a new reserve within 3 s, or little is
+// left of this one, the page in front is what takes the addresses: it is closed
+// and loaded again.
 semaphore_t g_reserve_used = SEMAPHORE_NULL;
 
-bool KeepReserve() {
-  return partition_alloc::HasReservationForTesting() ||
-         partition_alloc::ReserveAddressSpace(kReserveOfAddresses) ||
-         partition_alloc::ReserveAddressSpace(kReserveOfAddresses / 2);
-}
+constexpr uint64_t kLeastReserve = 8 * kMB;
+
+// (The main thread's.) Whether somebody looks for a new reserve already.
+bool g_looks_for_reserve = false;
 
 // (Called under PartitionAlloc's locks: nothing in it may allocate.)
 void SignalReserveUsed() {
   semaphore_signal(g_reserve_used);
+}
+
+// PartitionAlloc keeps what was once a super page: those with nothing in them,
+// which a page leaves behind when it is closed, go back to the system.
+void GiveBackSuperPages() {
+  const size_t given =
+      partition_alloc::MemoryReclaimer::Instance()->GiveBackSuperPages();
+  if (given) {
+    LOG(WARNING) << "vi: " << given / kMB
+                 << " MB of addresses with nothing in them were given back";
+  }
+}
+
+// Whether there is a whole reserve: a new one, if there is room for it.
+bool KeepReserve() {
+  if (!partition_alloc::g_addresses_are_short &&
+      partition_alloc::ReservationLeft() >= kLeastReserve) {
+    return true;
+  }
+  GiveBackSuperPages();
+  return partition_alloc::RenewReservation(kReserveOfAddresses) ||
+         partition_alloc::RenewReservation(kLeastReserve);
+}
+
+void AfterMs(int64_t ms, void (^block)()) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * NSEC_PER_MSEC),
+                 dispatch_get_main_queue(), block);
+}
+
+// The page that was closed is loaded again when there is room. (What it had is
+// free only when it has been collected, and a page at work takes a while to
+// go.)
+void LoadWhenThereIsRoom(int more_looks) {
+  AfterMs(200, ^{
+    base::MemoryPressureListener::NotifyMemoryPressure(
+        base::MEMORY_PRESSURE_LEVEL_CRITICAL);
+    AfterMs(800, ^{
+      if (!KeepReserve() && more_looks > 0) {
+        LoadWhenThereIsRoom(more_looks - 1);
+        return;
+      }
+      g_looks_for_reserve = false;
+      [[VIBrowserController sharedController] loadAfterMemory];
+    });
+  });
+}
+
+void LookForReserve(int more_looks) {
+  g_looks_for_reserve = true;
+  AfterMs(250, ^{
+    if (KeepReserve()) {
+      g_looks_for_reserve = false;
+    } else if (more_looks > 0 &&
+               partition_alloc::ReservationLeft() >= kLeastReserve) {
+      LookForReserve(more_looks - 1);
+    } else {
+      [[VIBrowserController sharedController] closeForMemory];
+      LoadWhenThereIsRoom(7);
+    }
+  });
 }
 
 void* WaitForReserveUsed(void*) {
@@ -819,21 +884,19 @@ void* WaitForReserveUsed(void*) {
       continue;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
+      // (Each part of it that is used says so.)
+      if (g_looks_for_reserve) {
+        return;
+      }
       LOG(WARNING) << "vi: the last " << kReserveOfAddresses / kMB
-                   << " MB of addresses are in use, "
+                   << " MB of addresses come into use, "
                    << ReadMemoryRoom().free / kMB
                    << " MB are free in small pieces: memory pressure critical";
       g_under_pressure = true;
       [[VIBrowserController sharedController] discardBackgroundTabs];
       base::MemoryPressureListener::NotifyMemoryPressure(
           base::MEMORY_PRESSURE_LEVEL_CRITICAL);
-      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
-                     dispatch_get_main_queue(), ^{
-                       if (!KeepReserve()) {
-                         [[VIBrowserController sharedController]
-                             reloadForMemory];
-                       }
-                     });
+      LookForReserve(11);
     });
   }
   return nullptr;
@@ -874,14 +937,21 @@ void WatchAddressSpace() {
       LOG(WARNING) << "vi: address space to 0x" << std::hex << space.end
                    << std::dec << ": " << space.free / kMB
                    << " MB free at start, largest gap "
-                   << space.largest_gap / kMB << " MB; "
-                   << [NSProcessInfo processInfo].physicalMemory / kMB
-                   << " MB of memory, " << memory.resident / kMB
-                   << " MB resident; "
+                   << space.largest_gap / kMB << " MB; " <<
+          [NSProcessInfo processInfo].physicalMemory / kMB << " MB of memory, "
+                   << memory.resident / kMB << " MB resident; "
                    << venetium::SystemsMallocGivenBackKB() / 1024
-                   << " MB of malloc's regions were given back";
+                   << " MB of malloc's regions were given back"
+                   << (venetium::AreSystemsAddressesSaved()
+                           ? ""
+                           : " (iOS's libraries are left alone: nozone, or a "
+                             "start before that did not come through)");
 #if !defined(__LP64__)
       WatchReserve();
+      // (On the main thread: it is at work.)
+      dispatch_async(dispatch_get_main_queue(), ^{
+        venetium::SystemsAddressesCameThrough();
+      });
 #endif
       // (vi_main.cc's finding, where V8 was started without its JIT for
       // it.)
@@ -909,6 +979,13 @@ void WatchAddressSpace() {
         }
       }
     }
+#if !defined(__LP64__)
+    if (partition_alloc::g_addresses_are_short) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        KeepReserve();
+      });
+    }
+#endif
     static uint64_t last_resident = 0;
     static uint64_t last_free = 0;
     static int clear_checks = 0;
@@ -973,6 +1050,15 @@ void WatchAddressSpace() {
         FROM_HERE,
         base::BindOnce(&base::MemoryPressureListener::NotifyMemoryPressure,
                        level));
+#if !defined(__LP64__)
+    if (room.free < 96 * kMB || !HasGapOf(kModerateGap)) {
+      // (When the caches have let go.)
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+                     dispatch_get_main_queue(), ^{
+                       GiveBackSuperPages();
+                     });
+    }
+#endif
   });
   dispatch_resume(timer);
   // UIKit's memory warning (the tabs behind close their pages, vi_browser.mm)

@@ -1,0 +1,229 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.cc b/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.cc
+index 5c446ff7..e6e68bc1 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.cc
+@@ -52,6 +52,25 @@ void MemoryReclaimer::ReclaimFast() {
+   Reclaim(kFlags);
+ }
+ 
++#if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++namespace internal {
++size_t GiveBackEmptySuperPages(PartitionRoot* root);  // partition_page.cc
++}  // namespace internal
++
++size_t MemoryReclaimer::GiveBackSuperPages() {
++  internal::ScopedGuard lock(lock_);
++#if PA_CONFIG(THREAD_CACHE_SUPPORTED)
++  // (Another thread's at its next use.)
++  ThreadCache::PurgeAllThread();
++#endif
++  size_t given_back = 0;
++  for (auto& partition : partitions_) {
++    given_back += internal::GiveBackEmptySuperPages(partition.first);
++  }
++  return given_back;
++}
++#endif  // !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++
+ void MemoryReclaimer::ReclaimForTesting() {
+   constexpr int kFlags = PurgeFlags::kDecommitEmptySlotSpans |
+                          PurgeFlags::kDiscardUnusedSystemPages;
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.h b/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.h
+index 7fb95d7c..b5396c0c 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.h
++++ b/base/allocator/partition_allocator/src/partition_alloc/memory_reclaimer.h
+@@ -47,6 +47,11 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) MemoryReclaimer {
+   void ReclaimAll() PA_LOCKS_EXCLUDED(lock_);
+   // Same as ReclaimNormal(), but return early if reclaim takes too long.
+   void ReclaimFast() PA_LOCKS_EXCLUDED(lock_);
++#if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++  // Venetium: gives the addresses of all super pages with nothing in them back
++  // to the system, and says how many bytes that were.
++  size_t GiveBackSuperPages() PA_LOCKS_EXCLUDED(lock_);
++#endif
+   // Same as above, but does not limit reclaim time to avoid test flakiness.
+   void ReclaimForTesting() PA_LOCKS_EXCLUDED(lock_);
+ 
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+index ca9978b8..cd913334 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_bucket.cc
+@@ -690,6 +690,17 @@ void ForgetSuperPageTails(PartitionRoot* root) {
+     }
+   }
+ }
++
++// Those of one super page of it.
++void ForgetSuperPageTails(PartitionRoot* root, uintptr_t super_page) {
++  SuperPageTails& all = GetSuperPageTails();
++  ScopedGuard guard(all.lock);
++  for (SuperPageTail& tail : all.tails) {
++    if (tail.root == root && (tail.begin & kSuperPageBaseMask) == super_page) {
++      tail = SuperPageTail();
++    }
++  }
++}
+ #endif  // PA_BUILDFLAG(PA_ARCH_CPU_32_BITS)
+ 
+ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_page.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_page.cc
+index c6b90b99..292864cc 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_page.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_page.cc
+@@ -395,4 +395,156 @@ void UnmapNow(uintptr_t reservation_start,
+ 
+ }  // namespace
+ 
++#if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++void ForgetSuperPageTails(PartitionRoot* root,
++                          uintptr_t super_page);  // partition_bucket.cc
++
++// Venetium: what was once a super page stayed one for good, and its
++// partition's: a page that had filled the 1 GB of addresses a 32-bit process
++// has with small array buffers left them to the next one as a room for small
++// array buffers. (A block of its own mapping goes back when it is freed.)
++namespace {
++
++// Whether all of its slot spans are decommitted, and nobody else knows of them
++// but their buckets.
++bool IsUnused(uintptr_t super_page, const PartitionRoot* root) {
++  if (PartitionSuperPageToExtent(super_page, root->MetadataOffset())
++          ->number_of_nonempty_slot_spans) {
++    return false;
++  }
++  const uintptr_t end = SuperPagePayloadEnd(super_page);
++  for (uintptr_t page = SuperPagePayloadBegin(super_page); page < end;
++       page += PartitionPageSize()) {
++    const auto* metadata = PartitionPageMetadata::FromAddr(page, root);
++    if (!metadata->is_valid || metadata->slot_span_metadata_offset) {
++      continue;
++    }
++    const SlotSpanMetadata& slot_span = metadata->slot_span_metadata;
++    if (slot_span.num_allocated_slots || slot_span.get_freelist_head() ||
++        slot_span.marked_full || slot_span.in_empty_cache()) {
++      return false;
++    }
++  }
++  return true;
++}
++
++// The list from `head` on without the slot spans whose super pages go (which
++// have no root any more).
++SlotSpanMetadata* WithoutThoseThatGo(SlotSpanMetadata* head) {
++  while (head && !head->ToSuperPageExtent()->root) {
++    head = head->next_slot_span;
++  }
++  for (SlotSpanMetadata* slot_span = head; slot_span;) {
++    SlotSpanMetadata* next = slot_span->next_slot_span;
++    if (next && !next->ToSuperPageExtent()->root) {
++      slot_span->next_slot_span = next->next_slot_span;
++    } else {
++      slot_span = next;
++    }
++  }
++  return head;
++}
++
++}  // namespace
++
++// (Declared by its caller, memory_reclaimer.cc.)
++size_t GiveBackEmptySuperPages(PartitionRoot* root) {
++  ScopedGuard guard{PartitionRootLock(root)};
++  if (!root->first_extent_) {
++    return 0;
++  }
++  // Slot spans that are empty are decommitted, and out of the ring, from here
++  // on.
++  root->ShrinkEmptySlotSpansRing(0);
++  const std::ptrdiff_t offset = root->MetadataOffset();
++  // (Not the one that the next slot span is taken from.)
++  const uintptr_t in_use =
++      (root->next_partition_page_end_ - 1) & kSuperPageBaseMask;
++  size_t count = 0;
++  for (const auto* extent = root->first_extent_; extent;
++       extent = extent->next) {
++    const uintptr_t end = SuperPagesEndFromExtent(extent);
++    for (uintptr_t super_page = SuperPagesBeginFromExtent(extent);
++         super_page < end; super_page += kSuperPageSize) {
++      if (super_page != in_use && IsUnused(super_page, root)) {
++        PartitionSuperPageToExtent(super_page, offset)->root = nullptr;
++        ForgetSuperPageTails(root, super_page);
++        ++count;
++      }
++    }
++  }
++  if (!count) {
++    return 0;
++  }
++
++  for (PartitionBucket& bucket : root->buckets_) {
++    bucket.empty_slot_spans_head =
++        WithoutThoseThatGo(bucket.empty_slot_spans_head);
++    bucket.decommitted_slot_spans_head =
++        WithoutThoseThatGo(bucket.decommitted_slot_spans_head);
++    SlotSpanMetadata* const active = bucket.active_slot_spans_head;
++    if (!bucket.is_valid() ||
++        active == SlotSpanMetadata::get_sentinel_slot_span()) {
++      continue;
++    }
++    bucket.active_slot_spans_head = WithoutThoseThatGo(active);
++    if (!bucket.active_slot_spans_head) {
++      bucket.active_slot_spans_head =
++          SlotSpanMetadata::get_sentinel_slot_span_non_const();
++    } else if (bucket.active_slot_spans_head != active) {
++      // (The first one has to have room.)
++      bucket.SetNewActiveSlotSpan();
++    }
++  }
++
++  // The extents anew, of the super pages that stay.
++  PartitionSuperPageExtentEntry* first = nullptr;
++  PartitionSuperPageExtentEntry* last = nullptr;
++  PartitionSuperPageExtentEntry* gone = nullptr;
++  uintptr_t end_of_last = 0;
++  for (auto* extent = root->first_extent_; extent;) {
++    auto* const next_extent = extent->next;
++    const uintptr_t end = SuperPagesEndFromExtent(extent);
++    for (uintptr_t super_page = SuperPagesBeginFromExtent(extent);
++         super_page < end; super_page += kSuperPageSize) {
++      auto* entry = PartitionSuperPageToExtent(super_page, offset);
++      entry->next = nullptr;
++      entry->number_of_consecutive_super_pages = 0;
++      if (!entry->root) {
++        entry->next = gone;
++        gone = entry;
++        continue;
++      }
++      if (last && super_page == end_of_last) {
++        ++last->number_of_consecutive_super_pages;
++      } else {
++        entry->number_of_consecutive_super_pages = 1;
++        if (last) {
++          last->next = entry;
++        } else {
++          first = entry;
++        }
++        last = entry;
++      }
++      end_of_last = super_page + kSuperPageSize;
++    }
++    extent = next_extent;
++  }
++  root->first_extent_ = first;
++  root->current_extent_ = last;
++  // (The next super page begins an extent of its own.)
++  root->next_super_page_ = 0;
++  root->total_size_of_super_pages_.fetch_sub(count * kSuperPageSize,
++                                             std::memory_order_relaxed);
++
++  while (gone) {
++    const uintptr_t super_page =
++        reinterpret_cast<uintptr_t>(gone) & kSuperPageBaseMask;
++    gone = gone->next;
++    UnmapNow(super_page, kSuperPageSize, root);
++  }
++  return count * kSuperPageSize;
++}
++#endif  // !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
++
+ }  // namespace partition_alloc::internal
