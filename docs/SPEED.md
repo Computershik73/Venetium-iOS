@@ -32,7 +32,7 @@ the same engine on a PC. Numbers like 0167 are patches in `patches/ios`.
 | The next page while the old one's script runs | 5.5-5.9 s after its answer | 0.2-0.7 | iPhone 4 |
 | 1080p60 | every 5th frame lost, stops | every 20th, no stops | iPad 2 |
 | Heavy sites in a row before the app ends (.19 to .20) | 5 to 8 | not in four runs of 9; 120 to 190 MB of addresses are free then | iPad 2 |
-| Addresses free after minutes of 1080p60 (.19 to .20) | 58 MB after 17, and the end | 217 MB after 9, no longer falling | iPad 2 |
+| Addresses free after minutes of 1080p60 (.19 to .20) | 58 MB after 17, and the end | 217 MB after 9; 185 to 216 over 31 minutes of a dozen films in a row | iPad 2 |
 | One letter's pictures | 4 x 393 us | 143 us, once | iPhone 4 |
 | AES-128-GCM / X25519 | 3.5 MB/s / 793 a second | 31 / 1745 | iPad 2 |
 
@@ -242,7 +242,7 @@ iPad 2 with 58 to 85 MB of addresses free and memory left.
 | after YouTube, habr.com, pikabu.ru, vc.ru, rutube.ru | some 85, no 2 MB for a super page; the end | 241 (201) |
 | after nine sites (and two that only checked for robots) | not reached | 191 (147) |
 | after nine sites, with fonts of 47 MB and a film on rutube.ru | not reached | 162 (18; 63 places for 2 MB) |
-| films in 1080p60 | 58 after 17 min; the end | 217 (181) after 9 min |
+| films in 1080p60 | 58 after 17 min; the end | 217 (181) after 9 min; 201, 216, 185 after 11, 21 and 31 min of a dozen films |
 
 - Pages scroll as in .19 (49 to 57 pictures a second on seven sites, 63 scrolls), and the same
   film in 1080p60 loses as many pictures: 14 to 18 of the first 600, then 1.2 %.
