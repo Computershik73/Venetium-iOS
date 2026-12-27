@@ -6,14 +6,14 @@ iPhone 3GS and the iPad 1 on iOS 5 to iOS 10 — a browser of today on devices
 whose own Safari stopped at iOS 5, 6 or 7. It is
 [Venetium](https://github.com/hamed7ir/venetium) (Chromium for old 32-bit ARM
 Windows tablets) and [venetium-w10m](https://github.com/Computershik73/venetium-w10m)
-(the same for Windows 10 Mobile phones) brought to iOS, with Chrome for
-Android's interface drawn natively in UIKit.
+(the same for Windows 10 Mobile phones) brought to iOS, with the interface of
+Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 
 > **Status: early, usable on 512 MB devices.** An iPhone 4 (iOS 7.1.2) runs
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.19, has run on these two devices only, for short tests: how it
+> 150.7871.222.20, has run on these two devices only, for short tests: how it
 > does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -70,7 +70,7 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.19_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.20_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
@@ -92,8 +92,8 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 
 | Device | iOS | RAM | State |
 |---|---|---|---|
-| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone |
-| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .19 YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second |
+| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another |
+| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .19 YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second; with .20 nine heavy sites one after another, and half an hour of YouTube in 1080p |
 | iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
 | iPhone 4S | 7.1.2 | 512 MB | a user's, with .13: YouTube as on a tablet, 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 changes for these is not tried there yet |
 | iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
@@ -112,7 +112,9 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   shared cache) runs out before a 512 MB device's memory does on long, heavy
   runs; an iPhone 4S on iOS 6 (whose mapped system files are larger than iOS
   7's) ran out during Speedometer 3.0, and an iPad 2 after five to eight heavy
-  sites one after another. Each fix so far is in
+  sites one after another, up to .19. With .20 nine of them leave 120 to 190 MB
+  on an iPad 2, but only 14 on an iPhone 4. A page that takes the last of it is
+  closed and loaded again, not the whole browser. Each fix so far is in
   [docs/PORTING-IOS.md](docs/PORTING-IOS.md).
 - **iOS 8 and later** (a user's iPhone 4S on iOS 8.4.1): the kernel runs
   generated code only in one MAP_JIT region, so V8 puts all its code
