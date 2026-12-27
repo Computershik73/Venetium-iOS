@@ -244,6 +244,14 @@ iPad 2 with 58 to 85 MB of addresses free and memory left.
 | after nine sites, with fonts of 47 MB and a film on rutube.ru | not reached | 162 (18; 63 places for 2 MB) |
 | films in 1080p60 | 58 after 17 min; the end | 217 (181) after 9 min; 201, 216, 185 after 11, 21 and 31 min of a dozen films |
 
+- **On an iPhone 4 (iOS 7.1.2)** (2026-12-27, `work/prof/row4.sh`, 27 s a site): 471 free at the
+  start (440 with .19), then 319 (m.youtube.com), 286 (habr.com), 132 (pikabu.ru), 116 (vc.ru),
+  76 (rutube.ru), 44 (lenta.ru), 45 (m.sports.ru), 17 (ria.ru), 14 (drom.ru), and no end. By then
+  the reserve had come into use three times and iOS had warned of memory eight. V8 held 148 MB of
+  addresses there (55, 73 and 76 on the iPad 2 after nine sites), PartitionAlloc 172 (161 to 176),
+  iOS's own libraries 280 (235), other files 288 (204 to 263). V8's is what differs most. Likely,
+  not shown: a page is left there while it still loads, and the one before is not collected yet.
+  **Open:** why so much stays with V8 even after a collection under critical pressure.
 - Pages scroll as in .19 (49 to 57 pictures a second on seven sites, 63 scrolls), and the same
   film in 1080p60 loses as many pictures: 14 to 18 of the first 600, then 1.2 %.
 - **Tests of the worst case** (`work/bench/pages/eat.html`, `work/prof/eat2.sh`): a page that

@@ -798,6 +798,9 @@ the content layer) as one executable, `Venetium`:
     bookmarks and to the history. A long press on a tile opens it in a new tab or
     takes it off. While a page is shown the tiles and their pictures are not kept
     in memory.
+    Of a phone's page a tile has room for the first third. Where that is an empty
+    place, for an advertisement that did not come, the part below it is taken
+    (`BeginningOfPart` in shell/vi_site_icons.mm).
   - The sites' icons (shell/vi_site_icons.mm) are fetched and decoded by the
     engine (`WebContents::DownloadImage`), not by iOS: what a site sends is not
     for the decoders of 2012, which know neither WebP nor SVG. Of those a page
@@ -1962,8 +1965,10 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
 - [ ] iOS 9, 12; touch, keyboard, scrolling
 - [x] the Venetium interface (the look of Chrome for iOS on iOS 6): on an
   iPad 2, the tabs, toolbar, menu, new tab page, address bar with its keyboard
-  and suggestions, history and find in page; a phone's look there too, on a
-  part of the screen (the test command `size:320x460`)
+  and suggestions, history and find in page; on an iPhone 4 (iOS 7.1.2) a
+  phone's: the bar at the top and at the bottom, gone while a page scrolls, the
+  keyboard with its row, the menu, the tabs as cards, find in page, the dark
+  theme. iOS 7 gives an app linked for iOS 5 the keyboard and the bars of iOS 6
 - [x] its ad blocker (EasyList and EasyPrivacy through the subresource
   filter's parts, as venetium-w10m's)
 - [x] error pages and certificates' warnings as Chrome's, with a site's

@@ -88,6 +88,7 @@ UIColor* VIRGB(int rgb);
 @property(nonatomic, readonly, strong) UIColor* lock;
 @property(nonatomic, readonly, strong) UIColor* text;
 @property(nonatomic, readonly, strong) UIColor* secondaryText;
+@property(nonatomic, readonly, strong) UIColor* placeholder;
 @property(nonatomic, readonly, strong) UIColor* accent;
 @property(nonatomic, readonly, strong) UIColor* divider;
 // A page's ground before it is there, and the new tab page's; its tiles' edge;

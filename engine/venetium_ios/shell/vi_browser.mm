@@ -317,6 +317,18 @@ void SetMarkedText(UILabel* label,
   label.attributedText = marked;
 }
 
+// The words of an empty field in the theme's colour: UIKit's own is made for a
+// white one, and on iOS 7 it cannot be read on a dark one.
+void SetPlaceholder(UITextField* field, NSString* text) {
+  if (text && [field respondsToSelector:@selector(setAttributedPlaceholder:)]) {
+    field.attributedPlaceholder = [[NSAttributedString alloc]
+        initWithString:text
+            attributes:@{@"NSColor" : [VIPalette current].placeholder}];
+  } else {
+    field.placeholder = text;
+  }
+}
+
 UIView* PageView(content::Shell* shell) {
   return shell->web_contents()->GetNativeView().Get();
 }
@@ -1100,7 +1112,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     [weakSelf addressTyped];
   });
   // (The words too: the language may have changed.)
-  _findText.placeholder = L(@"Find in page");
+  SetPlaceholder(_findText, L(@"Find in page"));
   _content.backgroundColor = palette.page;
   _suggestionBox.backgroundColor = palette.menu;
   _suggestions.backgroundColor = palette.menu;
@@ -1391,7 +1403,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   const CGFloat y = (kVIToolbarHeight - kVIFieldHeight) / 2;
   _findField.frame = CGRectMake(7, y, MAX(0, end - 7 - 3), kVIFieldHeight);
   _findCount.frame = CGRectMake(end - 74, y, 64, kVIFieldHeight);
-  _findText.frame = CGRectMake(16, y, MAX(0, end - 78 - 16), kVIFieldHeight);
+  // (The count takes its room when there is one.)
+  const CGFloat count = _findCount.text.length ? 78 : 12;
+  _findText.frame = CGRectMake(16, y, MAX(0, end - count - 16), kVIFieldHeight);
 }
 
 // Every orientation the app has (Info.plist's), or those a fullscreen page
@@ -1639,8 +1653,9 @@ CGFloat VIStatusBarInset(UIView* view) {
     _address.text = @"";
     _address.accessibilityValue = text;
   }
-  _address.placeholder =
-      _editing || !text.length ? L(@"Search or type web address") : nil;
+  SetPlaceholder(_address, _editing || !text.length
+                               ? L(@"Search or type web address")
+                               : nil);
   [_star setImage:VIIconImage(starred ? VIIconStarFilled : VIIconStar, 18,
                               starred ? palette.accent : palette.fieldIcon)
          forState:UIControlStateNormal];
@@ -2832,6 +2847,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (!text.length) {
     contents->StopFinding(content::STOP_FIND_ACTION_CLEAR_SELECTION);
     _findCount.text = @"";
+    [self layoutFindBar];
     return;
   }
   auto options = blink::mojom::FindOptions::New();
@@ -2862,6 +2878,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   _findCount.text = [NSString stringWithFormat:@"%d/%d", matches ? active : 0,
                                                matches];
+  [self layoutFindBar];
 }
 
 // --- The menu and what it opens ---------------------------------------------

@@ -6,9 +6,11 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/compiler_specific.h"
@@ -169,6 +171,58 @@ SkBitmap Chosen(const std::vector<SkBitmap>& bitmaps) {
       *best, skia::ImageOperations::RESIZE_GOOD,
       std::max(1, static_cast<int>(best->width() * scale)),
       std::max(1, static_cast<int>(best->height() * scale)));
+}
+
+// Where in |picture|, a page's, the part for its tile begins, from 0 (its top)
+// on, in the picture's widths: |part| is that part's height in them. It is the
+// top unless there is next to nothing in it (a place for an advertisement that
+// did not come, over the page's head); then the first part below that has
+// something to show.
+CGFloat BeginningOfPart(UIImage* picture, CGFloat part) {
+  constexpr int kAcross = 48;
+  const int down =
+      static_cast<int>(kAcross * picture.size.height / picture.size.width);
+  const int rows = static_cast<int>(kAcross * part);
+  if (down <= rows || down > 16 * kAcross) {
+    return 0;
+  }
+  std::vector<uint8_t> grey(kAcross * down);
+  base::apple::ScopedCFTypeRef<CGColorSpaceRef> space(
+      CGColorSpaceCreateDeviceGray());
+  base::apple::ScopedCFTypeRef<CGContextRef> context(
+      CGBitmapContextCreate(grey.data(), kAcross, down, 8, kAcross, space.get(),
+                            static_cast<CGBitmapInfo>(kCGImageAlphaNone)));
+  if (!context) {
+    return 0;
+  }
+  CGContextSetInterpolationQuality(context.get(), kCGInterpolationMedium);
+  CGContextDrawImage(context.get(), CGRectMake(0, 0, kAcross, down),
+                     picture.CGImage);
+  // How much there is in the rows above each: the differences between
+  // neighbours that one would see.
+  constexpr int kSeen = 12;
+  std::vector<int> above(down + 1, 0);
+  for (int y = 0; y < down; ++y) {
+    int row = 0;
+    for (int x = 1; x < kAcross; ++x) {
+      const int here = grey[y * kAcross + x];
+      row += std::abs(here - grey[y * kAcross + x - 1]) > kSeen;
+      row += y > 0 && std::abs(here - grey[(y - 1) * kAcross + x]) > kSeen;
+    }
+    above[y + 1] = above[y] + row;
+  }
+  int most = 0;
+  for (int y = 0; y + rows <= down; ++y) {
+    most = std::max(most, above[y + rows] - above[y]);
+  }
+  if (above[rows] * 3 >= most) {
+    return 0;
+  }
+  int y = 0;
+  while (y + rows < down && (above[y + rows] - above[y]) * 5 < most * 4) {
+    ++y;
+  }
+  return static_cast<CGFloat>(y) / kAcross;
 }
 
 }  // namespace
@@ -422,14 +476,15 @@ SkBitmap Chosen(const std::vector<SkBitmap>& bitmaps) {
   if (!site || size.width < 100 || size.height < 60) {
     return;
   }
-  // The page's top, 3 to 2.
+  // The page's top, 3 to 2, or what is below it if that is empty.
   const CGFloat width = MIN(size.width * picture.scale, 440);
   const CGSize kept = CGSizeMake(width, round(width * 2 / 3));
+  const CGFloat top = round(width * BeginningOfPart(picture, 2.0 / 3));
   UIGraphicsBeginImageContextWithOptions(kept, YES, 1);
   [[UIColor whiteColor] setFill];
   UIRectFill(CGRectMake(0, 0, kept.width, kept.height));
   [picture
-      drawInRect:CGRectMake(0, 0, width, size.height * width / size.width)];
+      drawInRect:CGRectMake(0, -top, width, size.height * width / size.width)];
   UIImage* image = UIGraphicsGetImageFromCurrentImageContext();
   UIGraphicsEndImageContext();
   NSData* jpeg = UIImageJPEGRepresentation(image, 0.7);

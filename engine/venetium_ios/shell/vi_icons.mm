@@ -402,6 +402,7 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light) {
 @property(nonatomic, readwrite, strong) UIColor* lock;
 @property(nonatomic, readwrite, strong) UIColor* text;
 @property(nonatomic, readwrite, strong) UIColor* secondaryText;
+@property(nonatomic, readwrite, strong) UIColor* placeholder;
 @property(nonatomic, readwrite, strong) UIColor* accent;
 @property(nonatomic, readwrite, strong) UIColor* divider;
 @property(nonatomic, readwrite, strong) UIColor* page;
@@ -454,6 +455,7 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light) {
     p.lock = VIRGB(0x6dbb63);
     p.text = VIRGB(0xe9e9e9);
     p.secondaryText = VIRGB(0x9c9c9c);
+    p.placeholder = VIRGB(0x7c7c7c);
     p.accent = VIRGB(0x6fa8ea);
     p.divider = VIRGB(0x3c3c3c);
     p.page = VIRGB(0x141414);
@@ -493,6 +495,7 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light) {
     p.lock = VIRGB(0x3f9b35);
     p.text = VIRGB(0x222222);
     p.secondaryText = VIRGB(0x777777);
+    p.placeholder = VIRGB(0xb0b0b0);
     p.accent = VIRGB(0x3b82d6);
     p.divider = VIRGB(0xd4d4d4);
     p.page = VIRGB(0xffffff);
