@@ -594,6 +594,11 @@ the content layer) as one executable, `Venetium`:
     there is no room; one that asked until then had taken the reserve too, and
     the next string anybody made was the end. Until there is a new reserve who
     can be refused is.
+  - The text of a large object (`JSON.stringify()`) is grown to twice its length
+    each time, in one piece. On an iPad 2 a page asked for one of 8 MB after 22
+    minutes, when no gap was that large any more, and the browser ended with .20.
+    The page gets the exception of a text that is too long now ("RangeError:
+    Invalid string length", patch 0183).
   - Super pages with nothing in them go back to the system when addresses are
     short, and after a page was closed for them (patch 0175,
     `MemoryReclaimer::GiveBackSuperPages`). PartitionAlloc never does that: what

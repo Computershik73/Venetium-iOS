@@ -1,0 +1,83 @@
+diff --git a/v8/src/json/json-stringifier.cc b/v8/src/json/json-stringifier.cc
+index 73f136df..cd1bce14 100644
+--- a/v8/src/json/json-stringifier.cc
++++ b/v8/src/json/json-stringifier.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "src/json/json-stringifier.h"
+ 
++#include <new>
+ #include <string_view>
+ 
+ #include "absl/functional/overload.h"
+@@ -1785,22 +1786,45 @@ bool JsonStringifier::SerializeString(Handle<String> object) {
+   }
+ }
+ 
++namespace {
++
++// Venetium: null where there is no room for it. The text of a large object is
++// grown to twice its length each time, in one piece, and in a 32-bit process a
++// piece of 8 MB may not be had any more: the page gets an exception for it then
++// (as for a text that is too long), where the whole browser ended.
++template <typename Char>
++Char* NewPart(size_t length) {
++  return new (std::nothrow) Char[length];
++}
++
++}  // namespace
++
+ void JsonStringifier::Extend() {
+-  if (part_length_ >= String::kMaxLength) {
++  if (overflowed_ || part_length_ >= String::kMaxLength) {
+     // Set the flag and carry on. Delay throwing the exception till the end.
+     current_index_ = 0;
+     overflowed_ = true;
+     return;
+   }
+-  part_length_ *= kPartLengthGrowthFactor;
++  const size_t longer = part_length_ * kPartLengthGrowthFactor;
+   if (encoding_ == String::ONE_BYTE_ENCODING) {
+-    uint8_t* tmp_ptr = new uint8_t[part_length_];
++    uint8_t* tmp_ptr = NewPart<uint8_t>(longer);
++    if (!tmp_ptr) {
++      current_index_ = 0;
++      overflowed_ = true;
++      return;
++    }
+     memcpy(tmp_ptr, one_byte_ptr_, current_index_);
+     if (one_byte_ptr_ != one_byte_array_) delete[] one_byte_ptr_;
+     one_byte_ptr_ = tmp_ptr;
+     part_ptr_ = one_byte_ptr_;
+   } else {
+-    base::uc16* tmp_ptr = new base::uc16[part_length_];
++    base::uc16* tmp_ptr = NewPart<base::uc16>(longer);
++    if (!tmp_ptr) {
++      current_index_ = 0;
++      overflowed_ = true;
++      return;
++    }
+     for (uint32_t i = 0; i < current_index_; i++) {
+       tmp_ptr[i] = two_byte_ptr_[i];
+     }
+@@ -1808,11 +1832,19 @@ void JsonStringifier::Extend() {
+     two_byte_ptr_ = tmp_ptr;
+     part_ptr_ = two_byte_ptr_;
+   }
++  part_length_ = longer;
+ }
+ 
+ void JsonStringifier::ChangeEncoding() {
+   encoding_ = String::TWO_BYTE_ENCODING;
+-  two_byte_ptr_ = new base::uc16[part_length_];
++  two_byte_ptr_ = NewPart<base::uc16>(part_length_);
++  if (!two_byte_ptr_) {
++    // (What is written from here on is thrown away.)
++    part_length_ = kInitialPartLength;
++    current_index_ = 0;
++    overflowed_ = true;
++    two_byte_ptr_ = new base::uc16[part_length_];
++  }
+   for (uint32_t i = 0; i < current_index_; i++) {
+     two_byte_ptr_[i] = one_byte_ptr_[i];
+   }
