@@ -1,0 +1,1528 @@
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index deceebe7..accb1295 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -231,6 +231,8 @@ static_library("content_shell_lib") {
+     "browser/shell_content_browser_client.h",
+     "browser/shell_content_index_provider.cc",
+     "browser/shell_content_index_provider.h",
++    "browser/shell_media_access.cc",
++    "browser/shell_media_access.h",
+     "browser/shell_without_passkeys.cc",
+     "browser/shell_without_passkeys.h",
+     "browser/shell_devtools_bindings.cc",
+@@ -364,7 +366,10 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_typed_address.h",
+ 
+         # Its languages (vi_strings.h) and what its settings let pages do
+-        # (vi_site_settings.h).
++        # (vi_site_settings.h), and who may have the camera and the microphone
++        # (vi_capture.h).
++        "$content_shell_ios_ui_dir/vi_capture.h",
++        "$content_shell_ios_ui_dir/vi_capture.mm",
+         "$content_shell_ios_ui_dir/vi_site_settings.h",
+         "$content_shell_ios_ui_dir/vi_site_settings.mm",
+         "$content_shell_ios_ui_dir/vi_strings.h",
+diff --git a/content/shell/browser/shell.cc b/content/shell/browser/shell.cc
+index 3e8c1bb6..7bb5dcc1 100644
+--- a/content/shell/browser/shell.cc
++++ b/content/shell/browser/shell.cc
+@@ -806,6 +806,32 @@ bool Shell::IsBackForwardCacheSupported(WebContents& web_contents) {
+   return true;
+ }
+ 
++void Shell::RequestMediaAccessPermission(WebContents* web_contents,
++                                         const MediaStreamRequest& request,
++                                         MediaResponseCallback callback) {
++  ShellMediaAccess::Get().Request(web_contents, request, std::move(callback));
++}
++
++bool Shell::CheckMediaAccessPermission(RenderFrameHost* render_frame_host,
++                                       const url::Origin& security_origin,
++                                       blink::mojom::MediaStreamType type) {
++  const ShellCaptureKinds allowed = ShellMediaAccess::Get().AllowedTo(
++      render_frame_host->GetMainFrame()->GetLastCommittedOrigin());
++  switch (type) {
++    case blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE:
++      return allowed.audio;
++    case blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE:
++      return allowed.video;
++    default:
++      return false;
++  }
++}
++
++// static
++ShellPlatformDelegate* Shell::GetPlatform() {
++  return g_platform;
++}
++
+ PreloadingEligibility Shell::IsPrerender2Supported(
+     WebContents& web_contents,
+     PreloadingTriggerType trigger_type) {
+diff --git a/content/shell/browser/shell.h b/content/shell/browser/shell.h
+index 09f8f214..117c734c 100644
+--- a/content/shell/browser/shell.h
++++ b/content/shell/browser/shell.h
+@@ -212,6 +212,14 @@ class Shell : public WebContentsDelegate, public WebContentsObserver {
+                                          bool allowed_per_prefs,
+                                          const url::Origin& origin,
+                                          const GURL& resource_url) override;
++  // Venetium: shell_media_access.h.
++  void RequestMediaAccessPermission(WebContents* web_contents,
++                                    const MediaStreamRequest& request,
++                                    MediaResponseCallback callback) override;
++  bool CheckMediaAccessPermission(RenderFrameHost* render_frame_host,
++                                  const url::Origin& security_origin,
++                                  blink::mojom::MediaStreamType type) override;
++  static ShellPlatformDelegate* GetPlatform();
+   PictureInPictureResult EnterPictureInPicture(
+       WebContents* web_contents) override;
+   bool ShouldResumeRequestsForCreatedWindow() override;
+diff --git a/content/shell/browser/shell_media_access.cc b/content/shell/browser/shell_media_access.cc
+new file mode 100644
+index 00000000..c43be992
+--- /dev/null
++++ b/content/shell/browser/shell_media_access.cc
+@@ -0,0 +1,329 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "content/shell/browser/shell_media_access.h"
++
++#include <algorithm>
++#include <memory>
++#include <optional>
++#include <string>
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/location.h"
++#include "base/logging.h"
++#include "base/task/sequenced_task_runner.h"
++#include "content/public/browser/browser_thread.h"
++#include "content/public/browser/desktop_media_id.h"
++#include "content/public/browser/device_service.h"
++#include "content/public/browser/media_capture_devices.h"
++#include "content/public/browser/page.h"
++#include "content/public/browser/page_user_data.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/visibility.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "content/public/browser/web_contents_user_data.h"
++#include "content/shell/browser/shell.h"
++#include "content/shell/browser/shell_platform_delegate.h"
++#include "mojo/public/cpp/bindings/remote.h"
++#include "services/device/public/mojom/wake_lock.mojom.h"
++#include "services/device/public/mojom/wake_lock_provider.mojom.h"
++#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
++
++namespace content {
++
++namespace {
++
++using blink::mojom::MediaStreamRequestResult;
++using blink::mojom::MediaStreamType;
++
++// What the user did not let a page have.
++class RefusedCapture : public PageUserData<RefusedCapture> {
++ public:
++  ~RefusedCapture() override = default;
++
++  ShellCaptureKinds kinds;
++
++ private:
++  explicit RefusedCapture(Page& page) : PageUserData(page) {}
++
++  friend PageUserData;
++  PAGE_USER_DATA_KEY_DECL();
++};
++
++// What the pages of a tab have, by the streams.
++class CaptureCount : public WebContentsUserData<CaptureCount> {
++ public:
++  ~CaptureCount() override = default;
++
++  void Change(ShellCaptureKinds kinds, int by) {
++    const ShellCaptureKinds before = InUse();
++    audio_ += kinds.audio ? by : 0;
++    video_ += kinds.video ? by : 0;
++    const ShellCaptureKinds after = InUse();
++    if (before.audio == after.audio && before.video == after.video) {
++      return;
++    }
++    LOG(WARNING) << "vi: a page has " << (after.audio ? "the microphone" : "")
++                 << (after.audio && after.video ? " and " : "")
++                 << (after.video ? "the camera" : "")
++                 << (after.any() ? "" : "no microphone or camera any more");
++    // (iOS stops an app whose screen goes off, and the call with it.)
++    if (!after.any()) {
++      screen_on_.reset();
++    } else if (!screen_on_) {
++      mojo::Remote<device::mojom::WakeLockProvider> provider;
++      GetDeviceService().BindWakeLockProvider(
++          provider.BindNewPipeAndPassReceiver());
++      provider->GetWakeLockWithoutContext(
++          device::mojom::WakeLockType::kPreventDisplaySleep,
++          device::mojom::WakeLockReason::kOther, "A call",
++          screen_on_.BindNewPipeAndPassReceiver());
++      screen_on_->RequestWakeLock();
++    }
++    if (Shell* shell = Shell::FromWebContents(&GetWebContents())) {
++      Shell::GetPlatform()->CaptureChanged(shell, after);
++    }
++  }
++
++  ShellCaptureKinds InUse() const { return {audio_ > 0, video_ > 0}; }
++
++ private:
++  explicit CaptureCount(WebContents* contents)
++      : WebContentsUserData<CaptureCount>(*contents) {}
++
++  friend WebContentsUserData;
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++
++  int audio_ = 0;
++  int video_ = 0;
++  mojo::Remote<device::mojom::WakeLock> screen_on_;
++};
++
++// There as long as the stream is.
++class CaptureInUse : public MediaStreamUI {
++ public:
++  CaptureInUse(base::WeakPtr<WebContents> contents, ShellCaptureKinds kinds)
++      : contents_(std::move(contents)), kinds_(kinds) {}
++  ~CaptureInUse() override { Count(-1); }
++
++  // MediaStreamUI:
++  gfx::NativeViewId OnStarted(base::RepeatingClosure stop,
++                              SourceCallback source,
++                              const std::string& label,
++                              std::vector<DesktopMediaID> screen_capture_ids,
++                              StateChangeCallback state_change) override {
++    Count(1);
++    return 0;
++  }
++  void OnDeviceStoppedForSourceChange(
++      const std::string& label,
++      const DesktopMediaID& old_media_id,
++      const DesktopMediaID& new_media_id,
++      bool captured_surface_control_active) override {}
++  void OnDeviceStopped(const std::string& label,
++                       const DesktopMediaID& media_id) override {}
++
++ private:
++  void Count(int by) {
++    if (counted_ == (by > 0)) {
++      return;
++    }
++    counted_ = by > 0;
++    if (contents_ && !contents_->IsBeingDestroyed()) {
++      CaptureCount::CreateForWebContents(contents_.get());
++      CaptureCount::FromWebContents(contents_.get())->Change(kinds_, by);
++    }
++  }
++
++  const base::WeakPtr<WebContents> contents_;
++  const ShellCaptureKinds kinds_;
++  bool counted_ = false;
++};
++
++// The device of those there are that the page asked for, else the first.
++std::optional<blink::MediaStreamDevice> Choose(
++    const blink::MediaStreamDevices& devices,
++    const std::vector<std::string>& asked_for) {
++  for (const std::string& id : asked_for) {
++    auto found = std::ranges::find(devices, id, &blink::MediaStreamDevice::id);
++    if (found != devices.end()) {
++      return *found;
++    }
++  }
++  return devices.empty() ? std::nullopt : std::optional(devices.front());
++}
++
++}  // namespace
++
++PAGE_USER_DATA_KEY_IMPL(RefusedCapture);
++WEB_CONTENTS_USER_DATA_KEY_IMPL(CaptureCount);
++
++class ShellMediaAccess::Watch : public WebContentsObserver {
++ public:
++  explicit Watch(WebContents* contents) : WebContentsObserver(contents) {}
++
++  // WebContentsObserver:
++  void OnVisibilityChanged(Visibility visibility) override {
++    if (visibility == Visibility::VISIBLE) {
++      Later();
++    }
++  }
++  void WebContentsDestroyed() override { Later(); }
++
++ private:
++  // (Which may be this one's end.)
++  static void Later() {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&ShellMediaAccess::Next,
++                                  Get().weak_factory_.GetWeakPtr()));
++  }
++};
++
++ShellMediaAccess::Waiting::Waiting(WebContents* contents,
++                                   const MediaStreamRequest& request,
++                                   ShellCaptureKinds wanted,
++                                   MediaResponseCallback callback)
++    : contents(contents->GetWeakPtr()),
++      request(request),
++      wanted(wanted),
++      callback(std::move(callback)),
++      watch(std::make_unique<Watch>(contents)) {}
++ShellMediaAccess::Waiting::~Waiting() = default;
++
++ShellMediaAccess::ShellMediaAccess() = default;
++ShellMediaAccess::~ShellMediaAccess() = default;
++
++// static
++ShellMediaAccess& ShellMediaAccess::Get() {
++  static base::NoDestructor<ShellMediaAccess> access;
++  return *access;
++}
++
++void ShellMediaAccess::Request(WebContents* contents,
++                               const MediaStreamRequest& request,
++                               MediaResponseCallback callback) {
++  DCHECK_CURRENTLY_ON(BrowserThread::UI);
++  const ShellCaptureKinds wanted = {
++      request.audio_type == MediaStreamType::DEVICE_AUDIO_CAPTURE,
++      request.video_type == MediaStreamType::DEVICE_VIDEO_CAPTURE};
++  // (The screen's picture, another tab's: there is nothing to choose them with.)
++  if (!wanted.any() ||
++      (!wanted.audio && request.audio_type != MediaStreamType::NO_SERVICE) ||
++      (!wanted.video && request.video_type != MediaStreamType::NO_SERVICE)) {
++    std::move(callback).Run(blink::mojom::StreamDevicesSet(),
++                            MediaStreamRequestResult::NOT_SUPPORTED, nullptr);
++    return;
++  }
++  waiting_.emplace_back(contents, request, wanted, std::move(callback));
++  Next();
++}
++
++ShellCaptureKinds ShellMediaAccess::AllowedTo(const url::Origin& site) const {
++  auto found = allowed_.find(site);
++  return found == allowed_.end() ? ShellCaptureKinds() : found->second;
++}
++
++// static
++ShellCaptureKinds ShellMediaAccess::InUseBy(WebContents* contents) {
++  CaptureCount* count = CaptureCount::FromWebContents(contents);
++  return count ? count->InUse() : ShellCaptureKinds();
++}
++
++void ShellMediaAccess::Next() {
++  for (auto it = waiting_.begin(); !asking_ && it != waiting_.end();) {
++    RenderFrameHost* frame = RenderFrameHost::FromID(
++        it->request.render_process_id, it->request.render_frame_id);
++    Shell* shell =
++        it->contents ? Shell::FromWebContents(it->contents.get()) : nullptr;
++    if (!frame || !shell) {
++      it = Answer(it, MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_OTHER);
++      continue;
++    }
++    const url::Origin site = frame->GetMainFrame()->GetLastCommittedOrigin();
++    const ShellCaptureKinds asked = it->wanted.without(AllowedTo(site));
++    if (!asked.any()) {
++      asking_ = true;
++      Shell::GetPlatform()->AskSystemForCapture(
++          it->wanted, base::BindOnce(&ShellMediaAccess::OnSystemAnswered,
++                                     base::Unretained(this), it));
++      return;
++    }
++    RefusedCapture* refused = RefusedCapture::GetForPage(frame->GetPage());
++    if (refused && refused->kinds.shares(asked)) {
++      it = Answer(it, MediaStreamRequestResult::PERMISSION_DENIED);
++      continue;
++    }
++    if (it->contents->GetVisibility() != Visibility::VISIBLE) {
++      ++it;
++      continue;
++    }
++    asking_ = true;
++    Shell::GetPlatform()->AskForCapture(
++        shell, site, asked,
++        base::BindOnce(&ShellMediaAccess::OnAnswered, base::Unretained(this),
++                       it, site, asked));
++    return;
++  }
++}
++
++void ShellMediaAccess::OnAnswered(Queue::iterator about,
++                                  url::Origin site,
++                                  ShellCaptureKinds asked,
++                                  bool allowed) {
++  asking_ = false;
++  if (allowed) {
++    allowed_[site].add(asked);
++  } else {
++    if (RenderFrameHost* frame = RenderFrameHost::FromID(
++            about->request.render_process_id, about->request.render_frame_id)) {
++      RefusedCapture::GetOrCreateForPage(frame->GetPage())->kinds.add(asked);
++    }
++    Answer(about, MediaStreamRequestResult::PERMISSION_DENIED);
++  }
++  Next();
++}
++
++void ShellMediaAccess::OnSystemAnswered(Queue::iterator about,
++                                        ShellCaptureKinds given) {
++  asking_ = false;
++  Answer(about, given.has(about->wanted)
++                    ? MediaStreamRequestResult::OK
++                    : MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
++  Next();
++}
++
++ShellMediaAccess::Queue::iterator ShellMediaAccess::Answer(
++    Queue::iterator about,
++    MediaStreamRequestResult result) {
++  blink::mojom::StreamDevicesSet set;
++  std::unique_ptr<MediaStreamUI> in_use;
++  if (result == MediaStreamRequestResult::OK) {
++    MediaCaptureDevices* devices = MediaCaptureDevices::GetInstance();
++    auto chosen = blink::mojom::StreamDevices::New();
++    if (about->wanted.audio) {
++      chosen->audio_device = Choose(devices->GetAudioCaptureDevices(),
++                                    about->request.requested_audio_device_ids);
++    }
++    if (about->wanted.video) {
++      chosen->video_device = Choose(devices->GetVideoCaptureDevices(),
++                                    about->request.requested_video_device_ids);
++    }
++    if (chosen->audio_device.has_value() == about->wanted.audio &&
++        chosen->video_device.has_value() == about->wanted.video) {
++      set.stream_devices.push_back(std::move(chosen));
++      in_use = std::make_unique<CaptureInUse>(about->contents, about->wanted);
++    } else {
++      result = MediaStreamRequestResult::NO_HARDWARE;
++    }
++  }
++  MediaResponseCallback callback = std::move(about->callback);
++  auto next = waiting_.erase(about);
++  std::move(callback).Run(set, result, std::move(in_use));
++  return next;
++}
++
++}  // namespace content
+diff --git a/content/shell/browser/shell_media_access.h b/content/shell/browser/shell_media_access.h
+new file mode 100644
+index 00000000..74cff7e5
+--- /dev/null
++++ b/content/shell/browser/shell_media_access.h
+@@ -0,0 +1,116 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CONTENT_SHELL_BROWSER_SHELL_MEDIA_ACCESS_H_
++#define CONTENT_SHELL_BROWSER_SHELL_MEDIA_ACCESS_H_
++
++#include <list>
++#include <map>
++#include <memory>
++#include <vector>
++
++#include "base/memory/weak_ptr.h"
++#include "base/no_destructor.h"
++#include "content/public/browser/global_routing_id.h"
++#include "content/public/browser/media_stream_request.h"
++#include "url/origin.h"
++
++namespace content {
++
++class RenderFrameHost;
++class WebContents;
++
++// The microphone, the camera, both or neither.
++struct ShellCaptureKinds {
++  bool audio = false;
++  bool video = false;
++
++  bool any() const { return audio || video; }
++  bool has(const ShellCaptureKinds& other) const {
++    return (audio || !other.audio) && (video || !other.video);
++  }
++  bool shares(const ShellCaptureKinds& other) const {
++    return (audio && other.audio) || (video && other.video);
++  }
++  ShellCaptureKinds without(const ShellCaptureKinds& other) const {
++    return {audio && !other.audio, video && !other.video};
++  }
++  void add(const ShellCaptureKinds& other) {
++    audio |= other.audio;
++    video |= other.video;
++  }
++};
++
++// Venetium: which sites may have the camera and the microphone (getUserMedia()),
++// for a call. content_shell refused every page ("Not supported").
++//
++// The user is asked, for the site of the tab, one question at a time, and then
++// the system may ask for the app (ShellPlatformDelegate does both). A site that
++// was let have them may until the browser ends; one that was not is not asked
++// for again until its page is left or loaded again. Nothing is kept on the disk.
++// A page that is not shown (a tab behind) is asked for when it is.
++//
++// On the browser's UI thread.
++class ShellMediaAccess {
++ public:
++  static ShellMediaAccess& Get();
++
++  ShellMediaAccess(const ShellMediaAccess&) = delete;
++  ShellMediaAccess& operator=(const ShellMediaAccess&) = delete;
++
++  // WebContentsDelegate::RequestMediaAccessPermission().
++  void Request(WebContents* contents,
++               const MediaStreamRequest& request,
++               MediaResponseCallback callback);
++
++  // What the site of a tab was let have.
++  ShellCaptureKinds AllowedTo(const url::Origin& site) const;
++
++  // What the pages of |contents| have now.
++  static ShellCaptureKinds InUseBy(WebContents* contents);
++
++ private:
++  friend class base::NoDestructor<ShellMediaAccess>;
++
++  class Watch;
++  struct Waiting {
++    Waiting(WebContents* contents,
++            const MediaStreamRequest& request,
++            ShellCaptureKinds wanted,
++            MediaResponseCallback callback);
++    ~Waiting();
++
++    base::WeakPtr<WebContents> contents;
++    MediaStreamRequest request;
++    ShellCaptureKinds wanted;
++    MediaResponseCallback callback;
++    // Until its page shows, or is gone.
++    std::unique_ptr<Watch> watch;
++  };
++  using Queue = std::list<Waiting>;
++
++  ShellMediaAccess();
++  ~ShellMediaAccess();
++
++  // Answers those that need no question, up to the first that does and shows.
++  void Next();
++  void OnAnswered(Queue::iterator about,
++                  url::Origin site,
++                  ShellCaptureKinds asked,
++                  bool allowed);
++  void OnSystemAnswered(Queue::iterator about, ShellCaptureKinds given);
++  // Which is then the next one.
++  Queue::iterator Answer(Queue::iterator about,
++                         blink::mojom::MediaStreamRequestResult result);
++
++  Queue waiting_;
++  // (Whom the question is about stays in the queue meanwhile.)
++  bool asking_ = false;
++  std::map<url::Origin, ShellCaptureKinds> allowed_;
++  base::WeakPtrFactory<ShellMediaAccess> weak_factory_{this};
++};
++
++}  // namespace content
++
++#endif  // CONTENT_SHELL_BROWSER_SHELL_MEDIA_ACCESS_H_
+diff --git a/content/shell/browser/shell_permission_manager.cc b/content/shell/browser/shell_permission_manager.cc
+index d1a83682..fed40cf3 100644
+--- a/content/shell/browser/shell_permission_manager.cc
++++ b/content/shell/browser/shell_permission_manager.cc
+@@ -12,6 +12,7 @@
+ #include "content/public/browser/permission_result.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/common/content_switches.h"
++#include "content/shell/browser/shell_media_access.h"
+ #include "content/shell/common/shell_switches.h"
+ #include "media/base/media_switches.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -148,6 +149,18 @@ blink::mojom::PermissionStatus ShellPermissionManager::GetPermissionStatus(
+     return blink::mojom::PermissionStatus::GRANTED;
+   }
+ 
++  // Venetium: the user is asked (shell_media_access.h). (For the tab's site,
++  // whichever frame of it wants them.)
++  if (permission_type == PermissionType::AUDIO_CAPTURE ||
++      permission_type == PermissionType::VIDEO_CAPTURE) {
++    const ShellCaptureKinds allowed = ShellMediaAccess::Get().AllowedTo(
++        url::Origin::Create(embedding_origin));
++    return (permission_type == PermissionType::AUDIO_CAPTURE ? allowed.audio
++                                                             : allowed.video)
++               ? blink::mojom::PermissionStatus::GRANTED
++               : blink::mojom::PermissionStatus::ASK;
++  }
++
+   return IsAllowlistedPermissionType(permission_type)
+              ? blink::mojom::PermissionStatus::GRANTED
+              : blink::mojom::PermissionStatus::DENIED;
+diff --git a/content/shell/browser/shell_platform_delegate.cc b/content/shell/browser/shell_platform_delegate.cc
+index 922e418e..ef5a9997 100644
+--- a/content/shell/browser/shell_platform_delegate.cc
++++ b/content/shell/browser/shell_platform_delegate.cc
+@@ -10,6 +10,11 @@
+ #include "content/shell/browser/shell.h"
+ 
+ #if !BUILDFLAG(IS_IOS)
++#include "base/command_line.h"
++#include "base/functional/bind.h"
++#include "base/logging.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "content/public/browser/color_chooser.h"
+ #endif
+ 
+@@ -54,6 +59,35 @@ void ShellPlatformDelegate::RunFileChooser(
+     const blink::mojom::FileChooserParams& params) {
+   listener->FileSelectionCanceled();
+ }
++
++// (There is no question on these systems, which are for tests: --vi-capture=allow,
++// refuse, or never, for a question nobody answers. Nothing else is allowed.)
++void ShellPlatformDelegate::AskForCapture(
++    Shell* shell,
++    const url::Origin& site,
++    ShellCaptureKinds kinds,
++    base::OnceCallback<void(bool)> answer) {
++  const std::string said =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII("vi-capture");
++  LOG(WARNING) << "vi: asked whether " << site << " may have"
++               << (kinds.audio ? " the microphone" : "")
++               << (kinds.video ? " the camera" : "") << ": " << said;
++  if (said == "never") {
++    return;
++  }
++  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++      FROM_HERE, base::BindOnce(std::move(answer), said == "allow"),
++      base::Milliseconds(300));
++}
++
++void ShellPlatformDelegate::AskSystemForCapture(
++    ShellCaptureKinds kinds,
++    base::OnceCallback<void(ShellCaptureKinds)> answer) {
++  std::move(answer).Run(kinds);
++}
++
++void ShellPlatformDelegate::CaptureChanged(Shell* shell,
++                                           ShellCaptureKinds in_use) {}
+ #endif
+ 
+ }  // namespace content
+diff --git a/content/shell/browser/shell_platform_delegate.h b/content/shell/browser/shell_platform_delegate.h
+index adef9cec..b74b55f6 100644
+--- a/content/shell/browser/shell_platform_delegate.h
++++ b/content/shell/browser/shell_platform_delegate.h
+@@ -9,8 +9,10 @@
+ #include <string>
+ 
+ #include "base/containers/flat_map.h"
++#include "base/functional/callback_forward.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "build/build_config.h"
++#include "content/shell/browser/shell_media_access.h"
+ #include "third_party/blink/public/mojom/choosers/color_chooser.mojom-forward.h"
+ #include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
+ #include "third_party/skia/include/core/SkColor.h"
+@@ -120,6 +122,20 @@ class ShellPlatformDelegate {
+       SkColor color,
+       const std::vector<blink::mojom::ColorSuggestionPtr>& suggestions);
+ 
++  // Venetium: a page of |site| wants |kinds| (shell_media_access.h). The user
++  // is asked whether it may have them...
++  virtual void AskForCapture(Shell* shell,
++                             const url::Origin& site,
++                             ShellCaptureKinds kinds,
++                             base::OnceCallback<void(bool)> answer);
++  // ...and the system, for the app, which may ask the user in turn. The answer
++  // is what of |kinds| it gives.
++  virtual void AskSystemForCapture(
++      ShellCaptureKinds kinds,
++      base::OnceCallback<void(ShellCaptureKinds)> answer);
++  // What the pages of |shell| have now is something else than before.
++  virtual void CaptureChanged(Shell* shell, ShellCaptureKinds in_use);
++
+   // Called when a file selection is to be done.
+   // This function is responsible for calling listener->FileSelected() or
+   // listener->FileSelectionCanceled().
+diff --git a/media/audio/apple/audio_low_latency_input.cc b/media/audio/apple/audio_low_latency_input.cc
+index 02ddb6ae..3a98f218 100644
+--- a/media/audio/apple/audio_low_latency_input.cc
++++ b/media/audio/apple/audio_low_latency_input.cc
+@@ -15,6 +15,7 @@
+ #include "base/apple/osstatus_logging.h"
+ #include "base/apple/scoped_cftyperef.h"
+ #include "base/apple/scoped_mach_port.h"
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+@@ -115,6 +116,13 @@ static OSStatus OnGetPlayoutData(void* in_ref_con,
+                                  UInt32 num_frames,
+                                  AudioBufferList* io_data) {
+   *flags |= kAudioUnitRenderAction_OutputIsSilence;
++#if BUILDFLAG(IS_IOS)
++  // (The flag is a hint, and not every iOS takes it.)
++  for (UInt32 i = 0; i < io_data->mNumberBuffers; ++i) {
++    AudioBuffer& buffer = UNSAFE_TODO(io_data->mBuffers[i]);
++    UNSAFE_TODO(memset(buffer.mData, 0, buffer.mDataByteSize));
++  }
++#endif
+   return noErr;
+ }
+ 
+@@ -160,6 +168,10 @@ AUAudioInputStream::AUAudioInputStream(
+       SendLog("Can't apply voice processing, default output device not found");
+     }
+   }
++#else
++  use_voice_processing_ =
++      (input_params.effects() & AudioParameters::ECHO_CANCELLER) &&
++      IsEchoCancellationSupported(audio_device_id, input_params);
+ #endif
+ 
+   // Set up the desired (output) format specified by the client.
+@@ -463,6 +475,19 @@ bool AUAudioInputStream::OpenVoiceProcessingAU() {
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  // The unit is the device's microphone and speaker at once, and has the first
++  // switched off. (The second stays on, silent: of the whole that is played it
++  // makes out what the microphone hears of it.)
++  const UInt32 enable_io = 1;
++  result = AudioUnitSetProperty(
++      audio_unit_, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input,
++      AUElement::INPUT, &enable_io, sizeof(enable_io));
++  if (result != noErr) {
++    HandleError(result, "Enabling IO on the voice unit's input failed");
++    return false;
++  }
++#else
+   // Next, set the audio device to be the Audio Unit's input device.
+   result =
+       AudioUnitSetProperty(audio_unit_, kAudioOutputUnitProperty_CurrentDevice,
+@@ -484,6 +509,7 @@ bool AUAudioInputStream::OpenVoiceProcessingAU() {
+     HandleError(result, "Setting AU output device for AEC failed.");
+     return false;
+   }
++#endif  // BUILDFLAG(IS_IOS)
+ 
+   // Register the input procedure for the AUHAL. This procedure will be called
+   // when the AUHAL has received new data from the input device.
+@@ -554,6 +580,7 @@ bool AUAudioInputStream::OpenVoiceProcessingAU() {
+   LOG_IF(WARNING, buffer_frame_size !=
+                       static_cast<UInt32>(input_params_.frames_per_buffer()))
+       << "AUHAL is using best match of IO buffer size: " << buffer_frame_size;
++#endif
+ 
+   // Set up the the desired input and output format.
+   // For obtaining input from a device, the device format is always expressed
+@@ -576,6 +603,7 @@ bool AUAudioInputStream::OpenVoiceProcessingAU() {
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_MAC)
+   UndoDucking(output_device_id_for_aec_);
+ #endif
+   return true;
+@@ -659,7 +687,12 @@ void AUAudioInputStream::SetSystemAGC(bool enable) {
+       kAudioUnitScope_Global, AUElement::INPUT, &current_agc_setting,
+       &property_size);
+   if (result != noErr) {
++#if BUILDFLAG(IS_IOS)
++    // (A voice without it is a voice still.)
++    SendLog("Error reading System AGC property", result);
++#else
+     HandleError(result, "Error reading System AGC property");
++#endif
+     return;
+   }
+ 
+@@ -674,7 +707,12 @@ void AUAudioInputStream::SetSystemAGC(bool enable) {
+                                   &new_agc_setting, sizeof(new_agc_setting));
+ 
+     if (result != noErr) {
++#if BUILDFLAG(IS_IOS)
++      // (A voice without it is a voice still.)
++      SendLog("Error setting System AGC property", result);
++#else
+       HandleError(result, "Error setting System AGC property");
++#endif
+       return;
+     }
+ 
+@@ -916,7 +954,12 @@ bool AUAudioInputStream::IsEchoCancellationSupported(
+ 
+   return true;
+ #else
+-  return false;
++  // Venetium: iOS's own echo canceller (with its noise suppression and gain
++  // control) works for the phone's calls on every device, made for its speaker
++  // and its microphone, and outside of the app's time. (--vi-voice-unit=0:
++  // WebRTC's instead.)
++  return base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++             "vi-voice-unit") != "0";
+ #endif
+ }
+ 
+diff --git a/media/audio/ios/audio_manager_ios.cc b/media/audio/ios/audio_manager_ios.cc
+index 6262f218..854d2645 100644
+--- a/media/audio/ios/audio_manager_ios.cc
++++ b/media/audio/ios/audio_manager_ios.cc
+@@ -70,6 +70,12 @@ AudioParameters AudioManagerIOS::GetInputStreamParameters(
+   AudioParameters params = AudioParameters(
+       AudioParameters::AUDIO_PCM_LOW_LATENCY, channel_layout_config,
+       hardware_sample_rate, kDefaultInputBufferSize);
++  if (AUAudioInputStream::IsEchoCancellationSupported(kAudioObjectUnknown,
++                                                      params)) {
++    params.set_effects(AudioParameters::ECHO_CANCELLER |
++                       AudioParameters::NOISE_SUPPRESSION |
++                       AudioParameters::AUTOMATIC_GAIN_CONTROL);
++  }
+   return params;
+ }
+ 
+diff --git a/media/audio/ios/audio_session_manager_ios.mm b/media/audio/ios/audio_session_manager_ios.mm
+index 3111ea91..49e20927 100644
+--- a/media/audio/ios/audio_session_manager_ios.mm
++++ b/media/audio/ios/audio_session_manager_ios.mm
+@@ -201,6 +201,10 @@ bool AudioSessionManagerIOS::HasAudioHardware(bool is_input) {
+   }
+   AVAudioSessionRouteDescription* route = [audio_session currentRoute];
+   if (is_input) {
++    // (Whether there is one, not whether sound comes from it now.)
++    if (audio_session.inputAvailable) {
++      return true;
++    }
+     // Search for an audio input hardware.
+     NSArray* inputs = [route inputs];
+     return [inputs count];
+@@ -316,10 +320,19 @@ bool AudioSessionManagerIOS::IsInputGainSettable() {
+ // private
+ void AudioSessionManagerIOS::GetAudioInputDeviceInfo(
+     media::AudioDeviceNames* device_names) {
++  AVAudioSession* audio_session = [AVAudioSession sharedInstance];
+   if (!HasInputChoice()) {
++    // iOS 5 and 6 know only whether there is one: what a page is told of then
++    // is the default device.
++    const bool available =
++        [audio_session respondsToSelector:@selector(isInputAvailable)]
++            ? audio_session.inputAvailable
++            : LegacyProperty(audio_session, @"inputIsAvailable") != 0;
++    if (available) {
++      device_names->push_front(media::AudioDeviceName::CreateDefault());
++    }
+     return;
+   }
+-  AVAudioSession* audio_session = [AVAudioSession sharedInstance];
+   // Find the desired input port
+   NSArray* inputs = [audio_session availableInputs];
+   for (AVAudioSessionPortDescription* port in inputs) {
+diff --git a/media/base/mac/video_capture_device_avfoundation_helpers.mm b/media/base/mac/video_capture_device_avfoundation_helpers.mm
+index 577f54e7..5f66145a 100644
+--- a/media/base/mac/video_capture_device_avfoundation_helpers.mm
++++ b/media/base/mac/video_capture_device_avfoundation_helpers.mm
+@@ -18,13 +18,12 @@ BASE_FEATURE(kUseAVCaptureDeviceTypeContinuity,
+ 
+ NSArray<AVCaptureDevice*>* GetVideoCaptureDevices() {
+ #if BUILDFLAG(IS_IOS)
+-  // Before iOS 14 no camera is listed. The discovery session and its device
+-  // types are iOS 10's: before, a type's name is NULL (a weak import), and
+-  // reading it ends the app when a page asks for the media devices
++  // Before iOS 14 no camera is listed here. The discovery session and its
++  // device types are iOS 10's: before, a type's name is NULL (a weak import),
++  // and reading it ends the app when a page asks for the media devices
+   // (enumerateDevices(), or getUserMedia(), which lists them first). And the
+-  // list's reader asks each device whether it is suspended, which is iOS
+-  // 14's to ask. Nothing is lost by it: the shell answers getUserMedia()
+-  // with "not supported", so no page captures from a camera.
++  // list's reader asks each device whether it is suspended, which is iOS 14's
++  // to ask. (Those cameras: media/capture/video/ios/camera_before_ios_14.h.)
+   if (@available(iOS 14, *)) {
+   } else {
+     return @[];
+diff --git a/media/capture/video/apple/video_capture_device_factory_apple.mm b/media/capture/video/apple/video_capture_device_factory_apple.mm
+index 531790a3..63b8ffa7 100644
+--- a/media/capture/video/apple/video_capture_device_factory_apple.mm
++++ b/media/capture/video/apple/video_capture_device_factory_apple.mm
+@@ -24,6 +24,9 @@
+ #include "media/capture/video/apple/video_capture_device_apple.h"
+ #import "media/capture/video/apple/video_capture_device_avfoundation.h"
+ #import "media/capture/video/apple/video_capture_device_avfoundation_utils.h"
++#if BUILDFLAG(IS_IOS)
++#include "media/capture/video/ios/camera_before_ios_14.h"
++#endif
+ #if BUILDFLAG(IS_MAC)
+ #import <IOKit/audio/IOAudioTypes.h>
+ 
+@@ -198,6 +201,16 @@ VideoCaptureErrorOrDevice VideoCaptureDeviceFactoryApple::CreateDevice(
+   EnsureRunsOnCFRunLoopEnabledThread();
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++  if (CamerasAreBeforeIOS14()) {
++    std::unique_ptr<VideoCaptureDevice> camera =
++        CreateCameraBeforeIOS14(descriptor);
++    return camera ? VideoCaptureErrorOrDevice(std::move(camera))
++                  : VideoCaptureErrorOrDevice(
++                        VideoCaptureError::kMacSetCaptureDeviceFailed);
++  }
++#endif
++
+   std::unique_ptr<VideoCaptureDevice> capture_device;
+   if (descriptor.capture_api != VideoCaptureApi::MACOSX_DECKLINK) {
+     VideoCaptureDeviceApple* device = new VideoCaptureDeviceApple(descriptor);
+@@ -233,6 +246,13 @@ void VideoCaptureDeviceFactoryApple::GetDevicesInfo(
+   EnsureRunsOnCFRunLoopEnabledThread();
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++  if (CamerasAreBeforeIOS14()) {
++    std::move(callback).Run(GetCamerasBeforeIOS14());
++    return;
++  }
++#endif
++
+   NSArray<AVCaptureDevice*>* devices = media::GetVideoCaptureDevices();
+ 
+   // Loop through all available devices and add to |devices_info|.
+diff --git a/media/capture/video/ios/BUILD.gn b/media/capture/video/ios/BUILD.gn
+index d6ff083e..1b5789a8 100644
+--- a/media/capture/video/ios/BUILD.gn
++++ b/media/capture/video/ios/BUILD.gn
+@@ -9,14 +9,30 @@ source_set("ios") {
+   defines = [ "CAPTURE_IMPLEMENTATION" ]
+ 
+   sources = [
++    "camera_before_ios_14.h",
++    "camera_before_ios_14.mm",
+     "pixel_buffer_rotator.cc",
+     "pixel_buffer_rotator.h",
+   ]
+ 
++  configs += [ "//build/config/ios:objc_exceptions" ]
++
+   deps = [
+     "//base",
++    "//media",
+     "//media/capture:capture_base",
++    "//media/capture:capture_device_specific",
++    "//third_party/libyuv",
++    "//ui/gfx",
++    "//ui/gfx:color_space",
++    "//ui/gfx/geometry",
+   ]
+ 
+-  frameworks = [ "VideoToolbox.framework" ]
++  frameworks = [
++    "AVFoundation.framework",
++    "CoreMedia.framework",
++    "CoreVideo.framework",
++    "UIKit.framework",
++    "VideoToolbox.framework",
++  ]
+ }
+diff --git a/media/capture/video/ios/camera_before_ios_14.h b/media/capture/video/ios/camera_before_ios_14.h
+new file mode 100644
+index 00000000..a3777cc7
+--- /dev/null
++++ b/media/capture/video/ios/camera_before_ios_14.h
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef MEDIA_CAPTURE_VIDEO_IOS_CAMERA_BEFORE_IOS_14_H_
++#define MEDIA_CAPTURE_VIDEO_IOS_CAMERA_BEFORE_IOS_14_H_
++
++#include <memory>
++#include <vector>
++
++#include "media/capture/video/video_capture_device.h"
++#include "media/capture/video/video_capture_device_info.h"
++
++namespace media {
++
++// Venetium: the cameras of iOS 5 to 13. Chromium's own code for them
++// (VideoCaptureDeviceAVFoundation) is that of iOS 14 and later: it finds a
++// device by types that are iOS 10's and chooses among its formats, which are
++// iOS 7's, and turns the pictures with VideoToolbox's rotation of iOS 16.
++//
++// Here a camera is asked for one of the sizes every iOS has a name for (a
++// session's preset), turns its pictures the way the interface is itself, and
++// gives them as they come from its hardware, NV12; they are copied once, into
++// the I420 the page's side and WebRTC's encoders work with.
++//
++// How large and how many there may be is less on an old processor: whatever a
++// page asks for, it encodes them in software (VP8), beside all else.
++
++// Whether the cameras are these.
++bool CamerasAreBeforeIOS14();
++
++// The front one first: it is what a page gets that does not say which.
++std::vector<VideoCaptureDeviceInfo> GetCamerasBeforeIOS14();
++
++// Null where there is no such camera (any more).
++std::unique_ptr<VideoCaptureDevice> CreateCameraBeforeIOS14(
++    const VideoCaptureDeviceDescriptor& descriptor);
++
++}  // namespace media
++
++#endif  // MEDIA_CAPTURE_VIDEO_IOS_CAMERA_BEFORE_IOS_14_H_
+diff --git a/media/capture/video/ios/camera_before_ios_14.mm b/media/capture/video/ios/camera_before_ios_14.mm
+new file mode 100644
+index 00000000..7d1a86ab
+--- /dev/null
++++ b/media/capture/video/ios/camera_before_ios_14.mm
+@@ -0,0 +1,474 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "media/capture/video/ios/camera_before_ios_14.h"
++
++#import <AVFoundation/AVFoundation.h>
++#import <CoreMedia/CoreMedia.h>
++#import <CoreVideo/CoreVideo.h>
++#import <UIKit/UIKit.h>
++
++#include <algorithm>
++#include <utility>
++
++#include "base/ios/old_processor.h"
++#include "base/location.h"
++#include "base/logging.h"
++#include "base/memory/raw_ptr.h"
++#include "base/strings/stringprintf.h"
++#include "base/strings/sys_string_conversions.h"
++#include "base/synchronization/lock.h"
++#include "base/task/bind_post_task.h"
++#include "base/task/single_thread_task_runner.h"
++#include "base/time/time.h"
++#include "media/base/video_types.h"
++#include "media/capture/video/video_capture_buffer_handle.h"
++#include "media/capture/video_capture_types.h"
++#include "third_party/libyuv/include/libyuv.h"
++#include "ui/gfx/color_space.h"
++#include "ui/gfx/geometry/size.h"
++
++namespace media {
++
++namespace {
++
++// What a session's preset gives, held on its side. (AVFoundation has more:
++// "medium" and "low" are of another size on every device.)
++struct Preset {
++  int width;
++  int height;
++  NSString* __unsafe_unretained name;
++};
++
++std::vector<Preset> Presets() {
++  return {{1280, 720, AVCaptureSessionPreset1280x720},
++          {640, 480, AVCaptureSessionPreset640x480},
++          {352, 288, AVCaptureSessionPreset352x288}};
++}
++
++// The most a processor has the time to encode, with a call's other work.
++struct Most {
++  int width;
++  float frame_rate;
++};
++
++Most MostFor(base::ios::OldProcessor processor) {
++  switch (processor) {
++    case base::ios::OldProcessor::kA4:
++      return {352, 15};
++    case base::ios::OldProcessor::kA5:
++      return {640, 20};
++    case base::ios::OldProcessor::kA6:
++      return {640, 30};
++    case base::ios::OldProcessor::kNone:
++      break;
++  }
++  return {1280, 30};
++}
++
++NSArray* Cameras() {
++  // (The one way before iOS 10, and still there on 13.)
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++  return [AVCaptureDevice devicesWithMediaType:AVMediaTypeVideo];
++#pragma clang diagnostic pop
++}
++
++VideoFacingMode FacingOf(AVCaptureDevice* camera) {
++  switch (camera.position) {
++    case AVCaptureDevicePositionFront:
++      return VideoFacingMode::MEDIA_VIDEO_FACING_USER;
++    case AVCaptureDevicePositionBack:
++      return VideoFacingMode::MEDIA_VIDEO_FACING_ENVIRONMENT;
++    default:
++      return VideoFacingMode::MEDIA_VIDEO_FACING_NONE;
++  }
++}
++
++// How a picture is turned, clockwise, that the camera left lying on its side.
++libyuv::RotationMode RotationFor(UIInterfaceOrientation orientation,
++                                 bool front) {
++  switch (orientation) {
++    case UIInterfaceOrientationPortraitUpsideDown:
++      return libyuv::kRotate270;
++    case UIInterfaceOrientationLandscapeLeft:
++      return front ? libyuv::kRotate0 : libyuv::kRotate180;
++    case UIInterfaceOrientationLandscapeRight:
++      return front ? libyuv::kRotate180 : libyuv::kRotate0;
++    default:
++      return libyuv::kRotate90;
++  }
++}
++
++}  // namespace
++
++}  // namespace media
++
++// The session, and its pictures: they come on a queue of its own.
++@interface VICamera : NSObject <AVCaptureVideoDataOutputSampleBufferDelegate>
++- (instancetype)initWithDevice:(AVCaptureDevice*)device;
++// Whether it runs then; |error| says why not. The client is told of each
++// picture until stop.
++- (BOOL)startWithPreset:(NSString*)preset
++              frameRate:(float)frameRate
++                 client:(media::VideoCaptureDevice::Client*)client
++                  error:(std::string*)error;
++- (void)stop;
++@end
++
++@implementation VICamera {
++  AVCaptureDevice* _device;
++  AVCaptureSession* _session;
++  AVCaptureVideoDataOutput* _output;
++  dispatch_queue_t _queue;
++  BOOL _front;
++  float _frameRate;
++  // On the queue: how the interface is held (0: not known yet), and whether the
++  // camera turns the pictures itself.
++  UIInterfaceOrientation _orientation;
++  BOOL _turns;
++  base::TimeTicks _first;
++  base::TimeTicks _last;
++  base::Lock _lock;
++  raw_ptr<media::VideoCaptureDevice::Client> _client;
++}
++
++- (instancetype)initWithDevice:(AVCaptureDevice*)device {
++  if ((self = [super init])) {
++    _device = device;
++    _front = device.position == AVCaptureDevicePositionFront;
++    _queue = dispatch_queue_create("venetium.camera", DISPATCH_QUEUE_SERIAL);
++  }
++  return self;
++}
++
++- (void)dealloc {
++  [[NSNotificationCenter defaultCenter] removeObserver:self];
++  // (Not ARC's: before iOS 6 a queue is not an Objective-C object.)
++  dispatch_release(_queue);
++}
++
++- (BOOL)startWithPreset:(NSString*)preset
++              frameRate:(float)frameRate
++                 client:(media::VideoCaptureDevice::Client*)client
++                  error:(std::string*)error {
++  NSError* problem = nil;
++  AVCaptureDeviceInput* input =
++      [AVCaptureDeviceInput deviceInputWithDevice:_device error:&problem];
++  if (!input) {
++    *error = "no input: " + base::SysNSStringToUTF8(
++                                problem.localizedDescription ?: @"no reason");
++    return NO;
++  }
++  _session = [[AVCaptureSession alloc] init];
++  // (It has no sound of its own: the microphone and the speaker are the engine's
++  // audio units', whose session it leaves as it is. iOS 7's to say.)
++  if ([_session respondsToSelector:@selector
++                (setAutomaticallyConfiguresApplicationAudioSession:)]) {
++    _session.automaticallyConfiguresApplicationAudioSession = NO;
++  }
++  _output = [[AVCaptureVideoDataOutput alloc] init];
++  _output.alwaysDiscardsLateVideoFrames = YES;
++  _output.videoSettings = @{
++    (__bridge NSString*)kCVPixelBufferPixelFormatTypeKey :
++        @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
++  };
++  [_session beginConfiguration];
++  if (![_session canAddInput:input] || ![_session canAddOutput:_output]) {
++    [_session commitConfiguration];
++    *error = "the session takes no such input or output";
++    return NO;
++  }
++  [_session addInput:input];
++  [_session addOutput:_output];
++  if ([_session canSetSessionPreset:preset]) {
++    _session.sessionPreset = preset;
++  }
++  [_session commitConfiguration];
++  _frameRate = frameRate;
++  [self limitFrameRate];
++  {
++    base::AutoLock lock(_lock);
++    _client = client;
++  }
++  [_output setSampleBufferDelegate:self queue:_queue];
++  NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
++  [center addObserver:self
++             selector:@selector(failed:)
++                 name:AVCaptureSessionRuntimeErrorNotification
++               object:_session];
++  // (UIKit's, on the main thread.)
++  dispatch_async(dispatch_get_main_queue(), ^{
++    [center addObserver:self
++               selector:@selector(interfaceTurned)
++                   name:UIApplicationDidChangeStatusBarOrientationNotification
++                 object:nil];
++    [self interfaceTurned];
++  });
++  [_session startRunning];
++  if (!_session.running) {
++    *error = "the session does not run";
++    [self stop];
++    return NO;
++  }
++  return YES;
++}
++
++// (The camera may give fewer, in the dark.)
++- (void)limitFrameRate {
++  const CMTime shortest = CMTimeMake(1000, static_cast<int>(_frameRate * 1000));
++  if ([_device respondsToSelector:@selector(setActiveVideoMinFrameDuration:)]) {
++    if (![_device lockForConfiguration:nil]) {
++      return;
++    }
++    @try {
++      _device.activeVideoMinFrameDuration = shortest;
++    } @catch (NSException* exception) {
++      // (Not one of the format's: those over it are left out below.)
++      LOG(WARNING) << "vi: the camera has no " << _frameRate << " frames/s: "
++                   << base::SysNSStringToUTF8(exception.reason);
++    }
++    [_device unlockForConfiguration];
++    return;
++  }
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++  AVCaptureConnection* connection =
++      [_output connectionWithMediaType:AVMediaTypeVideo];
++  if (connection.supportsVideoMinFrameDuration) {
++    connection.videoMinFrameDuration = shortest;
++  }
++#pragma clang diagnostic pop
++}
++
++- (void)stop {
++  {
++    base::AutoLock lock(_lock);
++    _client = nullptr;
++  }
++  [[NSNotificationCenter defaultCenter] removeObserver:self];
++  [_output setSampleBufferDelegate:nil queue:nil];
++  if (_session.running) {
++    [_session stopRunning];
++  }
++  _session = nil;
++  // (The queue may still be at a turn of the interface.)
++  dispatch_sync(_queue, ^{
++    self->_output = nil;
++  });
++}
++
++- (void)interfaceTurned {
++  const UIInterfaceOrientation orientation =
++      [UIApplication sharedApplication].statusBarOrientation;
++  dispatch_async(_queue, ^{
++    [self turnTo:orientation];
++  });
++}
++
++// (The camera's orientations and the interface's are the same numbers: the way
++// its lower edge, with the home button, is.)
++- (void)turnTo:(UIInterfaceOrientation)orientation {
++  _orientation = orientation;
++  AVCaptureConnection* connection =
++      [_output connectionWithMediaType:AVMediaTypeVideo];
++  _turns = connection.supportsVideoOrientation;
++  if (_turns) {
++    connection.videoOrientation =
++        static_cast<AVCaptureVideoOrientation>(orientation);
++  }
++}
++
++- (void)failed:(NSNotification*)notification {
++  NSError* error = [notification.userInfo objectForKey:AVCaptureSessionErrorKey];
++  const std::string reason =
++      base::SysNSStringToUTF8(error.localizedDescription ?: @"no reason");
++  LOG(ERROR) << "vi: the camera stopped: " << reason << " (" << error.code
++             << ")";
++  base::AutoLock lock(_lock);
++  if (_client) {
++    _client->OnError(
++        media::VideoCaptureError::
++            kMacAvFoundationReceivedAVCaptureSessionRuntimeErrorNotification,
++        FROM_HERE, reason);
++  }
++}
++
++- (void)captureOutput:(AVCaptureOutput*)output
++    didOutputSampleBuffer:(CMSampleBufferRef)sample
++           fromConnection:(AVCaptureConnection*)connection {
++  CVPixelBufferRef picture = CMSampleBufferGetImageBuffer(sample);
++  if (!picture || !_orientation || !CVPixelBufferIsPlanar(picture)) {
++    return;
++  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  if (!_last.is_null() && now - _last < base::Seconds(0.75 / _frameRate)) {
++    return;
++  }
++  base::AutoLock lock(_lock);
++  if (!_client) {
++    return;
++  }
++  if (_first.is_null()) {
++    _first = now;
++  }
++  _last = now;
++  if (CVPixelBufferLockBaseAddress(picture, kCVPixelBufferLock_ReadOnly) !=
++      kCVReturnSuccess) {
++    return;
++  }
++  [self hand:picture over:now];
++  CVPixelBufferUnlockBaseAddress(picture, kCVPixelBufferLock_ReadOnly);
++}
++
++// Under |_lock|, with a client.
++- (void)hand:(CVPixelBufferRef)picture over:(base::TimeTicks)now {
++  const libyuv::RotationMode rotation =
++      _turns ? libyuv::kRotate0 : media::RotationFor(_orientation, _front);
++  const int width = CVPixelBufferGetWidth(picture) & ~1;
++  const int height = CVPixelBufferGetHeight(picture) & ~1;
++  gfx::Size size(width, height);
++  if (rotation == libyuv::kRotate90 || rotation == libyuv::kRotate270) {
++    size.Transpose();
++  }
++  media::VideoCaptureDevice::Client::Buffer buffer;
++  const auto reserved = _client->ReserveOutputBuffer(
++      size, media::PIXEL_FORMAT_I420, /*frame_feedback_id=*/0, &buffer,
++      /*require_new_buffer_id=*/nullptr, /*retire_old_buffer_id=*/nullptr);
++  if (reserved != media::VideoCaptureDevice::Client::ReserveResult::kSucceeded) {
++    // (All of them are still in use: the page is behind.)
++    _client->OnFrameDropped(
++        media::ConvertReservationFailureToFrameDropReason(reserved));
++    return;
++  }
++  {
++    std::unique_ptr<media::VideoCaptureBufferHandle> handle =
++        buffer.handle_provider->GetHandleForInProcessAccess();
++    const size_t luma = size.GetArea();
++    base::span<uint8_t> y = handle->data();
++    base::span<uint8_t> u = y.subspan(luma, luma / 4);
++    base::span<uint8_t> v = y.subspan(luma + luma / 4, luma / 4);
++    libyuv::NV12ToI420Rotate(
++        static_cast<uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(picture, 0)),
++        CVPixelBufferGetBytesPerRowOfPlane(picture, 0),
++        static_cast<uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(picture, 1)),
++        CVPixelBufferGetBytesPerRowOfPlane(picture, 1), y.data(), size.width(),
++        u.data(), size.width() / 2, v.data(), size.width() / 2, width, height,
++        rotation);
++  }
++  _client->OnIncomingCapturedBufferExt(
++      std::move(buffer),
++      media::VideoCaptureFormat(size, _frameRate, media::PIXEL_FORMAT_I420),
++      gfx::ColorSpace::CreateREC601(), now, now - _first,
++      /*capture_begin_timestamp=*/std::nullopt, gfx::Rect(size),
++      /*additional_metadata=*/std::nullopt);
++}
++
++@end
++
++namespace media {
++
++namespace {
++
++class CameraBeforeIOS14 : public VideoCaptureDevice {
++ public:
++  explicit CameraBeforeIOS14(AVCaptureDevice* device)
++      : camera_([[VICamera alloc] initWithDevice:device]) {}
++
++  CameraBeforeIOS14(const CameraBeforeIOS14&) = delete;
++  CameraBeforeIOS14& operator=(const CameraBeforeIOS14&) = delete;
++
++  ~CameraBeforeIOS14() override { [camera_ stop]; }
++
++  // VideoCaptureDevice:
++  void AllocateAndStart(const VideoCaptureParams& params,
++                        std::unique_ptr<Client> client) override {
++    client_ = std::move(client);
++    const Most most = MostFor(base::ios::GetOldProcessor());
++    const gfx::Size wanted = params.requested_format.frame_size;
++    // (The page's side asks for one of the sizes it was given; the smallest that
++    // is no less, should it not.)
++    std::vector<Preset> presets = Presets();
++    Preset chosen = presets.front();
++    for (const Preset& preset : presets) {
++      if (preset.width <= most.width) {
++        chosen = preset;
++        if (preset.width <= wanted.width()) {
++          break;
++        }
++      }
++    }
++    const float frame_rate =
++        std::clamp(params.requested_format.frame_rate, 1.0f, most.frame_rate);
++    const base::TimeTicks begun = base::TimeTicks::Now();
++    std::string error;
++    if (![camera_ startWithPreset:chosen.name
++                        frameRate:frame_rate
++                           client:client_.get()
++                            error:&error]) {
++      LOG(ERROR) << "vi: the camera did not start: " << error;
++      client_->OnError(VideoCaptureError::kMacCouldNotStartCaptureDevice,
++                       FROM_HERE, error);
++      return;
++    }
++    LOG(WARNING) << base::StringPrintf(
++        "vi: the camera gives %dx%d, %.0f frames/s at most (asked for %s, %.0f); "
++        "it started in %d ms",
++        chosen.width, chosen.height, frame_rate, wanted.ToString().c_str(),
++        params.requested_format.frame_rate,
++        static_cast<int>(
++            (base::TimeTicks::Now() - begun).InMilliseconds()));
++    client_->OnStarted();
++  }
++
++  void StopAndDeAllocate() override {
++    [camera_ stop];
++    client_.reset();
++  }
++
++ private:
++  VICamera* __strong camera_;
++  std::unique_ptr<Client> client_;
++};
++
++}  // namespace
++
++bool CamerasAreBeforeIOS14() {
++  if (@available(iOS 14, *)) {
++    return false;
++  }
++  return true;
++}
++
++std::vector<VideoCaptureDeviceInfo> GetCamerasBeforeIOS14() {
++  const Most most = MostFor(base::ios::GetOldProcessor());
++  std::vector<VideoCaptureDeviceInfo> cameras;
++  for (AVCaptureDevice* camera in Cameras()) {
++    VideoCaptureDeviceInfo info(VideoCaptureDeviceDescriptor(
++        base::SysNSStringToUTF8(camera.localizedName),
++        base::SysNSStringToUTF8(camera.uniqueID), /*model_id=*/std::string(),
++        VideoCaptureApi::MACOSX_AVFOUNDATION, VideoCaptureControlSupport(),
++        VideoCaptureTransportType::APPLE_USB_OR_BUILT_IN, FacingOf(camera)));
++    for (const Preset& preset : Presets()) {
++      if (preset.width <= most.width &&
++          [camera supportsAVCaptureSessionPreset:preset.name]) {
++        info.supported_formats.emplace_back(
++            gfx::Size(preset.width, preset.height), most.frame_rate,
++            PIXEL_FORMAT_I420);
++      }
++    }
++    const bool front = camera.position == AVCaptureDevicePositionFront;
++    cameras.insert(front ? cameras.begin() : cameras.end(), std::move(info));
++  }
++  return cameras;
++}
++
++std::unique_ptr<VideoCaptureDevice> CreateCameraBeforeIOS14(
++    const VideoCaptureDeviceDescriptor& descriptor) {
++  AVCaptureDevice* camera = [AVCaptureDevice
++      deviceWithUniqueID:base::SysUTF8ToNSString(descriptor.device_id)];
++  return camera ? std::make_unique<CameraBeforeIOS14>(camera) : nullptr;
++}
++
++}  // namespace media
+diff --git a/media/webrtc/constants.cc b/media/webrtc/constants.cc
+index ce841e28..7a90ce3a 100644
+--- a/media/webrtc/constants.cc
++++ b/media/webrtc/constants.cc
+@@ -4,11 +4,26 @@
+ 
+ #include "media/webrtc/constants.h"
+ 
++#include "build/build_config.h"
+ #include "third_party/webrtc/modules/audio_processing/include/audio_processing.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
++
+ namespace media {
+ 
+ int WebRtcAudioProcessingSampleRateHz() {
++#if BUILDFLAG(IS_IOS)
++  // Venetium: a voice's sound is worked on 100 times a second (its echo, the
++  // noise), in as many bands of 8 kHz as its rate has. These processors have
++  // the time for one, which is a voice's.
++  const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
++  if (processor == base::ios::OldProcessor::kA4 ||
++      processor == base::ios::OldProcessor::kA5) {
++    return webrtc::AudioProcessing::kSampleRate16kHz;
++  }
++#endif
+   return webrtc::AudioProcessing::kSampleRate48kHz;
+ }
+ 
+diff --git a/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc b/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
+index e958c0b2..4e5a1ad3 100644
+--- a/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
++++ b/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
+@@ -31,6 +31,9 @@
+ #if BUILDFLAG(IS_ANDROID)
+ #include "media/base/android/media_codec_util.h"
+ #endif
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/old_processor.h"
++#endif
+ 
+ namespace blink {
+ 
+@@ -147,6 +150,20 @@ class EncoderAdapter : public webrtc::VideoEncoderFactory {
+   std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override {
+     std::vector<webrtc::SdpVideoFormat> software_formats =
+         software_encoder_factory_.GetSupportedFormats();
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // Venetium: a server that is offered more than VP8 may choose it, and to
++    // encode VP9 takes a processor two to three times what VP8 does, AV1 more
++    // than an iPad 4 has the time for.
++    const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
++    const bool vp9 = processor != base::ios::OldProcessor::kA4 &&
++                     processor != base::ios::OldProcessor::kA5;
++    std::erase_if(software_formats, [vp9](const webrtc::SdpVideoFormat& format) {
++      return base::EqualsCaseInsensitiveASCII(format.name,
++                                              webrtc::kAv1CodecName) ||
++             (!vp9 && base::EqualsCaseInsensitiveASCII(format.name,
++                                                       webrtc::kVp9CodecName));
++    });
++#endif
+     return hardware_encoder_factory_
+                ? MergeFormats(software_formats,
+                               hardware_encoder_factory_->GetSupportedFormats())

@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "高级";
 
+/* vi_capture.mm */
+"Allow" = "允许";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "包括最近用过的标签页";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "完成";
+
+/* vi_capture.mm */
+"Don’t allow" = "不允许";
 
 /* vi_settings.mm */
 "Engine" = "引擎";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "致谢";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "设备的设置（隐私）中已关闭 Venetium 的摄像头";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "与 %@ 的连接已中断。";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT 不可用：此越狱不允许应用运行其生成的代码。";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "设备的设置（隐私）中已关闭 Venetium 的麦克风";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "无法加载位于 %@ 的网页。";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "此网站无法提供安全连接";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "此网站想要使用摄像头和麦克风。";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "此网站想要使用摄像头。";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "此网站想要使用麦克风。";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "请尝试清除此网站的 Cookie：打开菜单，选择“清除浏览数据”。";

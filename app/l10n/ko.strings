@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "고급";
 
+/* vi_capture.mm */
+"Allow" = "허용";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "최근 탭 포함";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "완료";
+
+/* vi_capture.mm */
+"Don’t allow" = "허용 안 함";
 
 /* vi_settings.mm */
 "Engine" = "엔진";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "감사의 말";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "기기 설정(개인 정보 보호)에서 Venetium의 카메라가 꺼져 있습니다";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "%@에 대한 연결이 중단되었습니다.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT를 사용할 수 없습니다. 이 탈옥 환경에서는 앱이 생성한 코드를 실행할 수 없습니다.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "기기 설정(개인 정보 보호)에서 Venetium의 마이크가 꺼져 있습니다";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "%@의 페이지를 로드할 수 없습니다.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "사이트에서 보안 연결을 제공할 수 없음";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "이 사이트에서 카메라와 마이크를 사용하려고 합니다.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "이 사이트에서 카메라를 사용하려고 합니다.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "이 사이트에서 마이크를 사용하려고 합니다.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "이 사이트의 쿠키를 삭제해 보세요(메뉴의 ‘인터넷 사용 기록 삭제’).";

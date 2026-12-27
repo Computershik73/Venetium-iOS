@@ -44,6 +44,7 @@ constexpr CGFloat kMostDown = 168;
   UIImageView* _picture;
   UIImageView* _titleGround;
   UIImageView* _icon;
+  UIImageView* _record;
   UILabel* _title;
 }
 
@@ -70,6 +71,11 @@ constexpr CGFloat kMostDown = 168;
         initWithImage:[[VISiteIcons sharedIcons] iconOf:tab.ntp ? @"" : tab.url
                                                    size:16]];
     [self addSubview:_icon];
+    if (tab.capturing) {
+      _record = [[UIImageView alloc]
+          initWithImage:VIIconImage(VIIconRecord, 14, VIRGB(kVIRecordColor))];
+      [self addSubview:_record];
+    }
     _title = [[UILabel alloc] init];
     _title.font = [UIFont boldSystemFontOfSize:14];
     _title.backgroundColor = [UIColor clearColor];
@@ -108,6 +114,7 @@ constexpr CGFloat kMostDown = 168;
   const CGFloat x = size.width - title;
   _titleGround.frame = CGRectMake(x, 3, title - 2, kVICardTitleHeight - 3);
   _icon.frame = CGRectMake(x + 25, 9, 16, 16);
+  _record.center = CGPointMake(x + 40, 23);
   _title.frame = CGRectMake(x + 46, 3, title - 46 - 38, 28);
   _close.frame = CGRectMake(size.width - 40, 0, 40, 34);
 }

@@ -45,6 +45,9 @@ class Shell;
 @property(nonatomic, assign) BOOL secure;
 // It came over a connection whose certificate is not in order.
 @property(nonatomic, assign) BOOL badCertificate;
+// The page has the camera or the microphone: a red dot says so wherever the tab
+// is shown, and its page is not closed for others' sake.
+@property(nonatomic, assign) BOOL capturing;
 // The page's last video to say its size is wider than it is high.
 @property(nonatomic, assign) BOOL wideVideo;
 @property(nonatomic, assign) double progress;
@@ -71,6 +74,8 @@ class Shell;
 - (void)attachContentsOfShell:(content::Shell*)shell;
 - (void)updateShell:(content::Shell*)shell;
 - (void)setFullscreen:(BOOL)fullscreen forShell:(content::Shell*)shell;
+// Its page has the camera or the microphone, or has neither any more.
+- (void)setCapturing:(BOOL)capturing forShell:(content::Shell*)shell;
 // A fullscreen page's lock of the interface's orientation (a video's, or
 // screen.orientation.lock()): the orientations it allows, a
 // UIInterfaceOrientationMask, or 0 to follow the device again.

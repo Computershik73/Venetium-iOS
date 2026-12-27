@@ -220,7 +220,8 @@ The engine's own calls of what came later, asked first (patches):
 | `<input type=file>` (`UTType`, document picker) | 14 | a photo of the library, as JPEG |
 | a MIME type's extensions (`UTType`'s tag classes: a file input's `accept`, a download's name) | 14 | mime_util.cc's own table |
 | the gamepads (GameController's notifications; a controller's `productCategory`, `haptics`, menu and home buttons) | 7; 13, 14 | no gamepads before iOS 14 |
-| the cameras' list (`AVCaptureDeviceDiscoverySession` and its device types; `-[AVCaptureDevice isSuspended]`) | 10; 14 | no camera before iOS 14 (the shell answers getUserMedia() with "not supported" anyway) |
+| the cameras (`AVCaptureDeviceDiscoverySession` and its device types; `-[AVCaptureDevice isSuspended]`; the formats, `activeFormat`; VideoToolbox's rotation of a picture) | 10; 14; 7; 16 | a session's presets (media/capture/video/ios/camera_before_ios_14.h) |
+| the microphone's list (`availableInputs`) | 7 | the default device, where `isInputAvailable` (`inputIsAvailable` on iOS 5) says there is one |
 | `AVAudioSession` (routes, ports, options) | 6, 7, 10 | iOS 5's "current hardware" properties |
 | location (`requestWhenInUseAuthorization`) | 8 | starting the updates asks |
 | `NSURL.dataRepresentation` (about: URLs) | 9 | `absoluteString` |
@@ -1110,6 +1111,55 @@ the content layer) as one executable, `Venetium`:
   private `_presentMenuAtLocation:`); before, its options are a table
   presented modally (`VIWebMenuTableController` in web_menu_runner_ios.mm),
   groups as sections;
+- calls (getUserMedia(), WebRTC). content_shell refuses every page the camera
+  and the microphone ("Not supported"), so on a video call one heard and saw
+  the others and was neither seen nor heard. Now:
+  - who may have them: the user is asked for the site of the tab, a question at
+    a time (content's shell_media_access.h, shell/vi_capture.h), then iOS asks
+    for the app (the microphone from iOS 7 on, the camera from 8). A site that
+    was let have them may until the browser ends, one that was not is not asked
+    for again until its page is loaded again; nothing is kept on the disk. A page
+    in a tab behind is asked for when that tab is shown. A red dot is at the
+    address and on the tab while a page has either, its tab is not closed for
+    others' sake, and no picture of it is kept for the home page;
+  - the camera: a session's preset, turned the way the interface is by the
+    camera's own hardware, its NV12 copied once into the I420 of shared memory.
+    An A4 gives 352x288 at 15 a second at most, an A5 640x480 at 20, an A6
+    640x480 at 30: they are encoded in software;
+  - the microphone: iOS's voice unit (`kAudioUnitSubType_VoiceProcessingIO`),
+    which takes out of it what the speaker plays, and the noise, with none of the
+    app's time (`--vi-voice-unit=0`: WebRTC's own canceller, at 16 kHz on an A4
+    and A5);
+  - what is sent is VP8 (libvpx with its NEON). Neither AV1 nor, on an A4 and A5,
+    VP9 is offered: a server that is offered them may choose them, and they take
+    a processor several times as much;
+  - the screen stays on while a page has the camera or the microphone;
+- the screen stays on while a video plays, too (and where a page asks for it,
+  `navigator.wakeLock`): Chromium for iOS has only a stub for that
+  (`PowerSaveBlocker`), so iOS turned it off in the middle of a film a minute or
+  more after the last touch, and stopped the app with it;
+- what a page may ask of a browser that this one has not. In one process, what
+  Chromium answers by ending the page's process ends the app:
+  - passkeys: a page that wants one (`navigator.credentials.create()`; Yandex's
+    sign-in does after the code that it sends) has the engine look for security
+    keys, with a service that Chromium has not written for iOS: a null pointer,
+    and the app closed as one signed in. The service has no devices now, and the
+    page is told at once that there is no passkey to be had, as if the user had
+    closed the question (shell_without_passkeys.h). Bluetooth, which it would
+    look for a phone with, stays off;
+  - a page to be opened ahead of its time (`speculationrules`, "prerender"): on a
+    device of little memory the port refused it with an answer its caller does not
+    know, and ends the process at (since 150.7871.222.9);
+  - any message of a page's that the browser does not expect
+    (`--disable-kill-after-bad-ipc`, as in Venetium for Windows 10 Mobile).
+  - a part that content_shell does not have (the number on an app's icon,
+    `navigator.setAppBadge()`, which mail and chats set) ended nothing, but the
+    refusal closed the pipe through which a page asks the browser for everything
+    else, too: no clipboard, no permissions, no camera after it. Only the one
+    request goes unanswered now ("vi: No binder found for ..." in the log).
+
+  work/linux32/asks.sh of the development tree asks for some 190 such things one
+  after another, in the engine built for the PC, and says which end it;
 - app/ packages it with theos (Info.plist, ldid's signature, .deb and .ipa).
 
 The lite tarball lacks what an iOS checkout has: `//ios/web` (WebKit's iOS

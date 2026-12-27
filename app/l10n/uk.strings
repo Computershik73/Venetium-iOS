@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "Додатково";
 
+/* vi_capture.mm */
+"Allow" = "Дозволити";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "А також нещодавні вкладки";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Готово";
+
+/* vi_capture.mm */
+"Don’t allow" = "Не дозволяти";
 
 /* vi_settings.mm */
 "Engine" = "Рушій";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "Подяки";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "Камеру для Venetium вимкнено в налаштуваннях пристрою (Приватність)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "З’єднання із сайтом %@ перервано.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT недоступний: цей джейлбрейк не дозволяє програмі виконувати код, який вона створює.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "Мікрофон для Venetium вимкнено в налаштуваннях пристрою (Приватність)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Не вдалося завантажити сторінку за адресою %@.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Цей сайт не може надати безпечне з’єднання";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "Сайт просить доступ до камери та мікрофона.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "Сайт просить доступ до камери.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "Сайт просить доступ до мікрофона.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Спробуйте видалити файли cookie цього сайту: меню, «Очистити дані веб-перегляду».";

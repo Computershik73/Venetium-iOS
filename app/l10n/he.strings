@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "מתקדם";
 
+/* vi_capture.mm */
+"Allow" = "לאפשר";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "כולל הכרטיסיות האחרונות";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "סיום";
+
+/* vi_capture.mm */
+"Don’t allow" = "לא לאפשר";
 
 /* vi_settings.mm */
 "Engine" = "מנוע";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "תודות";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "המצלמה כבויה עבור Venetium בהגדרות המכשיר (פרטיות)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "החיבור אל %@ הופסק.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT אינו זמין: ה-jailbreak הזה אינו מאפשר ליישום להריץ קוד שהוא יוצר.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "המיקרופון כבוי עבור Venetium בהגדרות המכשיר (פרטיות)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "לא ניתן היה לטעון את הדף בכתובת %@.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "האתר הזה לא יכול לספק חיבור מאובטח";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "האתר הזה רוצה להשתמש במצלמה ובמיקרופון.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "האתר הזה רוצה להשתמש במצלמה.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "האתר הזה רוצה להשתמש במיקרופון.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "כדאי לנקות את קובצי ה-Cookie שלו: בתפריט, \"ניקוי נתוני גלישה\".";

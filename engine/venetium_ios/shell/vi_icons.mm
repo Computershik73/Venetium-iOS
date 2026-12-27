@@ -154,6 +154,9 @@ void Draw(VIIcon icon) {
       [fills addObject:Star()];
       [strokes addObject:Wide(Star(), 1.6)];
       break;
+    case VIIconRecord:
+      [fills addObject:Circle(12, 12, 7)];
+      break;
     case VIIconGrid:
       for (CGFloat y : {5, 13}) {
         for (CGFloat x : {1, 9, 17}) {

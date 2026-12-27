@@ -36,7 +36,11 @@ typedef NS_ENUM(NSInteger, VIIcon) {
   VIIconTabs,
   // The new tab page's "Most visited".
   VIIconGrid,
+  // A page has the camera or the microphone, in kVIRecordColor.
+  VIIconRecord,
 };
+
+constexpr int kVIRecordColor = 0xd93025;
 
 // |icon| |size| points square in |color| (cached).
 UIImage* VIIconImage(VIIcon icon, CGFloat size, UIColor* color);

@@ -47,6 +47,7 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "components/url_formatter/elide_url.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
 #include "content/common/input/synthetic_smooth_scroll_gesture.h"
@@ -71,6 +72,7 @@
 #include "url/gurl.h"
 #include "venetium_ios/shell/vi_ad_block.h"
 #import "venetium_ios/shell/vi_browser.h"
+#import "venetium_ios/shell/vi_capture.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
 #include "venetium_ios/shell/vi_strings.h"
@@ -1491,6 +1493,39 @@ void ShellPlatformDelegate::RunFileChooser(
     const blink::mojom::FileChooserParams& params) {
   ShellFileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
                                         params);
+}
+
+void ShellPlatformDelegate::AskForCapture(
+    Shell* shell,
+    const url::Origin& site,
+    ShellCaptureKinds kinds,
+    base::OnceCallback<void(bool)> answer) {
+  auto shared =
+      std::make_shared<base::OnceCallback<void(bool)>>(std::move(answer));
+  VIAskForCapture(
+      base::SysUTF16ToNSString(url_formatter::FormatOriginForSecurityDisplay(
+          site, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC)),
+      kinds.audio, kinds.video, ^(BOOL allowed) {
+        std::move(*shared).Run(allowed);
+      });
+}
+
+void ShellPlatformDelegate::AskSystemForCapture(
+    ShellCaptureKinds kinds,
+    base::OnceCallback<void(ShellCaptureKinds)> answer) {
+  auto shared = std::make_shared<base::OnceCallback<void(ShellCaptureKinds)>>(
+      std::move(answer));
+  VIAskSystemForCapture(kinds.audio, kinds.video,
+                        ^(BOOL microphone, BOOL camera) {
+                          std::move(*shared).Run({static_cast<bool>(microphone),
+                                                  static_cast<bool>(camera)});
+                        });
+}
+
+void ShellPlatformDelegate::CaptureChanged(Shell* shell,
+                                           ShellCaptureKinds in_use) {
+  [[VIBrowserController sharedController] setCapturing:in_use.any()
+                                              forShell:shell];
 }
 
 void ShellPlatformDelegate::ToggleFullscreenModeForTab(

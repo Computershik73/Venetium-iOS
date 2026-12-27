@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "ขั้นสูง";
 
+/* vi_capture.mm */
+"Allow" = "อนุญาต";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "รวมถึงแท็บล่าสุด";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "เสร็จสิ้น";
+
+/* vi_capture.mm */
+"Don’t allow" = "ไม่อนุญาต";
 
 /* vi_settings.mm */
 "Engine" = "เอนจิน";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "ขอบคุณ";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "กล้องถูกปิดสำหรับ Venetium ในการตั้งค่าของอุปกรณ์ (ความเป็นส่วนตัว)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "การเชื่อมต่อกับ %@ ถูกขัดจังหวะ";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "ไม่สามารถใช้ JIT ได้: เจลเบรกนี้ไม่อนุญาตให้แอปเรียกใช้โค้ดที่แอปสร้างขึ้น";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "ไมโครโฟนถูกปิดสำหรับ Venetium ในการตั้งค่าของอุปกรณ์ (ความเป็นส่วนตัว)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "ไม่สามารถโหลดหน้าเว็บที่ %@";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "เว็บไซต์นี้ไม่สามารถให้การเชื่อมต่อที่ปลอดภัยได้";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "เว็บไซต์นี้ต้องการใช้กล้องและไมโครโฟน";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "เว็บไซต์นี้ต้องการใช้กล้อง";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "เว็บไซต์นี้ต้องการใช้ไมโครโฟน";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "ลองล้างคุกกี้ของเว็บไซต์: ไปที่เมนู แล้วเลือก “ล้างข้อมูลการท่องเว็บ”";

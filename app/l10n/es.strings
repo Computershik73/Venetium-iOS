@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "Configuración avanzada";
 
+/* vi_capture.mm */
+"Allow" = "Permitir";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "También las pestañas recientes";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "OK";
+
+/* vi_capture.mm */
+"Don’t allow" = "No permitir";
 
 /* vi_settings.mm */
 "Engine" = "Motor";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "Agradecimientos";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "La cámara está desactivada para Venetium en los ajustes del dispositivo (Privacidad)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Se ha interrumpido la conexión con %@.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT no está disponible: este jailbreak no permite que una app ejecute el código que genera.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "El micrófono está desactivado para Venetium en los ajustes del dispositivo (Privacidad)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "No se ha podido cargar la página %@.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Este sitio web no puede proporcionar una conexión segura";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "Este sitio quiere usar la cámara y el micrófono.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "Este sitio quiere usar la cámara.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "Este sitio quiere usar el micrófono.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Prueba a borrar sus cookies: en el menú, «Borrar datos de navegación».";

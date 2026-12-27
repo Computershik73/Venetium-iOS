@@ -46,6 +46,9 @@
 /* vi_error_page.mm */
 "Advanced" = "Σύνθετες ρυθμίσεις";
 
+/* vi_capture.mm */
+"Allow" = "Να επιτραπεί";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "Και τις πρόσφατες καρτέλες";
 
@@ -159,6 +162,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Τέλος";
+
+/* vi_capture.mm */
+"Don’t allow" = "Να μην επιτραπεί";
 
 /* vi_settings.mm */
 "Engine" = "Μηχανή";
@@ -325,6 +331,9 @@
 /* vi_settings.mm */
 "Thanks" = "Ευχαριστίες";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "Η κάμερα είναι απενεργοποιημένη για το Venetium στις ρυθμίσεις της συσκευής (Απόρρητο)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Η σύνδεση με τον ιστότοπο %@ διακόπηκε.";
 
@@ -345,6 +354,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "Το JIT δεν είναι διαθέσιμο: αυτό το jailbreak δεν επιτρέπει σε μια εφαρμογή να εκτελεί τον κώδικα που παράγει.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "Το μικρόφωνο είναι απενεργοποιημένο για το Venetium στις ρυθμίσεις της συσκευής (Απόρρητο)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Δεν ήταν δυνατή η φόρτωση της σελίδας στη διεύθυνση %@.";
@@ -405,6 +417,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Αυτός ο ιστότοπος δεν μπορεί να παράσχει ασφαλή σύνδεση";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "Αυτός ο ιστότοπος θέλει να χρησιμοποιήσει την κάμερα και το μικρόφωνο.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "Αυτός ο ιστότοπος θέλει να χρησιμοποιήσει την κάμερα.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "Αυτός ο ιστότοπος θέλει να χρησιμοποιήσει το μικρόφωνο.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Δοκιμάστε να διαγράψετε τα cookie του: μενού, «Διαγραφή δεδομένων περιήγησης».";

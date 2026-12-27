@@ -653,6 +653,7 @@ class TabObserver : public content::WebContentsObserver {
 @synthesize canGoForward = _canGoForward;
 @synthesize secure = _secure;
 @synthesize badCertificate = _badCertificate;
+@synthesize capturing = _capturing;
 @synthesize progress = _progress;
 @synthesize lastShown = _lastShown;
 
@@ -1628,8 +1629,8 @@ CGFloat VIStatusBarInset(UIView* view) {
       !tab.ntp && tab.url.length && ![tab.url isEqualToString:@"about:blank"];
   const BOOL starred = page && [[VIStore sharedStore] isBookmarked:tab.url];
   NSString* now = [NSString
-      stringWithFormat:@"%d%d%d%d%d %@", _editing, page, starred, tab.secure,
-                       tab.badCertificate, page ? tab.url : @""];
+      stringWithFormat:@"%d%d%d%d%d%d %@", _editing, page, starred, tab.secure,
+                       tab.badCertificate, tab.capturing, page ? tab.url : @""];
   if ([now isEqualToString:_addressShown]) {
     return;
   }
@@ -1648,6 +1649,10 @@ CGFloat VIStatusBarInset(UIView* view) {
     color = tab.secure           ? palette.lock
             : tab.badCertificate ? VIRGB(0xc5362b)
                                  : palette.fieldIcon;
+  }
+  if (page && tab.capturing && !_editing) {
+    icon = VIIconRecord;
+    color = VIRGB(kVIRecordColor);
   }
   _fieldIcon.image = VIIconImage(icon, 16, color);
   _addressLabel.textColor = palette.text;
@@ -1674,6 +1679,17 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self layoutToolbarWidth:self.view.bounds.size.width
                          top:_toolbar.bounds.size.height - kVIToolbarHeight];
   }
+}
+
+- (void)setCapturing:(BOOL)capturing forShell:(content::Shell*)shell {
+  VITab* tab = [self tabForShell:shell];
+  if (!tab || tab.capturing == capturing) {
+    return;
+  }
+  tab.capturing = capturing;
+  [self refreshAddress];
+  [_tabStrip refresh];
+  [_stack reload];
 }
 
 - (void)tabChanged:(VITab*)tab {
@@ -1791,7 +1807,8 @@ CGFloat VIStatusBarInset(UIView* view) {
 // none yet or an old one, or |always|. One of a page that still loads is for
 // the time being.
 - (void)keepPictureOf:(VITab*)tab always:(BOOL)always {
-  if (!tab.shell || tab.ntp || _fullscreen) {
+  // (Nor of a call: it would have the faces of those in it.)
+  if (!tab.shell || tab.ntp || _fullscreen || tab.capturing) {
     return;
   }
   content::WebContents* contents = tab.shell->web_contents();
@@ -1943,6 +1960,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   [tab stopObserving];
   tab.shell = nullptr;
+  tab.capturing = NO;
   [PageView(shell) removeFromSuperview];
   _closing.insert(shell);
   shell->Close();
@@ -2098,7 +2116,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)discardIfNeeded {
   NSMutableArray* live = [NSMutableArray array];
   for (VITab* tab in _tabs) {
-    if (tab.shell && tab != _selected) {
+    if (tab.shell && tab != _selected && !tab.capturing) {
       [live addObject:tab];
     }
   }
@@ -2114,7 +2132,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 
 - (void)discardBackgroundTabs {
   for (VITab* tab in [_tabs copy]) {
-    if (tab != _selected && tab.shell) {
+    if (tab != _selected && tab.shell && !tab.capturing) {
       [self closePageOf:tab];
     }
   }

@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "پیشرفته";
 
+/* vi_capture.mm */
+"Allow" = "اجازه بده";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "برگه‌های اخیر هم پاک می‌شوند";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "تمام";
+
+/* vi_capture.mm */
+"Don’t allow" = "اجازه نده";
 
 /* vi_settings.mm */
 "Engine" = "موتور";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "سپاسگزاری";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "دوربین برای Venetium در تنظیمات دستگاه (حریم خصوصی) خاموش است";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "اتصال به %@ قطع شد.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT در دسترس نیست: این جیلبریک به برنامه اجازه نمی‌دهد کدی را که تولید می‌کند اجرا کند.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "میکروفون برای Venetium در تنظیمات دستگاه (حریم خصوصی) خاموش است";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "صفحه موجود در %@ بار نشد.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "این سایت نمی‌تواند اتصال امنی ارائه دهد";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "این سایت می‌خواهد از دوربین و میکروفون استفاده کند.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "این سایت می‌خواهد از دوربین استفاده کند.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "این سایت می‌خواهد از میکروفون استفاده کند.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "کوکی‌های آن را پاک کنید: منو، «پاک کردن داده‌های مرور».";

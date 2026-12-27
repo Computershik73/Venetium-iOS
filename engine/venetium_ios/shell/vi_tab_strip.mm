@@ -46,6 +46,8 @@ constexpr CGFloat kIcon = 16;
   UIImageView* _ground;
   UIImageView* _icon;
   UIActivityIndicatorView* _busy;
+  // At its icon's lower corner: the page has the camera or the microphone.
+  UIImageView* _record;
   UILabel* _title;
   UIImageView* _fade;
 }
@@ -103,6 +105,15 @@ constexpr CGFloat kIcon = 16;
     [_busy removeFromSuperview];
     _busy = nil;
   }
+  if (_tab.capturing && !_record) {
+    _record = [[UIImageView alloc]
+        initWithImage:VIIconImage(VIIconRecord, 14, VIRGB(kVIRecordColor))];
+    [self addSubview:_record];
+    [self setNeedsLayout];
+  } else if (!_tab.capturing && _record) {
+    [_record removeFromSuperview];
+    _record = nil;
+  }
   _icon.hidden = loading;
   _icon.image = [[VISiteIcons sharedIcons] iconOf:_tab.ntp ? @"" : _tab.url
                                              size:kIcon];
@@ -115,6 +126,7 @@ constexpr CGFloat kIcon = 16;
   _ground.frame = CGRectMake(0, 0, width, _ground.image.size.height);
   _icon.frame = CGRectMake(23, 8, kIcon, kIcon);
   _busy.center = CGPointMake(31, 16);
+  _record.center = CGPointMake(38, 22);
   _close.hidden = !_closes;
   _close.frame = CGRectMake(width - 48, 0, 34, height);
   const CGFloat end = _closes ? width - 42 : width - 20;

@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "Paramètres avancés";
 
+/* vi_capture.mm */
+"Allow" = "Autoriser";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "Ainsi que les onglets récents";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "OK";
+
+/* vi_capture.mm */
+"Don’t allow" = "Ne pas autoriser";
 
 /* vi_settings.mm */
 "Engine" = "Moteur";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "Remerciements";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "L’appareil photo est désactivé pour Venetium dans les réglages de l’appareil (Confidentialité)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "La connexion à %@ a été interrompue.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "Le JIT n’est pas disponible : ce jailbreak ne permet pas à une app d’exécuter le code qu’elle génère.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "Le micro est désactivé pour Venetium dans les réglages de l’appareil (Confidentialité)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Impossible de charger la page à l’adresse %@.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Ce site ne peut pas fournir de connexion sécurisée";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "Ce site souhaite utiliser l’appareil photo et le micro.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "Ce site souhaite utiliser l’appareil photo.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "Ce site souhaite utiliser le micro.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Essayez d’effacer ses cookies : dans le menu, « Effacer les données ».";

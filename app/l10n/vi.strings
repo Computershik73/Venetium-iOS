@@ -45,6 +45,9 @@
 /* vi_error_page.mm */
 "Advanced" = "Nâng cao";
 
+/* vi_capture.mm */
+"Allow" = "Cho phép";
+
 /* vi_settings.mm */
 "Also the recent tabs" = "Bao gồm cả các thẻ gần đây";
 
@@ -158,6 +161,9 @@
 
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Xong";
+
+/* vi_capture.mm */
+"Don’t allow" = "Không cho phép";
 
 /* vi_settings.mm */
 "Engine" = "Nhân trình duyệt";
@@ -324,6 +330,9 @@
 /* vi_settings.mm */
 "Thanks" = "Lời cảm ơn";
 
+/* vi_capture.mm */
+"The camera is switched off for Venetium in the device’s settings (Privacy)" = "Camera đang bị tắt đối với Venetium trong cài đặt của thiết bị (Quyền riêng tư)";
+
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Kết nối tới %@ đã bị gián đoạn.";
 
@@ -344,6 +353,9 @@
 
 /* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "Không dùng được JIT: bản jailbreak này không cho phép ứng dụng chạy mã do nó tạo ra.";
+
+/* vi_capture.mm */
+"The microphone is switched off for Venetium in the device’s settings (Privacy)" = "Micrô đang bị tắt đối với Venetium trong cài đặt của thiết bị (Quyền riêng tư)";
 
 /* vi_error_page.mm */
 "The page at %@ could not be loaded." = "Không thể tải trang tại %@.";
@@ -404,6 +416,15 @@
 
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Trang web này không thể cung cấp kết nối an toàn";
+
+/* vi_capture.mm */
+"This site wants to use the camera and the microphone." = "Trang web này muốn sử dụng camera và micrô.";
+
+/* vi_capture.mm */
+"This site wants to use the camera." = "Trang web này muốn sử dụng camera.";
+
+/* vi_capture.mm */
+"This site wants to use the microphone." = "Trang web này muốn sử dụng micrô.";
 
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Hãy thử xóa cookie của trang: trong menu, chọn “Xóa dữ liệu duyệt web”.";

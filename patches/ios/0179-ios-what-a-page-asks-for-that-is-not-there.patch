@@ -1,0 +1,374 @@
+diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
+index f81ceca2..9034a320 100644
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -337,6 +337,7 @@
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #include "base/android/scoped_service_binding_batch.h"
++#include "base/logging.h"
+ #include "content/browser/accessibility/browser_accessibility_manager_android.h"
+ #include "content/browser/android/content_url_loader_factory.h"
+ #include "content/browser/android/java_interfaces_impl.h"
+@@ -7915,9 +7916,12 @@ void RenderFrameHostImpl::DownloadURL(
+ }
+ 
+ void RenderFrameHostImpl::ReportNoBinderForInterface(const std::string& error) {
+-  CHECK(broker_holder_);
+-  broker_holder_->broker_receiver().ReportBadMessage(
+-      error + " for the frame/document scope");
++  // Venetium: content_shell has not all that a page may ask for (the number on
++  // an app's icon, navigator.setAppBadge(), which mail and chats set). Said to
++  // be a bad message, that closed this broker as well, and nothing the page
++  // asked the browser for after it was answered: not the clipboard, not the
++  // camera. The one pipe goes instead, which the page takes for what it is.
++  LOG(WARNING) << "vi: " << error << " for the frame/document scope";
+ }
+ 
+ ukm::SourceId RenderFrameHostImpl::GetPageUkmSourceId() {
+diff --git a/content/browser/service_worker/service_worker_host.cc b/content/browser/service_worker/service_worker_host.cc
+index d80b3497..f547948f 100644
+--- a/content/browser/service_worker/service_worker_host.cc
++++ b/content/browser/service_worker/service_worker_host.cc
+@@ -7,6 +7,7 @@
+ #include <utility>
+ 
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+ #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
+ #include "content/browser/broadcast_channel/broadcast_channel_service.h"
+@@ -281,7 +282,8 @@ base::WeakPtr<ServiceWorkerHost> ServiceWorkerHost::GetWeakPtr() {
+ }
+ 
+ void ServiceWorkerHost::ReportNoBinderForInterface(const std::string& error) {
+-  broker_receiver_.ReportBadMessage(error + " for the service worker scope");
++  // (Venetium: see RenderFrameHostImpl's.)
++  LOG(WARNING) << "vi: " << error << " for the service worker scope";
+ }
+ 
+ blink::StorageKey ServiceWorkerHost::GetBucketStorageKey() {
+diff --git a/content/browser/worker_host/dedicated_worker_host.cc b/content/browser/worker_host/dedicated_worker_host.cc
+index 59aa1081..de37fe46 100644
+--- a/content/browser/worker_host/dedicated_worker_host.cc
++++ b/content/browser/worker_host/dedicated_worker_host.cc
+@@ -11,6 +11,7 @@
+ 
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/logging.h"
+ #include "base/memory/safety_checks.h"
+ #include "build/build_config.h"
+ #include "content/browser/blob_storage/chrome_blob_storage_context.h"
+@@ -417,7 +418,8 @@ void DedicatedWorkerHost::StartScriptLoad(
+ }
+ 
+ void DedicatedWorkerHost::ReportNoBinderForInterface(const std::string& error) {
+-  broker_receiver_.ReportBadMessage(error + " for the dedicated worker scope");
++  // (Venetium: see RenderFrameHostImpl's.)
++  LOG(WARNING) << "vi: " << error << " for the dedicated worker scope";
+ }
+ 
+ void DedicatedWorkerHost::DidStartScriptLoad(
+diff --git a/content/browser/worker_host/shared_worker_host.cc b/content/browser/worker_host/shared_worker_host.cc
+index 00b605c8..df9ce716 100644
+--- a/content/browser/worker_host/shared_worker_host.cc
++++ b/content/browser/worker_host/shared_worker_host.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/unguessable_token.h"
+@@ -998,7 +999,8 @@ const blink::StorageKey& SharedWorkerHost::GetWorkerStorageKey() const {
+ }
+ 
+ void SharedWorkerHost::ReportNoBinderForInterface(const std::string& error) {
+-  broker_receiver_.ReportBadMessage(error + " for the shared worker scope");
++  // (Venetium: see RenderFrameHostImpl's.)
++  LOG(WARNING) << "vi: " << error << " for the shared worker scope";
+ }
+ 
+ void SharedWorkerHost::AddClient(
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 91e84ed3..deceebe7 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -231,6 +231,8 @@ static_library("content_shell_lib") {
+     "browser/shell_content_browser_client.h",
+     "browser/shell_content_index_provider.cc",
+     "browser/shell_content_index_provider.h",
++    "browser/shell_without_passkeys.cc",
++    "browser/shell_without_passkeys.h",
+     "browser/shell_devtools_bindings.cc",
+     "browser/shell_devtools_bindings.h",
+     "browser/shell_devtools_frontend.cc",
+diff --git a/content/shell/browser/shell.cc b/content/shell/browser/shell.cc
+index a9a53eed..3e8c1bb6 100644
+--- a/content/shell/browser/shell.cc
++++ b/content/shell/browser/shell.cc
+@@ -809,9 +809,12 @@ bool Shell::IsBackForwardCacheSupported(WebContents& web_contents) {
+ PreloadingEligibility Shell::IsPrerender2Supported(
+     WebContents& web_contents,
+     PreloadingTriggerType trigger_type) {
+-  // (A page shown ahead of its time is a whole second page in memory.)
+-  return base::SysInfo::IsLowEndDevice() ? PreloadingEligibility::kLowMemory
+-                                         : PreloadingEligibility::kEligible;
++  // (A page shown ahead of its time is a whole second page in memory. The caller
++  // knows a few of the answers there are, and ends the browser at any other: at
++  // kLowMemory, say.)
++  return base::SysInfo::IsLowEndDevice()
++             ? PreloadingEligibility::kPreloadingDisabled
++             : PreloadingEligibility::kEligible;
+ }
+ 
+ namespace {
+diff --git a/content/shell/browser/shell_content_browser_client.cc b/content/shell/browser/shell_content_browser_client.cc
+index b7284543..75485f15 100644
+--- a/content/shell/browser/shell_content_browser_client.cc
++++ b/content/shell/browser/shell_content_browser_client.cc
+@@ -77,6 +77,7 @@
+ #include "content/shell/browser/shell_browser_main_parts.h"
+ #include "content/shell/browser/shell_devtools_manager_delegate.h"
+ #include "content/shell/browser/shell_web_contents_view_delegate_creator.h"
++#include "content/shell/browser/shell_without_passkeys.h"
+ #include "content/shell/common/rust_test.test-mojom.h"
+ #include "content/shell/common/shell_controller.test-mojom.h"
+ #include "content/shell/common/shell_paths.h"
+@@ -886,6 +887,18 @@ BluetoothDelegate* ShellContentBrowserClient::GetBluetoothDelegate() {
+ }
+ #endif
+ 
++WebAuthenticationDelegate*
++ShellContentBrowserClient::GetWebAuthenticationDelegate() {
++  static base::NoDestructor<ShellWithoutPasskeys> delegate;
++  return delegate.get();
++}
++
++std::unique_ptr<AuthenticatorRequestClientDelegate>
++ShellContentBrowserClient::GetWebAuthenticationRequestDelegate(
++    RenderFrameHost* render_frame_host) {
++  return std::make_unique<ShellPasskeyRequest>();
++}
++
+ void ShellContentBrowserClient::BindBrowserControlInterface(
+     mojo::ScopedMessagePipeHandle pipe) {
+   if (!pipe.is_valid()) {
+diff --git a/content/shell/browser/shell_content_browser_client.h b/content/shell/browser/shell_content_browser_client.h
+index 55c87654..476e7f09 100644
+--- a/content/shell/browser/shell_content_browser_client.h
++++ b/content/shell/browser/shell_content_browser_client.h
+@@ -187,6 +187,11 @@ class ShellContentBrowserClient : public ContentBrowserClient {
+ #if BUILDFLAG(IS_IOS)
+   BluetoothDelegate* GetBluetoothDelegate() override;
+ #endif
++  // Venetium: there are no passkeys (shell_without_passkeys.h).
++  WebAuthenticationDelegate* GetWebAuthenticationDelegate() override;
++  std::unique_ptr<AuthenticatorRequestClientDelegate>
++  GetWebAuthenticationRequestDelegate(
++      RenderFrameHost* render_frame_host) override;
+   void BindBrowserControlInterface(mojo::ScopedMessagePipeHandle pipe) override;
+   void GetHyphenationDictionary(
+       base::OnceCallback<void(const base::FilePath&)>) override;
+diff --git a/content/shell/browser/shell_without_passkeys.cc b/content/shell/browser/shell_without_passkeys.cc
+new file mode 100644
+index 00000000..8a5fcbd0
+--- /dev/null
++++ b/content/shell/browser/shell_without_passkeys.cc
+@@ -0,0 +1,53 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "content/shell/browser/shell_without_passkeys.h"
++
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/location.h"
++#include "base/logging.h"
++#include "base/task/sequenced_task_runner.h"
++
++namespace content {
++
++void ShellWithoutPasskeys::
++    IsUserVerifyingPlatformAuthenticatorAvailableOverride(
++        RenderFrameHost* render_frame_host,
++        base::OnceCallback<void(std::optional<bool>)> callback) {
++  std::move(callback).Run(false);
++}
++
++ShellPasskeyRequest::ShellPasskeyRequest() = default;
++ShellPasskeyRequest::~ShellPasskeyRequest() = default;
++
++void ShellPasskeyRequest::RegisterActionCallbacks(
++    base::OnceClosure cancel_callback,
++    base::OnceClosure immediate_not_found_callback,
++    base::RepeatingClosure start_over_callback,
++    AccountPreselectedCallback account_preselected_callback,
++    PasswordSelectedCallback password_selected_callback,
++    device::FidoRequestHandlerBase::RequestCallback request_callback,
++    base::OnceClosure cancel_ui_timeout_callback,
++    base::RepeatingClosure bluetooth_adapter_power_on_callback,
++    base::RepeatingCallback<
++        void(device::FidoRequestHandlerBase::BlePermissionCallback)>
++        request_ble_permission_callback) {
++  cancel_callback_ = std::move(cancel_callback);
++  // (The request is still being set up. It owns this, and may be over by then:
++  // the page can give up at any time.)
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&ShellPasskeyRequest::Cancel,
++                                weak_factory_.GetWeakPtr()));
++}
++
++void ShellPasskeyRequest::Cancel() {
++  LOG(WARNING) << "vi: a page asked for a passkey: there are none";
++  if (cancel_callback_) {
++    std::move(cancel_callback_).Run();
++  }
++}
++
++}  // namespace content
+diff --git a/content/shell/browser/shell_without_passkeys.h b/content/shell/browser/shell_without_passkeys.h
+new file mode 100644
+index 00000000..3c70a538
+--- /dev/null
++++ b/content/shell/browser/shell_without_passkeys.h
+@@ -0,0 +1,59 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CONTENT_SHELL_BROWSER_SHELL_WITHOUT_PASSKEYS_H_
++#define CONTENT_SHELL_BROWSER_SHELL_WITHOUT_PASSKEYS_H_
++
++#include <optional>
++
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "content/public/browser/authenticator_request_client_delegate.h"
++#include "content/public/browser/web_authentication_delegate.h"
++
++namespace content {
++
++// Venetium: the browser has nothing to keep a passkey in, nor to find one with:
++// no account's store, no security key's port, no Bluetooth to a phone. A page
++// is told so where it asks what there is...
++class ShellWithoutPasskeys : public WebAuthenticationDelegate {
++ public:
++  void IsUserVerifyingPlatformAuthenticatorAvailableOverride(
++      RenderFrameHost* render_frame_host,
++      base::OnceCallback<void(std::optional<bool>)> callback) override;
++};
++
++// ...and where it wants one all the same (the sign-in pages of large sites offer
++// to make one after the password), it hears at once what it would hear had the
++// user closed the browser's question, and goes on without. Left to itself the
++// engine looks for a security key until the page's time is up, some minutes,
++// with nothing on the screen.
++class ShellPasskeyRequest : public AuthenticatorRequestClientDelegate {
++ public:
++  ShellPasskeyRequest();
++  ~ShellPasskeyRequest() override;
++
++  void RegisterActionCallbacks(
++      base::OnceClosure cancel_callback,
++      base::OnceClosure immediate_not_found_callback,
++      base::RepeatingClosure start_over_callback,
++      AccountPreselectedCallback account_preselected_callback,
++      PasswordSelectedCallback password_selected_callback,
++      device::FidoRequestHandlerBase::RequestCallback request_callback,
++      base::OnceClosure cancel_ui_timeout_callback,
++      base::RepeatingClosure bluetooth_adapter_power_on_callback,
++      base::RepeatingCallback<
++          void(device::FidoRequestHandlerBase::BlePermissionCallback)>
++          request_ble_permission_callback) override;
++
++ private:
++  void Cancel();
++
++  base::OnceClosure cancel_callback_;
++  base::WeakPtrFactory<ShellPasskeyRequest> weak_factory_{this};
++};
++
++}  // namespace content
++
++#endif  // CONTENT_SHELL_BROWSER_SHELL_WITHOUT_PASSKEYS_H_
+diff --git a/device/bluetooth/bluetooth_adapter_factory.cc b/device/bluetooth/bluetooth_adapter_factory.cc
+index c7743dc9..5f962f95 100644
+--- a/device/bluetooth/bluetooth_adapter_factory.cc
++++ b/device/bluetooth/bluetooth_adapter_factory.cc
+@@ -40,7 +40,13 @@ BluetoothAdapterFactory* BluetoothAdapterFactory::Get() {
+ }
+ 
+ static constexpr bool kBluetoothSupportedByPlatform =
+-#if !defined(NO_PLATFORM_BLUETOOTH)
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++    // Venetium: a page that wants a passkey, or only asks what kinds of them the
++    // browser knows, would have it switched on, for a phone nearby that may have
++    // one. The engine's code for it is for iOS 13 and later; an iPad 2 and an
++    // iPhone 4 have no Bluetooth of that kind at all.
++    false;
++#elif !defined(NO_PLATFORM_BLUETOOTH)
+     BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) ||
+     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_APPLE);
+ #else
+diff --git a/services/device/hid/hid_service.cc b/services/device/hid/hid_service.cc
+index ae59f421..67c2aec0 100644
+--- a/services/device/hid/hid_service.cc
++++ b/services/device/hid/hid_service.cc
+@@ -10,12 +10,14 @@
+ #include "base/location.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/observer_list.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "build/build_config.h"
+ #include "components/device_event_log/device_event_log.h"
++#include "services/device/hid/hid_connection.h"
+ 
+ #if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_UDEV)
+ #include "services/device/hid/hid_service_linux.h"
+@@ -50,6 +52,28 @@ std::string PlatformDeviceIdsToString(
+   return base::JoinString(platform_device_ids, ", ");
+ }
+ 
++// Venetium: for a platform that has no such devices to give (iOS). A page that
++// wants a passkey has the browser look for security keys, and with no service
++// at all the manager read address 0: the app ended.
++class HidServiceWithoutDevices : public HidService {
++ public:
++  HidServiceWithoutDevices() { FirstEnumerationComplete(); }
++
++  void Connect(const std::string& device_guid,
++               bool allow_protected_reports,
++               bool allow_fido_reports,
++               ConnectCallback callback) override {
++    std::move(callback).Run(nullptr);
++  }
++
++ private:
++  base::WeakPtr<HidService> GetWeakPtr() override {
++    return weak_factory_.GetWeakPtr();
++  }
++
++  base::WeakPtrFactory<HidServiceWithoutDevices> weak_factory_{this};
++};
++
+ }  // namespace
+ 
+ void HidService::Observer::OnDeviceAdded(mojom::HidDeviceInfoPtr device_info) {}
+@@ -74,7 +98,7 @@ std::unique_ptr<HidService> HidService::Create() {
+ #elif BUILDFLAG(IS_FUCHSIA)
+   return std::make_unique<HidServiceFuchsia>();
+ #else
+-  return nullptr;
++  return std::make_unique<HidServiceWithoutDevices>();
+ #endif
+ }
+ 

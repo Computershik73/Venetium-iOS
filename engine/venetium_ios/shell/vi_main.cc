@@ -660,6 +660,10 @@ int main(int argc, char** argv) {
   static const char* const kSwitches[] = {
       "--single-process",
       "--in-process-gpu",
+      // A message of a page's that the browser does not expect ends the page's
+      // process, which is the app's here: it is left unanswered instead (and is
+      // in the log), as in Venetium for Windows 10 Mobile.
+      "--disable-kill-after-bad-ipc",
       // The engine's log (and a failed CHECK's message) in Venetium's
       // documents, which iOS before 10 has no system log of an app's for:
       // its warnings and errors (all of it, the pages' consoles too, with
