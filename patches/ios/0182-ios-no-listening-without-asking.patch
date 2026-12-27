@@ -1,0 +1,22 @@
+diff --git a/content/shell/browser/shell_speech_recognition_manager_delegate.cc b/content/shell/browser/shell_speech_recognition_manager_delegate.cc
+index f2515503..bba120ef 100644
+--- a/content/shell/browser/shell_speech_recognition_manager_delegate.cc
++++ b/content/shell/browser/shell_speech_recognition_manager_delegate.cc
+@@ -14,12 +14,12 @@ namespace content {
+ void ShellSpeechRecognitionManagerDelegate::CheckRecognitionIsAllowed(
+     int session_id,
+     OnceCallback<void(bool ask_user, bool is_allowed)> callback) {
+-  // In content_shell, we expect speech recognition to happen when requested.
+-  // Therefore we simply authorize it by calling back with is_allowed=true. The
+-  // first parameter, ask_user, is set to false because we don't want to prompt
+-  // the user for permission with an infobar.
++  // Venetium: refused. content_shell lets every page have it, which opens the
++  // microphone without a question to the user; and nothing would come of it:
++  // Google's service, which does the recognizing, wants a key that this browser
++  // has not.
+   GetIOThreadTaskRunner({})->PostTask(
+-      FROM_HERE, base::BindOnce(std::move(callback), false, true));
++      FROM_HERE, base::BindOnce(std::move(callback), false, false));
+ }
+ 
+ SpeechRecognitionEventListener*

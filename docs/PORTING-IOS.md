@@ -1121,7 +1121,10 @@ the content layer) as one executable, `Venetium`:
     for again until its page is loaded again; nothing is kept on the disk. A page
     in a tab behind is asked for when that tab is shown. A red dot is at the
     address and on the tab while a page has either, its tab is not closed for
-    others' sake, and no picture of it is kept for the home page;
+    others' sake, and no picture of it is kept for the home page. Speech
+    recognition, which content_shell lets every page have, would have opened the
+    microphone without the question, and is refused (it wants a key of Google's
+    that this browser has not);
   - the camera: a session's preset, turned the way the interface is by the
     camera's own hardware, its NV12 copied once into the I420 of shared memory.
     An A4 gives 352x288 at 15 a second at most, an A5 640x480 at 20, an A6
