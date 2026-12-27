@@ -173,6 +173,44 @@ SkBitmap Chosen(const std::vector<SkBitmap>& bitmaps) {
       std::max(1, static_cast<int>(best->height() * scale)));
 }
 
+// An icon that is dark and has nothing behind it, made for a white page: on the
+// dark theme's ground it could not be seen.
+bool IsDarkOnNothing(UIImage* icon) {
+  constexpr int kSide = 16;
+  std::vector<uint8_t> pixels(kSide * kSide * 4);
+  base::apple::ScopedCFTypeRef<CGColorSpaceRef> space(
+      CGColorSpaceCreateDeviceRGB());
+  base::apple::ScopedCFTypeRef<CGContextRef> context(CGBitmapContextCreate(
+      pixels.data(), kSide, kSide, 8, kSide * 4, space.get(),
+      static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast)));
+  if (!context) {
+    return false;
+  }
+  CGContextDrawImage(context.get(), CGRectMake(0, 0, kSide, kSide),
+                     icon.CGImage);
+  int seen = 0;
+  int light = 0;
+  for (size_t i = 0; i < pixels.size(); i += 4) {
+    if (pixels[i + 3] >= 128) {
+      ++seen;
+      light += (2 * pixels[i] + 5 * pixels[i + 1] + pixels[i + 2]) / 8;
+    }
+  }
+  return seen > 0 && seen < kSide * kSide * 9 / 10 && light < 70 * seen;
+}
+
+// |icon| on a light plate, |size| points large.
+UIImage* OnPlate(UIImage* icon, CGFloat size) {
+  UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, 0);
+  [VIRGB(0xe8e8e8) setFill];
+  const CGRect plate = CGRectMake(0, 0, size, size);
+  [[UIBezierPath bezierPathWithRoundedRect:plate cornerRadius:size / 6] fill];
+  [icon drawInRect:CGRectInset(plate, round(size / 10), round(size / 10))];
+  UIImage* image = UIGraphicsGetImageFromCurrentImageContext();
+  UIGraphicsEndImageContext();
+  return image;
+}
+
 // Where in |picture|, a page's, the part for its tile begins, from 0 (its top)
 // on, in the picture's widths: |part| is that part's height in them. It is the
 // top unless there is next to nothing in it (a place for an advertisement that
@@ -297,10 +335,13 @@ CGFloat BeginningOfPart(UIImage* picture, CGFloat part) {
   if (!icon) {
     return VIIconImage(VIIconGlobe, size, [VIPalette current].fieldIcon);
   }
-  NSString* key = [NSString stringWithFormat:@"%@ %.0f", SiteOf(url), size];
+  const BOOL dark = [VIPalette current].dark;
+  NSString* key = [NSString
+      stringWithFormat:@"%@ %.0f%@", SiteOf(url), size, dark ? @" dark" : @""];
   UIImage* sized = [_icons objectForKey:key];
   if (!sized) {
-    sized = VIImageOfSize(icon, size);
+    sized = dark && IsDarkOnNothing(icon) ? OnPlate(icon, size)
+                                          : VIImageOfSize(icon, size);
     [_icons setObject:sized forKey:key];
   }
   return sized;

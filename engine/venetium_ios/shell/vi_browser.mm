@@ -429,6 +429,7 @@ class TabObserver : public content::WebContentsObserver {
                            handle->HasCommitted() &&
                            !handle->IsSameDocument()) {
       icons_.clear();
+      ++page_;
       tab.wideVideo = NO;
       [[VIBrowserController sharedController] tabShowsNewPage:tab];
     }
@@ -478,6 +479,10 @@ class TabObserver : public content::WebContentsObserver {
 
   // Nobody has touched the page since it was asked for.
   bool untouched() const { return touched_ < asked_; }
+
+  // Another number for each page that is loaded (whatever a page does to its
+  // address).
+  int page() const { return page_; }
 
   // An error page's buttons (vi_error_page.h): only an error page of the
   // tab's main frame is listened to, and a certificate's exception is only
@@ -628,6 +633,7 @@ class TabObserver : public content::WebContentsObserver {
   // The navigation that the page in front is being left for, if any.
   int64_t leaving_ = 0;
   std::vector<GURL> icons_;
+  int page_ = 0;
 };
 
 }  // namespace
@@ -681,6 +687,10 @@ class TabObserver : public content::WebContentsObserver {
 
 - (BOOL)isUntouched {
   return _observer && _observer->untouched();
+}
+
+- (int)page {
+  return _observer ? _observer->page() : 0;
 }
 
 @end
@@ -1751,14 +1761,14 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (void)after:(NSTimeInterval)seconds
          with:(VITab*)tab
            do:(void (^)(VITab* tab))what {
-  NSString* url = tab.url;
+  const int page = [tab page];
   __weak VITab* weakTab = tab;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                static_cast<int64_t>(seconds * NSEC_PER_SEC)),
                  dispatch_get_main_queue(), ^{
                    VITab* now = weakTab;
                    if (now && now == self->_selected && !now.ntp &&
-                       [now.url isEqualToString:url]) {
+                       [now page] == page) {
                      what(now);
                    }
                  });
