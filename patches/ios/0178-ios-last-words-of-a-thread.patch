@@ -1,0 +1,179 @@
+diff --git a/base/ios/device_memory.h b/base/ios/device_memory.h
+index cbcc1f4e..420062f6 100644
+--- a/base/ios/device_memory.h
++++ b/base/ios/device_memory.h
+@@ -5,6 +5,7 @@
+ #ifndef BASE_IOS_DEVICE_MEMORY_H_
+ #define BASE_IOS_DEVICE_MEMORY_H_
+ 
++#include <mach/mach.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <sys/sysctl.h>
+@@ -37,6 +38,28 @@ inline int DeviceMemoryMB() {
+   return static_cast<int>(bytes >> 20);
+ }
+ 
++// Whether the process has 2 GB of addresses, as a 32-bit one has on a device of
++// 1 GB (an iPad 4, an iPhone 5): there they last longer than the memory, and
++// what is done to save them on the others is not needed. (Those have 1 GB, on
++// iOS 8 and later 1.5 GB. A page near the end of 2 GB: one that is there, or is
++// taken, is inside; past the end of the map there is none to be had.)
++inline bool HasManyAddresses() {
++#if defined(__LP64__)
++  return true;
++#else
++  static const bool has = [] {
++    vm_address_t address = 0x7ff00000;
++    const kern_return_t result =
++        vm_allocate(mach_task_self(), &address, vm_page_size, VM_FLAGS_FIXED);
++    if (result == KERN_SUCCESS) {
++      vm_deallocate(mach_task_self(), address, vm_page_size);
++    }
++    return result == KERN_SUCCESS || result == KERN_NO_SPACE;
++  }();
++  return has;
++#endif
++}
++
+ }  // namespace base::ios
+ 
+ #endif  // BASE_IOS_DEVICE_MEMORY_H_
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index 326e8123..ac6c517f 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -21,6 +21,9 @@
+ #include "base/apple/mach_logging.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
++#if BUILDFLAG(IS_IOS)
++#include "base/ios/device_memory.h"
++#endif
+ #include "base/lazy_instance.h"
+ #include "base/logging.h"
+ #include "base/mac/mac_util.h"
+@@ -521,8 +524,8 @@ size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes) {
+   // and what lies on a stack takes about half of what it does with 64 bits. 512
+   // KB is also what Chromium's threads have on 32-bit Windows. Those that run
+   // pages' scripts, and the graphics driver's compiler, are given more where
+-  // they are made.
+-  return 512 * 1024;
++  // they are made. (And all of them where addresses are not short.)
++  return (ios::HasManyAddresses() ? 1024 : 512) * 1024;
+ #elif BUILDFLAG(IS_IOS)
+   // For iOS 512kB (the default) isn't sufficient, but using the code
+   // for macOS below will return 8MB. So just be a little more conservative
+diff --git a/base/threading/platform_thread_posix.cc b/base/threading/platform_thread_posix.cc
+index 620790a8..09cf09ca 100644
+--- a/base/threading/platform_thread_posix.cc
++++ b/base/threading/platform_thread_posix.cc
+@@ -7,6 +7,7 @@
+ #include <errno.h>
+ #include <pthread.h>
+ #include <sched.h>
++#include <signal.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <sys/time.h>
+@@ -59,6 +60,14 @@ size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes);
+ 
+ namespace {
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: what is said of a crash (the shell's vi_crash_log.mm) is written on
++// the stack of the thread it is in. Where that has run out there is no room for
++// it, and the kernel ended the app with nothing said. So each thread has
++// another stack for its last words, at the beginning of its own.
++constexpr size_t kLastWordsStackSize = 16 * 1024;
++#endif
++
+ struct ThreadParams {
+   ThreadParams() = default;
+ 
+@@ -71,6 +80,15 @@ struct ThreadParams {
+ void* ThreadFunc(void* params) {
+   PlatformThread::Delegate* delegate = nullptr;
+ 
++#if BUILDFLAG(IS_IOS)
++  // (Not a page of it is in RAM until it is needed.)
++  STACK_UNINITIALIZED alignas(16) char last_words_stack[kLastWordsStackSize];
++  stack_t last_words = {};
++  last_words.ss_sp = last_words_stack;
++  last_words.ss_size = sizeof(last_words_stack);
++  sigaltstack(&last_words, nullptr);
++#endif
++
+   {
+     std::unique_ptr<ThreadParams> thread_params(
+         static_cast<ThreadParams*>(params));
+@@ -113,6 +131,10 @@ void* ThreadFunc(void* params) {
+ #endif
+ 
+   base::TerminateOnThread();
++#if BUILDFLAG(IS_IOS)
++  last_words.ss_flags = SS_DISABLE;
++  sigaltstack(&last_words, nullptr);
++#endif
+   return nullptr;
+ }
+ 
+@@ -139,6 +161,12 @@ bool CreateThread(size_t stack_size,
+     stack_size = base::GetDefaultThreadStackSize(attributes);
+   }
+ 
++#if BUILDFLAG(IS_IOS)
++  if (stack_size > 0) {
++    stack_size += kLastWordsStackSize;
++  }
++#endif
++
+   if (stack_size > 0) {
+     pthread_attr_setstacksize(&attributes, stack_size);
+   }
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 7d42d2ac..9c954d51 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -2020,8 +2020,10 @@ bool RenderProcessHostImpl::Init() {
+     options.message_pump_type = base::MessagePumpType::DEFAULT;
+ #endif
+ #if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
+-    // (V8 lets scripts have 984 KB of it.)
+-    options.stack_size = 1024 * 1024;
++    // (V8 lets scripts have 864 KB of it. What a script calls comes on top:
++    // with the 160 KB that 1 MB left, one that had called itself to near the
++    // end could not have a style worked out, which takes some 130.)
++    options.stack_size = 1536 * 1024;
+ #endif
+     // As for execution sequence, this callback should have no any dependency
+     // on starting in-process-render-thread.
+diff --git a/third_party/blink/renderer/core/css/parser/css_property_parser.cc b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+index 8d68fb5c..5d4e1085 100644
+--- a/third_party/blink/renderer/core/css/parser/css_property_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+@@ -335,9 +335,10 @@ static CSSPropertyID ExposedProperty(CSSPropertyID property_id,
+ // a box is copied from the screen and blurred for every frame. In a page that
+ // scrolls under a header of glass that took an iPad 2 10 to 20 ms a frame, half
+ // of the frames. iOS itself has no blur on these devices (iOS 7 on an iPhone 4,
+-// an iPad 2 and 3), and Safari knew no backdrop-filter before iOS 9. A page is
+-// told that there is none (@supports, CSS.supports()) and has a header without
+-// glass. (--vi-backdrop-filter=1 or 0, to compare.)
++// an iPad 2 and 3), and Safari knew no backdrop-filter before iOS 9. (An iPad
++// 4 has a stronger chip and four times the pixels.) A page is told that there
++// is none (@supports, CSS.supports()) and has a header without glass.
++// (--vi-backdrop-filter=1 or 0, to compare.)
+ static bool HasBackdropFilter() {
+   static const bool has = [] {
+     const std::string asked =
+@@ -347,9 +348,7 @@ static bool HasBackdropFilter() {
+       return asked != "0";
+     }
+ #if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
+-    const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
+-    return processor != base::ios::OldProcessor::kA4 &&
+-           processor != base::ios::OldProcessor::kA5;
++    return base::ios::GetOldProcessor() == base::ios::OldProcessor::kNone;
+ #else
+     return true;
+ #endif

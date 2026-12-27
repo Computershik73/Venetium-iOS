@@ -16,6 +16,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/ucontext.h>
 #include <time.h>
@@ -34,11 +36,20 @@ constexpr int kSignals[] = {SIGSEGV, SIGBUS,  SIGILL, SIGTRAP,
                             SIGFPE,  SIGABRT, SIGSYS};
 
 // The record of a crash until the next start has read it, and after; this
-// run's log; and the file that is there while the app is in front.
+// run's log and the last one's; and the file that is there while the app is in
+// front.
 char g_new_record[1024];
 char g_last_record[1024];
 char g_log[1024];
+char g_last_log[1024];
 char g_in_front[1024];
+
+// The run's last figures (VISetFigures), in a file that is mapped: what is
+// written there the kernel has, whatever becomes of the process. And those of
+// the run before.
+constexpr size_t kFiguresSize = 512;
+char* g_figures = nullptr;
+char g_last_figures[kFiguresSize];
 
 // "Venetium 150.7871.222.13 (UUID), iPad2,1, iOS 10B329".
 char g_about[256];
@@ -55,10 +66,19 @@ NSUncaughtExceptionHandler* g_next_exception_handler = nullptr;
 char g_text[2048];
 size_t g_length = 0;
 int g_files[2] = {-1, -1};
+// Two places kept for them: a process that has as many files open as it may
+// could else not write why it ends.
+int g_kept_places[2] = {-1, -1};
 
 void OpenFiles() {
   if (g_files[0] >= 0 || g_files[1] >= 0) {
     return;
+  }
+  for (int& place : g_kept_places) {
+    if (place >= 0) {
+      close(place);
+      place = -1;
+    }
   }
   g_files[0] = open(g_new_record, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   g_files[1] = open(g_log, O_WRONLY | O_CREAT | O_APPEND, 0644);
@@ -307,6 +327,24 @@ void WriteCrash(int number, const siginfo_t* info, const ucontext_t* context) {
     Put(" from");
     PutCode(registers.lr);
     EndLine();
+    // (The handler has a stack of its own: base's ThreadFunc gives every thread
+    // one, for when the thread's has run out.)
+    const uintptr_t top =
+        reinterpret_cast<uintptr_t>(pthread_get_stackaddr_np(pthread_self()));
+    const uintptr_t size = pthread_get_stacksize_np(pthread_self());
+    if (registers.sp < top) {
+      constexpr uintptr_t kNearTheEnd = 64 * 1024;
+      Put("vi: of its stack's ");
+      PutNumber(size / 1024);
+      Put(" KB ");
+      PutNumber((top - registers.sp) / 1024);
+      Put(" are used");
+      if (registers.fault - (top - size - kNearTheEnd) <
+          kNearTheEnd + 4 * 1024) {
+        Put(": it has run out");
+      }
+      EndLine();
+    }
     // Apple's frames: {the caller's frame, the return address}.
     Put("vi: frames:");
     uintptr_t frame = registers.fp;
@@ -418,6 +456,200 @@ void CatchSignals() {
 }
 
 // --- The next start -----------------------------------------------------------
+
+// (Latin-1 reads any bytes.)
+NSString* TextOf(NSData* data) {
+  return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+             ?: [[NSString alloc] initWithData:data
+                                      encoding:NSISOLatin1StringEncoding]
+             ?: @"";
+}
+
+// A line of another's, in the log: told from the log's own by its mark, without
+// the spaces that made a table of it, and not without end.
+void LogLine(NSString* line) {
+  constexpr NSUInteger kLongest = 600;
+  NSMutableArray* words = [NSMutableArray array];
+  for (NSString* word in
+       [line componentsSeparatedByCharactersInSet:
+                 [NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
+    if (word.length) {
+      [words addObject:word];
+    }
+  }
+  NSString* text = [words componentsJoinedByString:@" "];
+  if (text.length > kLongest) {
+    text = [text substringToIndex:kLongest];
+  }
+  if (text.length) {
+    LOG(ERROR) << "vi: | " << base::SysNSStringToUTF8(text);
+  }
+}
+
+// The end of the last run's log.
+void LogEndOfLastLog() {
+  constexpr unsigned long long kBytes = 8 * 1024;
+  constexpr NSUInteger kLines = 40;
+  NSFileHandle* file = [NSFileHandle
+      fileHandleForReadingAtPath:[NSString stringWithUTF8String:g_last_log]];
+  if (!file) {
+    return;
+  }
+  const unsigned long long size = [file seekToEndOfFile];
+  const bool cut = size > kBytes;
+  [file seekToFileOffset:cut ? size - kBytes : 0];
+  NSArray* lines =
+      [TextOf([file readDataToEndOfFile]) componentsSeparatedByString:@"\n"];
+  [file closeFile];
+  const NSUInteger first =
+      MAX(cut ? 1u : 0u, lines.count > kLines ? lines.count - kLines : 0u);
+  LOG(ERROR) << "vi: its log's end:";
+  for (NSUInteger i = first; i < lines.count; ++i) {
+    LogLine([lines objectAtIndex:i]);
+  }
+}
+
+// Of iOS's report of a crash: what it was, and where.
+void LogCrashReport(NSString* report) {
+  NSArray* const telling = @[
+    @"Exception", @"Termination", @"Triggered by", @"Crashed Thread",
+    @"Highlighted", @"Reason", @"Elapsed"
+  ];
+  int more = 0;
+  for (NSString* line in [report componentsSeparatedByString:@"\n"]) {
+    if (more > 0) {
+      more = line.length ? more - 1 : 0;
+      LogLine(line);
+      continue;
+    }
+    for (NSString* beginning in telling) {
+      if ([line hasPrefix:beginning]) {
+        LogLine(line);
+        break;
+      }
+    }
+    if ([line hasPrefix:@"Thread "] && [line hasSuffix:@"Crashed:"]) {
+      LogLine(line);
+      more = 30;
+    } else if ([line hasPrefix:@"Application Specific"]) {
+      more = 3;
+    }
+  }
+}
+
+// Of iOS's list of who had the memory when it was short: Venetium's part. (The
+// other apps in it are nobody's business.)
+void LogMemoryReport(NSString* report) {
+  // From iOS 9 on, an object of JSON for each process.
+  const NSRange name = [report rangeOfString:@"\"name\" : \"Venetium\""];
+  if (name.location != NSNotFound) {
+    const NSRange begin = [report rangeOfString:@"{"
+                                        options:NSBackwardsSearch
+                                          range:NSMakeRange(0, name.location)];
+    const NSRange end =
+        [report rangeOfString:@"}"
+                      options:0
+                        range:NSMakeRange(NSMaxRange(name),
+                                          report.length - NSMaxRange(name))];
+    if (begin.location != NSNotFound && end.location != NSNotFound) {
+      LogLine([report
+          substringWithRange:NSMakeRange(begin.location,
+                                         NSMaxRange(end) - begin.location)]);
+    }
+  }
+  // Before, a line.
+  for (NSString* line in [report componentsSeparatedByString:@"\n"]) {
+    if ((name.location == NSNotFound &&
+         [line rangeOfString:@"Venetium"].location != NSNotFound) ||
+        [line rangeOfString:@"\"largestProcess\" : \"Venetium\""].location !=
+            NSNotFound ||
+        [line hasPrefix:@"Free "] || [line hasPrefix:@"Wired "]) {
+      LogLine(line);
+    }
+  }
+}
+
+// When iOS wrote the last of its reports that is in a log already.
+NSString* const kReportsLoggedKey = @"VISystemReportsLogged";
+
+// What iOS itself wrote of Venetium since the last report that was logged; and
+// of the memory since |in_front|, when the run that has ended came to the front
+// (nil: nothing of that). True if there is something.
+bool LogSystemReports(NSDate* in_front) {
+  constexpr unsigned long long kLargest = 4 * 1024 * 1024;
+  constexpr NSUInteger kMost = 2;
+  constexpr NSTimeInterval kOldest = 3 * 24 * 3600;
+  NSUserDefaults* const defaults = [NSUserDefaults standardUserDefaults];
+  NSDate* logged = [defaults objectForKey:kReportsLoggedKey];
+  if (![logged isKindOfClass:[NSDate class]]) {
+    logged = [NSDate dateWithTimeIntervalSinceNow:-kOldest];
+  }
+  NSDate* newest = logged;
+  NSFileManager* const files = [NSFileManager defaultManager];
+  NSMutableDictionary* found = [NSMutableDictionary dictionary];
+  for (NSString* folder in @[
+         @"/var/mobile/Library/Logs/CrashReporter",
+         @"/Library/Logs/CrashReporter"
+       ]) {
+    for (NSString* name in [files contentsOfDirectoryAtPath:folder error:nil]) {
+      const bool of_memory =
+          [name hasPrefix:@"JetsamEvent"] || [name hasPrefix:@"LowMemory"];
+      NSDate* since = of_memory ? in_front : logged;
+      if (!since || [name hasPrefix:@"LatestCrash"] ||
+          (!of_memory &&
+           [name rangeOfString:@"Venetium"].location == NSNotFound)) {
+        continue;
+      }
+      NSString* path = [folder stringByAppendingPathComponent:name];
+      NSDictionary* about = [files attributesOfItemAtPath:path error:nil];
+      NSDate* written = about.fileModificationDate;
+      if (!written || about.fileSize > kLargest ||
+          [written compare:since] != NSOrderedDescending) {
+        continue;
+      }
+      [found setObject:written forKey:path];
+      if (!of_memory) {
+        newest = [newest laterDate:written];
+      }
+    }
+  }
+  NSArray* paths = [found keysSortedByValueUsingSelector:@selector(compare:)];
+  if (paths.count > kMost) {
+    paths = [paths subarrayWithRange:NSMakeRange(paths.count - kMost, kMost)];
+  }
+  for (NSString* path in paths) {
+    NSString* name = path.lastPathComponent;
+    NSData* data = [NSData dataWithContentsOfFile:path];
+    LOG(ERROR) << "vi: iOS's report " << base::SysNSStringToUTF8(name) << ":";
+    if ([name hasPrefix:@"JetsamEvent"] || [name hasPrefix:@"LowMemory"]) {
+      LogMemoryReport(TextOf(data));
+    } else {
+      LogCrashReport(TextOf(data));
+    }
+  }
+  if (newest != logged) {
+    [defaults setObject:newest forKey:kReportsLoggedKey];
+  }
+  return paths.count > 0;
+}
+
+// (When the start is over. Writing one takes iOS a while: of an end that it had
+// to do with, one is waited for.)
+void LogSystemReportsLater(NSDate* in_front) {
+  dispatch_queue_t queue =
+      dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0);
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), queue, ^{
+    if (LogSystemReports(in_front) || !in_front) {
+      return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), queue,
+                   ^{
+                     if (!LogSystemReports(in_front)) {
+                       LOG(ERROR) << "vi: iOS has written no report of it";
+                     }
+                   });
+  });
+}
 
 // A frame of a record in one of iOS's own libraries.
 struct SystemFrame {
@@ -544,6 +776,8 @@ void VICatchCrashes(const char* documents) {
   snprintf(g_new_record, sizeof(g_new_record), "%s/crash.new", documents);
   snprintf(g_last_record, sizeof(g_last_record), "%s/crash.log", documents);
   snprintf(g_log, sizeof(g_log), "%s/venetium.log", documents);
+  snprintf(g_last_log, sizeof(g_last_log), "%s/venetium.previous.log",
+           documents);
   snprintf(g_in_front, sizeof(g_in_front), "%s/running", documents);
   g_process = getpid();
   g_started = time(nullptr);
@@ -576,6 +810,28 @@ void VICatchCrashes(const char* documents) {
   snprintf(g_about, sizeof(g_about), "Venetium %s (%s), %s, iOS %s", version,
            uuid, machine, build);
 
+  char path[1024];
+  snprintf(path, sizeof(path), "%s/figures", documents);
+  const int figures = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+  if (figures >= 0) {
+    // (The last run's, before this one's take their place.)
+    if (pread(figures, g_last_figures, sizeof(g_last_figures) - 1, 0) <= 0) {
+      g_last_figures[0] = 0;
+    }
+    if (ftruncate(figures, kFiguresSize) == 0) {
+      void* mapped = mmap(nullptr, kFiguresSize, PROT_READ | PROT_WRITE,
+                          MAP_SHARED, figures, 0);
+      if (mapped != MAP_FAILED) {
+        g_figures = static_cast<char*>(mapped);
+        g_figures[0] = 0;
+      }
+    }
+    close(figures);
+  }
+  for (int& place : g_kept_places) {
+    place = open("/dev/null", O_RDONLY | O_CLOEXEC);
+  }
+
   // The main thread's own stack has no room left when it is what ran out.
   static char stack[64 * 1024];
   stack_t other = {};
@@ -592,19 +848,19 @@ void VIReportLastRun() {
     return;
   }
   CatchSignals();
+  NSDate* in_front = nil;
   NSData* data = [NSData
       dataWithContentsOfFile:[NSString stringWithUTF8String:g_new_record]];
   if (data.length) {
-    // (Latin-1 reads any bytes.)
-    NSString* record =
-        [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
-            ?: [[NSString alloc] initWithData:data
-                                     encoding:NSISOLatin1StringEncoding];
+    NSString* record = TextOf(data);
     LOG(ERROR) << "vi: the last run ended with a crash:";
     for (NSString* line in [record componentsSeparatedByString:@"\n"]) {
       if (line.length) {
         LOG(ERROR) << base::SysNSStringToUTF8(line);
       }
+    }
+    if (g_last_figures[0]) {
+      LOG(ERROR) << "vi: its last figures: " << g_last_figures;
     }
     rename(g_new_record, g_last_record);
     // (A second's work, when the start is over.)
@@ -613,11 +869,19 @@ void VIReportLastRun() {
         dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0), ^{
           LogSystemNames(record);
         });
-  } else if (access(g_in_front, F_OK) == 0) {
+  } else if (struct stat file; stat(g_in_front, &file) == 0) {
     LOG(ERROR) << "vi: the last run ended in front of the user without a "
                   "crash: iOS ended it (for memory, or as it did not answer), "
                   "or the device was restarted";
+    if (g_last_figures[0]) {
+      LOG(ERROR) << "vi: its last figures: " << g_last_figures;
+    }
+    LogEndOfLastLog();
+    in_front = [NSDate dateWithTimeIntervalSince1970:file.st_mtime];
   }
+  LogSystemReportsLater(in_front);
+  // (A new file: its time is this run's.)
+  VISetInFront(false);
   VISetInFront(true);
 }
 
@@ -632,5 +896,11 @@ void VISetInFront(bool in_front) {
   const int file = open(g_in_front, O_WRONLY | O_CREAT, 0644);
   if (file >= 0) {
     close(file);
+  }
+}
+
+void VISetFigures(const char* figures) {
+  if (g_figures) {
+    strlcpy(g_figures, figures, kFiguresSize);
   }
 }

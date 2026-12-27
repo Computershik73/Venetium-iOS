@@ -470,8 +470,8 @@ bool KeptCodeCheck(const std::string& path,
   return kept;
 }
 
-// How V8 may run the code it generates; |report| is what was tried, where
-// not as anywhere. |documents| keeps the answer for the boot (none if
+// How V8 may run the code it generates; |report| is what was tried.
+// |documents| keeps the answer for the boot, if it is not anywhere (none if
 // empty). |pretend| has it find that a page writable and executable at once
 // does not run, on a device where it does (the file nocode in Venetium's
 // documents: for trying the other ways where they are not needed).
@@ -496,6 +496,7 @@ CodeMode KernelCodeMode(const std::string& documents,
   StartCodeProbe(&mapped);
   StartCodeProbe(&made);
   WaitForCodeProbes({&mapped, &made}, 3000);
+  *report = "mapped rwx: " + mapped.result + "; made rwx: " + made.result;
   if (mapped.result == "no child process" || made.result == "no child process") {
     return CodeMode::kAnywhere;
   }
@@ -509,9 +510,8 @@ CodeMode KernelCodeMode(const std::string& documents,
   StartCodeProbe(&jit);
   StartCodeProbe(&written);
   WaitForCodeProbes({&jit, &written}, 1000);
-  *report = "mapped rwx: " + mapped.result + "; made rwx: " + made.result +
-            "; MAP_JIT: " + jit.result +
-            "; written, then made executable: " + written.result;
+  *report += "; MAP_JIT: " + jit.result +
+             "; written, then made executable: " + written.result;
   // ("runs", or "runs, one region only".)
   const CodeMode mode = jit.result.compare(0, 4, "runs") == 0
                             ? CodeMode::kJitRegion
@@ -812,6 +812,11 @@ int main(int argc, char** argv) {
   } else if (MemoryMB() < 768) {
     args.push_back("--mse-video-buffer-size-limit-mb=15");
     args.push_back("--mse-audio-buffer-size-limit-mb=2");
+  } else if (MemoryMB() < 1536) {
+    // (Twice that on 1 GB, not a computer's 150 MB: iOS lets one app have some
+    // 580 MB of an iPad 4's, everything together, and ends it at the next.)
+    args.push_back("--mse-video-buffer-size-limit-mb=30");
+    args.push_back("--mse-audio-buffer-size-limit-mb=4");
   }
   if (documents.empty() || !HasDocument(documents, "nolowend")) {
     for (const char* sw : kLowMemorySwitches) {
@@ -873,6 +878,8 @@ int main(int argc, char** argv) {
     setenv("VI_NO_JIT", code_report.c_str(), 1);
   } else if (code_mode == CodeMode::kJitRegion) {
     setenv("VI_JIT_REGION", code_report.c_str(), 1);
+  } else {
+    setenv("VI_JIT_ANYWHERE", code_report.c_str(), 1);
   }
   // (One --js-flags: of two, the last would win.)
   static std::string js_flags;
@@ -930,10 +937,9 @@ int main(int argc, char** argv) {
   // to send. Over TCP the kernel does it, and TLS hands on 16 KB at a time.
   // What QUIC saves, a round trip for each new connection, is less than what
   // that takes these processors at a page's load; and where a network lets no
-  // QUIC through, it is tried in vain.
-  const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
-  if (!quic && (processor == base::ios::OldProcessor::kA4 ||
-                processor == base::ios::OldProcessor::kA5)) {
+  // QUIC through, it is tried in vain. (An A6 has the time for it, but there it
+  // was never seen at work.)
+  if (!quic && base::ios::GetOldProcessor() != base::ios::OldProcessor::kNone) {
     args.push_back("--disable-quic");
   }
   if (give_way[0] > 0) {

@@ -19,11 +19,13 @@
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <dispatch/dispatch.h>
+#include <fcntl.h>
 #include <malloc/malloc.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include <algorithm>
 #include <atomic>
@@ -671,6 +673,10 @@ uint64_t JitRegionMB(vm_address_t* at) {
 struct TaskMemory {
   uint64_t mapped = 0;
   uint64_t resident = 0;
+  // What iOS holds against the process: its own pages, the GPU's of them
+  // (iOS 7 and later; 0 where it does not say).
+  uint64_t own = 0;
+  uint64_t gpu = 0;
 };
 
 TaskMemory ReadTaskMemory() {
@@ -682,6 +688,16 @@ TaskMemory ReadTaskMemory() {
                 &basic_count) == KERN_SUCCESS) {
     memory.mapped = basic.virtual_size;
     memory.resident = basic.resident_size;
+  }
+  task_vm_info_data_t vm = {};
+  mach_msg_type_number_t vm_count = TASK_VM_INFO_COUNT;
+  if (task_info(mach_task_self(), TASK_VM_INFO,
+                reinterpret_cast<task_info_t>(&vm),
+                &vm_count) == KERN_SUCCESS) {
+    memory.gpu = vm.device;
+    memory.own = vm_count >= TASK_VM_INFO_REV1_COUNT
+                     ? vm.phys_footprint
+                     : vm.internal + vm.compressed + vm.device;
   }
   return memory;
 }
@@ -714,6 +730,10 @@ bool HasGapOf(vm_size_t size) {
 // critical from kCriticalPercent, by iOS's own count. On 256 MB, by the
 // process's memory in RAM too (moderate from 28% of the device's, critical
 // from 34%: 69 and 84 MB of an iPad 1's 247; iOS ended it at 90 to 113).
+//
+// On 1 GB and more iOS ends an app that has 57 to 68% of the memory for its own
+// (585 MB on an iPad 4), however much is left: so by that too, moderate from
+// 45%, critical from 52%.
 //
 // It must cost nothing. It was a walk of the whole map, region by region,
 // which takes the kernel 330 ms with a heavy page's 3000 regions on an iPad
@@ -752,6 +772,9 @@ std::atomic<uint64_t> g_address_space{0};
 
 struct MemoryRoom {
   uint64_t resident = 0;
+  // (See TaskMemory.)
+  uint64_t own = 0;
+  uint64_t gpu = 0;
   // Of the address space.
   uint64_t free = 0;
   // Of the device's memory, in percent; -1 if iOS doesn't say.
@@ -771,10 +794,13 @@ constexpr uint64_t kReserveOfAddresses = 16 * kMB;
 MemoryRoom ReadMemoryRoom() {
   static const uint64_t physical = [NSProcessInfo processInfo].physicalMemory;
   static const bool little = physical <= 384 * kMB;
+  static const bool much = physical >= 768 * kMB;
   const TaskMemory memory = ReadTaskMemory();
   const uint64_t address_space = g_address_space;
   MemoryRoom room;
   room.resident = memory.resident;
+  room.own = memory.own;
+  room.gpu = memory.gpu;
   room.available = base::ios::AvailableMemoryPercent();
   if (!address_space) {
     return room;
@@ -785,11 +811,13 @@ MemoryRoom ReadMemoryRoom() {
 #endif
   if (room.free < 48 * kMB || !HasGapOf(kCriticalGap) ||
       (room.available >= 0 && room.available < kCriticalPercent) ||
-      (little && room.resident > physical * 34 / 100)) {
+      (little && room.resident > physical * 34 / 100) ||
+      (much && room.own > physical / 100 * 52)) {
     room.level = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
   } else if (room.free < 96 * kMB || !HasGapOf(kModerateGap) ||
              (room.available >= 0 && room.available < kModeratePercent) ||
-             (little && room.resident > physical * 28 / 100)) {
+             (little && room.resident > physical * 28 / 100) ||
+             (much && room.own > physical / 100 * 45)) {
     room.level = base::MEMORY_PRESSURE_LEVEL_MODERATE;
   }
   return room;
@@ -920,6 +948,47 @@ void WatchReserve() {
 }
 #endif  // !defined(__LP64__)
 
+// How the run stands, for the next start's log (vi_crash_log.h). (On the
+// timer's queue. What is dearer is counted every fifth time.)
+void NoteFigures(const MemoryRoom& room) {
+  static int turn = 0;
+  static int threads = 0;
+  static int files = 0;
+  if (turn++ % 5 == 0) {
+    thread_act_array_t list = nullptr;
+    mach_msg_type_number_t count = 0;
+    if (task_threads(mach_task_self(), &list, &count) == KERN_SUCCESS) {
+      threads = count;
+      for (mach_msg_type_number_t i = 0; i < count; ++i) {
+        mach_port_deallocate(mach_task_self(), list[i]);
+      }
+      vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(list),
+                    count * sizeof(*list));
+    }
+    files = 0;
+    for (int file = 0; file < 1024; ++file) {
+      files += fcntl(file, F_GETFD) != -1;
+    }
+  }
+  const time_t now = time(nullptr);
+  struct tm local = {};
+  localtime_r(&now, &local);
+  char own[64] = "";
+  if (room.own) {
+    snprintf(own, sizeof(own), " (%d its own, %d the GPU's)",
+             static_cast<int>(room.own / kMB),
+             static_cast<int>(room.gpu / kMB));
+  }
+  char figures[256];
+  snprintf(figures, sizeof(figures),
+           "at %02d:%02d:%02d %d MB resident%s, %d%% of the device's left; "
+           "address space %d MB free; %d threads, %d files",
+           local.tm_hour, local.tm_min, local.tm_sec,
+           static_cast<int>(room.resident / kMB), own, room.available,
+           static_cast<int>(room.free / kMB), threads, files);
+  VISetFigures(figures);
+}
+
 void WatchAddressSpace() {
   static dispatch_source_t timer = dispatch_source_create(
       DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
@@ -934,18 +1003,19 @@ void WatchAddressSpace() {
       const AddressSpaceRoom space = MeasureAddressSpace();
       const TaskMemory memory = ReadTaskMemory();
       g_address_space = memory.mapped + space.free;
-      LOG(WARNING) << "vi: address space to 0x" << std::hex << space.end
-                   << std::dec << ": " << space.free / kMB
-                   << " MB free at start, largest gap "
-                   << space.largest_gap / kMB << " MB; " <<
-          [NSProcessInfo processInfo].physicalMemory / kMB << " MB of memory, "
-                   << memory.resident / kMB << " MB resident; "
-                   << venetium::SystemsMallocGivenBackKB() / 1024
-                   << " MB of malloc's regions were given back"
-                   << (venetium::AreSystemsAddressesSaved()
-                           ? ""
-                           : " (iOS's libraries are left alone: nozone, or a "
-                             "start before that did not come through)");
+      LOG(WARNING)
+          << "vi: address space to 0x" << std::hex << space.end << std::dec
+          << ": " << space.free / kMB << " MB free at start, largest gap "
+          << space.largest_gap / kMB << " MB; "
+          << [NSProcessInfo processInfo].physicalMemory / kMB
+          << " MB of memory, " << memory.resident / kMB << " MB resident; "
+          << venetium::SystemsMallocGivenBackKB() / 1024
+          << " MB of malloc's regions were given back"
+          << (venetium::AreSystemsAddressesSaved() ? ""
+              : venetium::AreSystemsAddressesNeeded()
+                  ? " (iOS's libraries are left alone: nozone, or a "
+                    "start before that did not come through)"
+                  : " (iOS's libraries are left alone: there is room)");
 #if !defined(__LP64__)
       WatchReserve();
       // (On the main thread: it is at work.)
@@ -953,8 +1023,12 @@ void WatchAddressSpace() {
         venetium::SystemsAddressesCameThrough();
       });
 #endif
-      // (vi_main.cc's finding, where V8 was started without its JIT for
-      // it.)
+      // (vi_main.cc's finding.)
+      if (const char* anywhere = getenv("VI_JIT_ANYWHERE")) {
+        LOG(WARNING) << "vi: the kernel runs code the process writes ("
+                     << anywhere << ")";
+      }
+      // (Where V8 was started without its JIT for it.)
       if (const char* no_jit = getenv("VI_NO_JIT")) {
         LOG(WARNING) << "vi: the kernel does not run code the process "
                         "writes, so V8 interprets ("
@@ -990,6 +1064,7 @@ void WatchAddressSpace() {
     static uint64_t last_free = 0;
     static int clear_checks = 0;
     const MemoryRoom room = ReadMemoryRoom();
+    NoteFigures(room);
     const base::MemoryPressureLevel level = room.level;
     if (level == base::MEMORY_PRESSURE_LEVEL_NONE) {
       if (g_under_pressure && ++clear_checks >= kClearChecks) {
@@ -1023,13 +1098,14 @@ void WatchAddressSpace() {
     last_resident = room.resident;
     last_free = room.free;
     LOG(WARNING) << "vi: memory low: " << room.resident / kMB
-                 << " MB resident, " << room.available
-                 << "% of the device's left; address space "
+                 << " MB resident, "
+                 << (room.own ? std::to_string(room.own / kMB) + " its own, "
+                              : std::string())
+                 << room.available << "% of the device's left; address space "
                  << room.free / kMB << " MB free"
-                 << (HasGapOf(kModerateGap) ? ""
-                     : HasGapOf(kCriticalGap)
-                         ? ", no 16 MB of it in one piece"
-                         : ", no 6 MB of it in one piece")
+                 << (HasGapOf(kModerateGap)   ? ""
+                     : HasGapOf(kCriticalGap) ? ", no 16 MB of it in one piece"
+                                              : ", no 6 MB of it in one piece")
                  << ": memory pressure "
                  << (critical ? "critical" : "moderate");
     // Critical: the tabs behind close their pages too (vi_browser.h); the

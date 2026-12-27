@@ -13,15 +13,17 @@ namespace venetium {
 //
 // It is iOS's own code that is changed, and not every version of it was there
 // to try this on: after a start that did not come through with it the next one
-// does without, and if a second try fails too, all of this build do.
+// does without, and if a second try fails too, all of this build do. (Nothing
+// is changed on a device that gives a process 2 GB of addresses.)
 void SaveSystemsAddresses(const char* documents);
 
 // The app has started: this try is over.
 void SystemsAddressesCameThrough();
 
-// Whether this start does it, and how many KB of malloc's regions were given
-// back then, for the log.
+// Whether this start does it, whether this device needs it, and how many KB of
+// malloc's regions were given back then, for the log.
 bool AreSystemsAddressesSaved();
+bool AreSystemsAddressesNeeded();
 int SystemsMallocGivenBackKB();
 
 }  // namespace venetium

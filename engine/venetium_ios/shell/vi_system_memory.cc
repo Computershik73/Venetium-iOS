@@ -22,6 +22,7 @@
 #include <array>
 
 #include "base/containers/span.h"
+#include "base/ios/device_memory.h"
 
 #pragma clang diagnostic ignored "-Wunsafe-buffer-usage"
 
@@ -923,13 +924,16 @@ bool IsToBeTried(const char* documents) {
 }
 
 bool g_is_try = false;
+bool g_is_needed = true;
 
 }  // namespace
 #endif  // !defined(__LP64__)
 
 void SaveSystemsAddresses(const char* documents) {
 #if !defined(__LP64__)
-  g_is_try = IsToBeTried(documents);
+  // (With 2 GB of addresses there is no call for it.)
+  g_is_needed = !base::ios::HasManyAddresses();
+  g_is_try = g_is_needed && IsToBeTried(documents);
   if (!g_is_try) {
     return;
   }
@@ -950,6 +954,14 @@ void SystemsAddressesCameThrough() {
 bool AreSystemsAddressesSaved() {
 #if !defined(__LP64__)
   return g_is_try;
+#else
+  return false;
+#endif
+}
+
+bool AreSystemsAddressesNeeded() {
+#if !defined(__LP64__)
+  return g_is_needed;
 #else
   return false;
 #endif

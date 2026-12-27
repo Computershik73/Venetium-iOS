@@ -10,6 +10,12 @@
 // lets the fault happen again with nobody to catch it: iOS's own report is
 // made as ever. The next start begins its log with that record and keeps it as
 // crash.log.
+//
+// An end no handler hears of (iOS ends the app for its memory, for not
+// answering, or for what its kernel forbids) is told by what is there at the
+// next start: the last figures of the run, the end of its log, and iOS's own
+// report, of which the lines that say why go into the log. (Whoever sends a log
+// sends the one of the start after.)
 
 #ifndef VENETIUM_IOS_SHELL_VI_CRASH_LOG_H_
 #define VENETIUM_IOS_SHELL_VI_CRASH_LOG_H_
@@ -27,5 +33,9 @@ void VIReportLastRun();
 // ended by iOS, for its memory or for not answering, which leaves no record of
 // its own; one in the background iOS may end at any time.
 void VISetInFront(bool in_front);
+
+// How the run stands (memory, threads: a line of text), every few seconds: what
+// it was last is there for the next start, however the app ended.
+void VISetFigures(const char* figures);
 
 #endif  // VENETIUM_IOS_SHELL_VI_CRASH_LOG_H_

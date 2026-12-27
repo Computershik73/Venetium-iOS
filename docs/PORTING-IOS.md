@@ -530,6 +530,9 @@ the content layer) as one executable, `Venetium`:
     - critical without one of 6 MB or below 8%: Blink's and the GPU's
       caches let go too, and the tabs behind close their pages. (24 and 12
       MB until .19, when small gaps were found only by chance, below);
+    - on 1 GB and more also by what iOS counts as the app's own: moderate from
+      45% of the memory, critical from 52%. iOS ends an app at 57 to 68% there
+      (585 MB on an iPad 4, by what others measured), however much is left;
     - none again, after 10 s without cause.
 
     What is left is iOS's own count (`kern.memorystatus_level`), which its
@@ -659,9 +662,13 @@ the content layer) as one executable, `Venetium`:
     this one. Its mmap() for it is refused, as every other app's is, and it does
     without a compiler, which no script ever asks for here.
   - Threads have stacks of 512 KB, not of 1 MB (patch 0171), some forty of them;
-    Chromium's have the same on 32-bit Windows. The page's thread, workers' and
-    the one the graphics driver compiles on keep 1 MB, and V8 keeps to 400 KB on
-    others'.
+    Chromium's have the same on 32-bit Windows. Workers' and the one the graphics
+    driver compiles on keep 1 MB, and V8 keeps to 400 KB on others'. The page's
+    has 1.5 MB (patch 0178): scripts may have 864 KB of it, and what they call
+    comes on top (a style worked out takes some 130 KB).
+  - Neither the zones nor the stacks are touched where a process has 2 GB of
+    addresses, as on an iPad 4 (`HasManyAddresses` in base/ios/device_memory.h):
+    there they last longer than the memory does.
   - iOS maps the file of each font it opens whole and for good. The fonts for
     Chinese, Japanese and Korean, opened for some character that no other font
     has, were 43 MB on an iPad 2. Of the largest only one weight is opened now,
@@ -1038,7 +1045,8 @@ the content layer) as one executable, `Venetium`:
     that draws everything on the average, up to 79. iOS itself has no glass on an
     A4 or an A5, where iOS 7's bars are plain. There CSS has no such property
     here either (patch 0158): `@supports` says so, and pages have a plain colour
-    for that. `--vi-backdrop-filter=1` gives it back;
+    for that. `--vi-backdrop-filter=1` gives it back. (Nor on an A6 since patch
+    0178: an iPad 4 has four times an iPad 2's pixels);
   - tiles that are not drawn yet. A frame that has one waits for it on the
     graphics chip's thread, and for all that was asked for before it: 224 ms
     behind 35 tiles, which the page at rest had asked for ahead. Chromium keeps
@@ -1730,8 +1738,8 @@ and `-file=` writes Chromium's own trace of a video's frames.
   only bounce the visitor on (DIPS), by which Chromium clears their cookies
   where third-party cookies are blocked: here they are not, and it would only
   write. Nor are there the two shader caches of Dawn, which is not built.
-- An A4 and an A5 load everything over TCP, nothing over QUIC (HTTP/3), which
-  Google's and Cloudflare's servers offer. There the browser is the transport
+- An A4, an A5 and an A6 load everything over TCP, nothing over QUIC (HTTP/3),
+  which Google's and Cloudflare's servers offer. There the browser is the transport
   itself: a system call, a decryption and a search for the stream for each
   packet of some 1300 bytes, and the acknowledgements to send. Over TCP the
   kernel does that, and TLS hands on 16 KB at a time. QUIC saves a round trip
@@ -2192,6 +2200,22 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   A file `running` is there while the app is in front: found at a start with no
   crash written down, it says that iOS ended the app, for its memory or because
   it did not answer.
+- A handler runs on the stack of the thread that crashed. Where that stack is what
+  ran out there is no room for it, and the kernel ends the app with nothing
+  written down: up to .20 that looked like an end by iOS. Every thread of the
+  engine's has 16 KB for its last words now, at the beginning of its own stack
+  (patch 0178), and the record says how much of the stack was used. (Tried on the
+  PC with the handler's own code: work of the same kind without them leaves
+  nothing.)
+- After an end without a record the next log tells what there is to tell: the
+  last figures of the run (memory, what of it iOS counts as the app's own,
+  addresses, threads, open files), which are written every two seconds to a file
+  that is mapped (`figures`), so that they are there however the app ended; the
+  last forty lines of its log; and, once iOS has written it, what its own report
+  says (the exception, the crashed thread; of the lists of who had the memory only
+  Venetium's part). Each of iOS's crash reports of Venetium gets into a log once,
+  also one from before an update. So the log a user sends, the one of the start
+  after, is enough.
 - A crash report's frames: the binary is stripped; the same link without
   `-Wcrl,strip,-x,-S` (the link is deterministic: the same UUID) has the
   symbols, and a frame's address is the report's minus the slide (the
