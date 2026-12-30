@@ -36,6 +36,9 @@ UIImage* VINewTabImage(BOOL pressed);
 // down.
 UIImage* VIFieldImage();
 UIImage* VIPressedImage();
+// A button with words, 32 points high: the one that is most likely wanted (blue),
+// or another.
+UIImage* VIButtonImage(BOOL wanted, BOOL pressed);
 // A tile of the new tab page: a site's, or a place for one.
 UIImage* VITileImage(BOOL empty);
 // The head of a card of a list on the new tab page.

@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface's strings in Hebrew (he). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ מתוך %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ לא שלח נתונים.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ לא יכול לטפל בבקשה הזו כרגע.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ הפנה אותך יותר מדי פעמים.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "זמן התגובה של %@ ארוך מדי.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/שנ׳";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "נותרו %d שע׳";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "נותרו %d דק׳";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "נותרו %d שנ׳";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "מחשב המחובר ב-USB רואה את הקבצים שב\"הורדות\" וב\"אחסון USB\".";
+
 /* vi_settings.mm */
 "About" = "מידע";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "מידע על Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "הוספת סיסמה";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "סרגל הכתובות בתחתית";
@@ -49,13 +79,19 @@
 "Allow" = "לאפשר";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "כולל הכרטיסיות האחרונות";
+"Also the recent tabs and the list of downloads" = "כולל הכרטיסיות האחרונות ורשימת ההורדות";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "תמיד לסמוך על %@ ועל כל תת-הדומיינים שלו";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "כל מי שפותח את הקובץ הזה יכול לקרוא את הסיסמאות שלך. כדאי למחוק אותו כשאין בו עוד צורך.";
+
 /* vi_settings.mm */
 "Appearance" = "מראה";
+
+/* vi_settings.mm */
+"Ask before downloading" = "לשאול לפני הורדה";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "ייתכן שתוקפים מנסים לגנוב את הפרטים שלך מ-%@ (לדוגמה, סיסמאות, הודעות או כרטיסי אשראי).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "תמונות וקבצים שנשמרו במטמון";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ביטול";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "לא ניתן לכתוב בתיקייה שנבחרה, ולכן הקובץ נשמר ב\"הורדות\".";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "לא ניתן לכתוב בתיקיית ההורדות. יש לבחור תיקייה אחרת ב\"הגדרות\".";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "חריגים לאישורים";
+
+/* vi_update_ui.mm */
+"Check for updates" = "בדיקת עדכונים";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "בדיקת עדכונים מדי יום";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "מתבצעת בדיקת עדכונים…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "לבדוק את החיבור (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "לבדוק את שרת ה-proxy, את חומת האש ואת ה-DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "בחירה";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "ניקוי";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "לנקות את ההיסטוריה?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "ניקוי רשימת ההורדות";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "לנקות את רשימת הכרטיסיות האחרונות?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "סגירה";
 
 /* vi_tab_stack.mm */
 "Close all" = "סגירת הכול";
+
+/* vi_downloads.mm */
+"Connection lost" = "החיבור אבד";
 
 /* vi_settings.mm */
 "Cookies and site data" = "קובצי Cookie ונתוני אתרים";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "העתקה";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "העתקת הקישור";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "העתקת הסיסמה";
+
+/* vi_password_ui.mm */
+"Copy user name" = "העתקת שם המשתמש";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "לא ניתן היה ליצור את התיקייה";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "לא ניתן היה להוריד את העדכון";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "לא ניתן היה להתקין את העדכון";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "לא ניתן היה להגיע ל-GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "לא ניתן היה לשמור את הסיסמה";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "לא ניתן היה לשמור ב\"תמונות\"";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "לא ניתן היה לכתוב את הקובץ";
+
+/* vi_files.mm */
+"Create" = "יצירה";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "מחיקה";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "מחיקת הקובץ";
+
+/* vi_password_ui.mm */
+"Delete the password" = "מחיקת הסיסמה";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "נמחק";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "אתר למחשב";
 
 /* vi_settings.mm */
 "Desktop site by default" = "אתר למחשב כברירת מחדל";
+
+/* vi_files.mm */
+"Documents" = "מסמכים";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "תרומה (כרגע רק בחבר המדינות)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "לא לאפשר";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "הורדה";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "הורדת התמונה";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "הורדת הקישור";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "ההורדה הושהתה. היא תימשך כשתפתחו את Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "הורדת עדכונים ב-Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "הקובץ ירד: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "הורדות";
+
 /* vi_settings.mm */
 "Engine" = "מנוע";
 
 /* vi_settings.mm */
 "Engine switches" = "מתגי מנוע";
 
+/* vi_password_ui.mm */
+"Export to a file" = "ייצוא לקובץ";
+
+/* vi_downloads.mm */
+"File not found on the server" = "הקובץ לא נמצא בשרת";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "מילוי סיסמאות";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "חיפוש בדף";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "תיקייה";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "תיקייה: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "קדימה";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "היסטוריה";
 
+/* vi_files.mm */
+"Home folder" = "תיקיית הבית";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "דף הבית";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "תמונות";
+
+/* vi_password_ui.mm */
+"Import from a file" = "ייבוא מקובץ";
+
+/* vi_update_ui.mm */
+"Install" = "התקנה";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ייתכן שהוא הועבר, נערך או נמחק.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "היומן הועתק";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "תפריט";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "הנצפים ביותר";
+
+/* vi_password_ui.mm */
+"Never" = "אף פעם";
+
+/* vi_password_ui.mm */
+"Never save for" = "לא לשמור אף פעם עבור";
+
+/* vi_files.mm */
+"New folder" = "תיקייה חדשה";
+
+/* vi_password_ui.mm */
+"New password" = "סיסמה חדשה";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "כרטיסייה חדשה";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "דף כרטיסייה חדשה";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "אין במכשיר אפליקציה שיכולה לפתוח את הקובץ";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "עדיין אין סימניות";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "אין עדיין הורדות";
+
+/* vi_files.mm */
+"No folders here." = "אין כאן תיקיות.";
 
 /* vi_error_page.mm */
 "No internet" = "אין חיבור לאינטרנט";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "עדיין לא ביקרת בדפים";
 
+/* vi_files.mm */
+"No suitable files here." = "אין כאן קבצים מתאימים.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "לא נסגרו כרטיסיות לאחרונה";
+
+/* vi_password_ui.mm */
+"No user name" = "ללא שם משתמש";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "לא נמצא דף אינטרנט עבור הכתובת: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "אין עדיין. כשנכנסים לאתר, Venetium מציע לשמור את הסיסמה.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "אין. אפשר להוסיף חריג מדף של שגיאת אישור: \"מתקדם\", ואז \"תמיד לסמוך\".";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "אין מספיק מקום במכשיר";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "אין מספיק מקום: נדרשים %1$@, פנויים %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "לא הושלם";
+
+/* vi_password_ui.mm */
+"Nothing found" = "לא נמצא דבר";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "הצעה לשמור סיסמאות";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "מתג אחד בכל שורה, למשל --enable-features=Name. המתגים נקראים כש-Venetium מופעל מחדש.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "פתיחה";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "פתיחת התמונה בכרטיסייה חדשה";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "פתיחה בכרטיסייה חדשה";
+
+/* vi_files.mm */
+"Open in…" = "פתיחה ב…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "נפתח בכרטיסייה חדשה";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "בפעם הבאה הדפים ייטענו לאט יותר";
+
+/* vi_password_ui.mm */
+"Password" = "סיסמה";
+
+/* vi_password_ui.mm */
+"Password copied" = "הסיסמה הועתקה";
+
+/* vi_password_ui.mm */
+"Password saved" = "הסיסמה נשמרה";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "סיסמאות";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "הסיסמאות מוצפנות בצרור המפתחות של המכשיר. אפשר לייבא קובץ CSV שיוצא מ-Chrome או מדפדפן אחר.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "סיסמאות שיובאו: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "השהיה";
+
+/* vi_downloads_ui.mm */
+"Paused" = "מושהה";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "חלון קופץ נחסם";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "טעינה מחדש";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "הסרה מהרשימה בלבד";
+
+/* vi_downloads_ui.mm */
+"Resume" = "המשך";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "מתבצע ניסיון חוזר…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "שמירה";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "שמירת התמונה ב\"תמונות\"";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "לשמור את הסיסמה של %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "שמירה ב\"תמונות\"";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "סיסמאות שמורות";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "נשמר ב-%@";
+
+/* vi_files.mm */
+"Saved to Photos" = "נשמר ב\"תמונות\"";
 
 /* vi_settings.mm */
 "Search engine" = "מנוע חיפוש";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "הגדרות";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "שיתוף";
+
+/* vi_files.mm */
+"Show in %@" = "הצגה ב-%@";
+
+/* vi_password_ui.mm */
+"Show password" = "הצגת הסיסמה";
+
+/* vi_password_ui.mm */
+"Sign in" = "כניסה";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "תתבצע יציאה מרוב האתרים";
 
+/* vi_password_ui.mm */
+"Site" = "אתר";
+
+/* vi_password_ui.mm */
+"Site or user name" = "אתר או שם משתמש";
+
 /* vi_settings.mm */
 "Site settings" = "הגדרות אתר";
+
+/* vi_password_ui.mm */
+"Strong password" = "סיסמה חזקה";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "כרטיסיות: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "ייתכן שהשעון של המכשיר שגוי: הוא מראה %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "הקובץ שהורד פגום";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "הקבצים שהורדו נשארים במכשיר.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "גרסת המנוע היא של Chromium; גרסת ההסבה היא של Venetium עצמו.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "הקובץ כבר לא שם";
 
 /* vi_settings.mm */
 "The Home button opens it." = "לחצן דף הבית פותח אותו.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "הדף נסגר: הוא זקוק ליותר זיכרון ממה שיש";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "הסיסמאות נמצאות עכשיו ב-Venetium. כל מי שפותח את הקובץ עדיין יכול לקרוא אותן.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "שרת ה-proxy דורש שם משתמש וסיסמה.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "לא ניתן למצוא את כתובת ה-IP של השרת של %@.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "השרת דחה את ההורדה";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "שפת המערכת, אם היא קיימת ב-Venetium.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "השינויים ייכנסו לתוקף כש-Venetium יופעל מחדש.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "אין בקובץ הזה סיסמאות";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ייתכן שהסיבה לכך היא הגדרה שגויה או תוקף שמיירט את החיבור שלך.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "האתר הזה לא יכול לספק חיבור מאובטח";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "האתר הזה דורש שם משתמש וסיסמה.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "האתר הזה רוצה להשתמש במצלמה ובמיקרופון.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "האתר הזה רוצה להשתמש במיקרופון.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "כדי להציג סיסמאות שמורות";
+
+/* vi_downloads_ui.mm */
+"Try again" = "ניסיון נוסף";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "כדאי לנקות את קובצי ה-Cookie שלו: בתפריט, \"ניקוי נתוני גלישה\".";
 
 /* vi_error_page.mm */
 "Try:" = "כדאי לנסות:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "עדכון";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "לעדכן את הסיסמה של %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "עדכונים";
+
+/* vi_files.mm */
+"USB storage" = "אחסון USB";
+
+/* vi_password_ui.mm */
+"User name" = "שם משתמש";
+
+/* vi_password_ui.mm */
+"User name copied" = "שם המשתמש הועתק";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ זמין";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ בהורדה";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ מוכן להתקנה";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium לא יכול לכתוב כאן. יש לבחור תיקייה אחרת.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium בודק ב-GitHub פעם ביום. עדכון מותקן רק בהסכמתך ורק אם הוא חתום על ידי המפתח.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium נסגר באופן בלתי צפוי: הדף לא נפתח מחדש";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "פרויקט Venetium ל-Windows 10 Mobile ב-GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium מתעדכן…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "הדפדפן Venetium הוא Chromium 150 ל-Windows 10 על ARM של 32 ביט (Surface RT, Surface 2): כל ההסבה של המנוע ל-ARM32 היא עבודתו של hamed7ir. על בסיסו, ולבקשת hamed7ir, נבנה Venetium ל-Windows 10 Mobile, ו-Venetium ל-iOS נושא את שמו ואת הממשק שלו.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "פרויקט Venetium ב-GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium עודכן לגרסה %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium ייסגר לדקה או שתיים וייפתח שוב";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "שפת הממשק של Venetium, והשפה שמבוקשת מאתרים.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "חוסם המודעות של Venetium חסם את %@. האפשרות \"חסימת מודעות\" בתפריט מכבה אותו עבור אתר.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "גרסה";
 
 /* vi_settings.mm */
 "Web address" = "כתובת אינטרנט";
+
+/* vi_update_ui.mm */
+"What’s new" = "מה חדש";
+
+/* vi_files.mm */
+"Whole device" = "כל המכשיר";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "שם משתמש או סיסמה שגויים.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "יש לך את הגרסה העדכנית ביותר";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "החיבור שלך אינו פרטי";

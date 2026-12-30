@@ -292,6 +292,29 @@ UIImage* VIPressedImage() {
                });
 }
 
+UIImage* VIButtonImage(BOOL wanted, BOOL pressed) {
+  constexpr CGFloat kHeight = 32;
+  NSString* name = [NSString stringWithFormat:@"button %d %d", wanted, pressed];
+  return Drawn(
+      name, CGSizeMake(13, kHeight), UIEdgeInsetsMake(15, 6, 16, 6),
+      ^(CGContextRef context, VIPalette* palette) {
+        const CGRect box = CGRectMake(0, 0, 13, kHeight);
+        if (wanted) {
+          DrawBox(context, box, 4, VIRGB(pressed ? 0x2a5f9e : 0x3f7ec9),
+                  VIRGB(0x2a5f9e), VIRGB(pressed ? 0x2f68ac : 0x5a99e3),
+                  VIRGB(pressed ? 0x3673bb : 0x3a7ccb));
+        } else if (palette.dark) {
+          DrawBox(context, box, 4, VIRGB(0x6a6a6a), VIRGB(0x4a4a4a),
+                  VIRGB(pressed ? 0x2c2c2c : 0x505050),
+                  VIRGB(pressed ? 0x343434 : 0x3e3e3e));
+        } else {
+          DrawBox(context, box, 4, VIRGB(0xa7a7a7), VIRGB(0x8f8f8f),
+                  VIRGB(pressed ? 0xcdcdcd : 0xfdfdfd),
+                  VIRGB(pressed ? 0xd8d8d8 : 0xe6e6e6));
+        }
+      });
+}
+
 UIImage* VITileImage(BOOL empty) {
   // (It stretches in both ways: the gradient is that of a tile 60 points high
   // or higher, its middle one line of it.)

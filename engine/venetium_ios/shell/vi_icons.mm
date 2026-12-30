@@ -157,6 +157,69 @@ void Draw(VIIcon icon) {
     case VIIconRecord:
       [fills addObject:Circle(12, 12, 7)];
       break;
+    case VIIconDownload: {
+      [strokes
+          addObject:Wide(Line(CGPointMake(12, 3.5), CGPointMake(12, 13)), 3.6)];
+      CGPoint head[] = {{5.5, 9.5}, {18.5, 9.5}, {12, 16.5}};
+      UIBezierPath* tip = Polyline(head, 3);
+      [tip closePath];
+      [fills addObject:tip];
+      [strokes
+          addObject:Wide(Line(CGPointMake(5, 20.5), CGPointMake(19, 20.5)), 3)];
+      break;
+    }
+    case VIIconFile: {
+      // (A sheet with its corner folded.)
+      CGPoint sheet[] = {{14, 3}, {5.5, 3}, {5.5, 21}, {18.5, 21}, {18.5, 7.5},
+                         {14, 3}, {14, 7.5}, {18.5, 7.5}};
+      [strokes addObject:Wide(Polyline(sheet, 8), 1.8)];
+      break;
+    }
+    case VIIconFolder: {
+      CGPoint folder[] = {{3, 19}, {3, 5.5}, {9.5, 5.5}, {11.5, 8},
+                          {21, 8}, {21, 19}};
+      UIBezierPath* body = Polyline(folder, 6);
+      [body closePath];
+      [fills addObject:body];
+      [strokes addObject:Wide(body, 1.6)];
+      break;
+    }
+    case VIIconPause:
+      for (CGFloat x : {6.0, 14.0}) {
+        [fills addObject:[UIBezierPath
+                             bezierPathWithRoundedRect:CGRectMake(x, 5, 4, 14)
+                                          cornerRadius:0.7]];
+      }
+      break;
+    case VIIconGoOn: {
+      CGPoint play[] = {{7.5, 5}, {18.5, 12}, {7.5, 19}};
+      UIBezierPath* path = Polyline(play, 3);
+      [path closePath];
+      [fills addObject:path];
+      break;
+    }
+    case VIIconKey: {
+      // (Its ring, its shaft and two teeth.)
+      [strokes addObject:Wide(Circle(7.5, 12, 4), 2.6)];
+      [strokes
+          addObject:Wide(Line(CGPointMake(12, 12), CGPointMake(21, 12)), 2.6)];
+      [strokes
+          addObject:Wide(Line(CGPointMake(20.5, 12), CGPointMake(20.5, 16)),
+                         2.6)];
+      [strokes
+          addObject:Wide(Line(CGPointMake(16.5, 12), CGPointMake(16.5, 15)),
+                         2.6)];
+      break;
+    }
+    case VIIconUpdate: {
+      // (An arrow up in a ring.)
+      [strokes addObject:Wide(Circle(12, 12, 9.2), 2)];
+      [strokes
+          addObject:Wide(Line(CGPointMake(12, 17), CGPointMake(12, 9)), 2.6)];
+      CGPoint head[] = {{8, 11}, {12, 7}, {16, 11}};
+      [strokes addObject:Wide(Polyline(head, 3), 2.6)];
+      break;
+    }
     case VIIconGrid:
       for (CGFloat y : {5, 13}) {
         for (CGFloat x : {1, 9, 17}) {

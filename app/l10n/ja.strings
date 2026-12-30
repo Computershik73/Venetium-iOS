@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface's strings in Japanese (ja). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ からデータが送信されませんでした。";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ では現在このリクエストを処理できません。";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ でリダイレクトが繰り返し行われました。";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ からの応答時間が長すぎます。";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/秒";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "残り %d 時間";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "残り %d 分";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "残り %d 秒";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB で接続したコンピュータから「ダウンロード」と「USB ストレージ」内のファイルを見られます。";
+
 /* vi_settings.mm */
 "About" = "情報";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium について";
+
+/* vi_password_ui.mm */
+"Add a password" = "パスワードを追加";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "アドレスバーを下に表示";
@@ -49,13 +79,19 @@
 "Allow" = "許可";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "最近使ったタブも含む";
+"Also the recent tabs and the list of downloads" = "最近使ったタブとダウンロード一覧も含む";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "%@ とそのすべてのサブドメインを常に信頼する";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "このファイルを開いた人は誰でもパスワードを読めます。不要になったら削除してください。";
+
 /* vi_settings.mm */
 "Appearance" = "デザイン";
+
+/* vi_settings.mm */
+"Ask before downloading" = "ダウンロード前に確認";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "悪意のあるユーザーによって、%@ からパスワード、メッセージ、クレジット カードなどの情報が盗まれる可能性があります。";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "キャッシュされた画像とファイル";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "キャンセル";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "選択したフォルダに書き込めないため、ファイルは「ダウンロード」に保存されます。";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "ダウンロード先フォルダに書き込めません。「設定」で別のフォルダを選択してください。";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "証明書の例外";
+
+/* vi_update_ui.mm */
+"Check for updates" = "アップデートを確認";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "毎日アップデートを確認";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "アップデートを確認中…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "接続（Wi-Fi、VPN）を確認する";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "プロキシ、ファイアウォール、DNS を確認する";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "選択";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "すべて削除";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "履歴を削除しますか？";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "ダウンロード一覧を消去";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "最近使ったタブのリストを削除しますか？";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "閉じる";
 
 /* vi_tab_stack.mm */
 "Close all" = "すべて閉じる";
+
+/* vi_downloads.mm */
+"Connection lost" = "接続が切れました";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie とサイトデータ";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "コピー";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "リンクをコピー";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "パスワードをコピー";
+
+/* vi_password_ui.mm */
+"Copy user name" = "ユーザー名をコピー";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "フォルダを作成できませんでした";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "アップデートをダウンロードできませんでした";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "アップデートをインストールできませんでした";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub に接続できませんでした";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "パスワードを保存できませんでした";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "写真に保存できませんでした";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "ファイルを書き込めませんでした";
+
+/* vi_files.mm */
+"Create" = "作成";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "削除";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "ファイルを削除";
+
+/* vi_password_ui.mm */
+"Delete the password" = "パスワードを削除";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "削除済み";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "PC 版サイト";
 
 /* vi_settings.mm */
 "Desktop site by default" = "デフォルトで PC 版サイト";
+
+/* vi_files.mm */
+"Documents" = "書類";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "寄付（現在は CIS 諸国のみ）";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "許可しない";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "ダウンロード";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "画像をダウンロード";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "リンク先をダウンロード";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "ダウンロードを一時停止しました。Venetium を開くと再開します。";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Wi-Fi でアップデートを取得";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "ダウンロード完了: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "ダウンロード";
+
 /* vi_settings.mm */
 "Engine" = "エンジン";
 
 /* vi_settings.mm */
 "Engine switches" = "エンジンのスイッチ";
 
+/* vi_password_ui.mm */
+"Export to a file" = "ファイルに書き出す";
+
+/* vi_downloads.mm */
+"File not found on the server" = "サーバーにファイルがありません";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "パスワードを自動入力";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "ページ内検索";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "フォルダ";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "フォルダ: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "進む";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "履歴";
 
+/* vi_files.mm */
+"Home folder" = "ホームフォルダ";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "ホームページ";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "画像";
+
+/* vi_password_ui.mm */
+"Import from a file" = "ファイルから読み込む";
+
+/* vi_update_ui.mm */
+"Install" = "インストール";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ファイルが移動、編集、削除された可能性があります。";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "ログをコピーしました";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "メニュー";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "よくアクセスするページ";
+
+/* vi_password_ui.mm */
+"Never" = "保存しない";
+
+/* vi_password_ui.mm */
+"Never save for" = "保存しないサイト";
+
+/* vi_files.mm */
+"New folder" = "新規フォルダ";
+
+/* vi_password_ui.mm */
+"New password" = "新しいパスワード";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "新しいタブ";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "新しいタブ ページ";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "このファイルを開けるアプリがこのデバイスにありません";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "ブックマークはまだありません";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "ダウンロードはまだありません";
+
+/* vi_files.mm */
+"No folders here." = "フォルダがありません。";
 
 /* vi_error_page.mm */
 "No internet" = "インターネットに接続されていません";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "まだページを閲覧していません";
 
+/* vi_files.mm */
+"No suitable files here." = "適切なファイルがありません。";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "最近閉じたタブはありません";
+
+/* vi_password_ui.mm */
+"No user name" = "ユーザー名なし";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "次のウェブアドレスのウェブページは見つかりませんでした: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "まだありません。サイトにログインすると、Venetium がパスワードの保存を提案します。";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "なし。証明書エラーのページで「詳細設定」、「常に信頼する」の順にタップすると追加されます。";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "デバイスの空き容量が不足しています";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "容量不足: 必要 %1$@、空き %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "未完了";
+
+/* vi_password_ui.mm */
+"Nothing found" = "見つかりませんでした";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "パスワードの保存を提案";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "1 行に 1 つ、--enable-features=Name のように入力します。Venetium の次回起動時に読み込まれます。";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "開く";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "新しいタブで画像を開く";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "新しいタブで開く";
+
+/* vi_files.mm */
+"Open in…" = "このアプリで開く…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "新しいタブで開きました";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "次回のページ読み込みが遅くなります";
+
+/* vi_password_ui.mm */
+"Password" = "パスワード";
+
+/* vi_password_ui.mm */
+"Password copied" = "パスワードをコピーしました";
+
+/* vi_password_ui.mm */
+"Password saved" = "パスワードを保存しました";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "パスワード";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "パスワードはデバイスのキーチェーンで暗号化されます。Chrome などのブラウザから書き出した CSV ファイルを読み込めます。";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "読み込んだパスワード: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "一時停止";
+
+/* vi_downloads_ui.mm */
+"Paused" = "一時停止中";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "ポップアップをブロックしました";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "再読み込み";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "一覧からのみ削除";
+
+/* vi_downloads_ui.mm */
+"Resume" = "再開";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "再試行中…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "保存";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "画像を写真に保存";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@ のパスワードを保存しますか？";
+
+/* vi_files.mm */
+"Save to Photos" = "写真に保存";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "保存したパスワード";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "%@ に保存しました";
+
+/* vi_files.mm */
+"Saved to Photos" = "写真に保存しました";
 
 /* vi_settings.mm */
 "Search engine" = "検索エンジン";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "設定";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "共有";
+
+/* vi_files.mm */
+"Show in %@" = "%@ で表示";
+
+/* vi_password_ui.mm */
+"Show password" = "パスワードを表示";
+
+/* vi_password_ui.mm */
+"Sign in" = "ログイン";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "ほとんどのサイトからログアウトします";
 
+/* vi_password_ui.mm */
+"Site" = "サイト";
+
+/* vi_password_ui.mm */
+"Site or user name" = "サイトまたはユーザー名";
+
 /* vi_settings.mm */
 "Site settings" = "サイトの設定";
+
+/* vi_password_ui.mm */
+"Strong password" = "安全なパスワード";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "タブ: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "デバイスの時計が正しくない可能性があります（現在の表示: %@）。";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "ダウンロードしたファイルが破損しています";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "ダウンロードしたファイルはデバイスに残ります。";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "エンジンのバージョンは Chromium のもの、移植版のバージョンは Venetium 独自のものです。";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "ファイルはもうありません";
 
 /* vi_settings.mm */
 "The Home button opens it." = "ホームボタンを押すと開きます。";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "ページを閉じました：必要なメモリが足りません";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "パスワードは Venetium に取り込まれました。ファイルを開いた人は引き続き読むことができます。";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "プロキシ サーバーにはユーザー名とパスワードが必要です。";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ のサーバーの IP アドレスが見つかりませんでした。";
+
+/* vi_downloads.mm */
+"The server refused the download" = "サーバーがダウンロードを拒否しました";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "システムの言語（Venetium が対応している場合）。";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "これらの設定は Venetium の再起動後に有効になります。";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "このファイルにパスワードはありません";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "これは、設定が間違っているか、悪意のあるユーザーによって接続が妨害されていることが原因であると考えられます。";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "このサイトは安全に接続できません";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "このサイトにはユーザー名とパスワードが必要です。";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "このサイトがカメラとマイクの使用を求めています。";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "このサイトがマイクの使用を求めています。";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "保存したパスワードを表示するため";
+
+/* vi_downloads_ui.mm */
+"Try again" = "再試行";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "このサイトの Cookie を削除してみてください（メニューの「閲覧履歴データの削除」）。";
 
 /* vi_error_page.mm */
 "Try:" = "次をお試しください:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "更新";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@ のパスワードを更新しますか？";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "アップデート";
+
+/* vi_files.mm */
+"USB storage" = "USB ストレージ";
+
+/* vi_password_ui.mm */
+"User name" = "ユーザー名";
+
+/* vi_password_ui.mm */
+"User name copied" = "ユーザー名をコピーしました";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ を利用できます";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ をダウンロード中";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ をインストールできます";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "ここには書き込めません。別のフォルダを選択してください。";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium は 1 日 1 回 GitHub を確認します。アップデートは、同意があり、開発者の署名がある場合にのみインストールされます。";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium が予期せず終了しました。ページは再度開かれていません";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub の Windows 10 Mobile 版 Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium をアップデート中…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium は 32 ビット ARM 版 Windows 10（Surface RT、Surface 2）向けの Chromium 150 で、エンジンの ARM32 移植はすべて hamed7ir によるものです。Windows 10 Mobile 版 Venetium は hamed7ir の依頼によりこれをベースに作られ、iOS 版 Venetium はその名前とインターフェースを受け継いでいます。";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub の Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium を %@ に更新しました";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium は 1～2 分間終了した後、再び開きます";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium の表示言語と、ウェブサイトに要求する言語です。";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium の広告ブロッカーが %@ をブロックしました。メニューの「広告をブロック」で、サイトごとにオフにできます。";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "バージョン";
 
 /* vi_settings.mm */
 "Web address" = "ウェブアドレス";
+
+/* vi_update_ui.mm */
+"What’s new" = "新機能";
+
+/* vi_files.mm */
+"Whole device" = "デバイス全体";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "ユーザー名またはパスワードが違います。";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "最新バージョンです";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "この接続ではプライバシーが保護されません";

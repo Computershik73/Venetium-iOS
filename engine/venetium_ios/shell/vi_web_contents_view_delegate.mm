@@ -9,6 +9,9 @@
 
 #import <UIKit/UIKit.h>
 
+#include <vector>
+
+#include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/sys_string_conversions.h"
 #include "content/public/browser/context_menu_params.h"
@@ -18,8 +21,42 @@
 #include "content/shell/browser/shell_web_contents_view_delegate_creator.h"
 #include "content/shell/common/shell_switches.h"
 
+#include "content/public/browser/render_frame_host.h"
+#include "skia/ext/skia_utils_ios.h"
+#include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
+#include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/geometry/size.h"
+
 #import "venetium_ios/shell/vi_browser.h"
+#import "venetium_ios/shell/vi_downloads.h"
+#import "venetium_ios/shell/vi_files.h"
 #import "venetium_ios/shell/vi_strings.h"
+
+namespace {
+
+// A picture of a page's among the device's photos: as the engine decodes it (iOS
+// knows no WebP before 14, and no AVIF), and so in one of the kinds iOS has.
+void SaveImageToPhotos(content::WebContents* contents,
+                       const content::GlobalRenderFrameHostId& frame,
+                       const GURL& url) {
+  contents->DownloadImageInFrame(
+      frame, url, /*is_favicon=*/false, /*preferred_size=*/gfx::Size(),
+      /*max_bitmap_size=*/0, /*bypass_cache=*/false,
+      base::BindOnce([](int id, int http_status, const GURL& image_url,
+                        const std::vector<SkBitmap>& bitmaps,
+                        const std::vector<gfx::Size>& sizes) {
+        UIImage* image = nil;
+        if (!bitmaps.empty() && !bitmaps[0].drawsNothing()) {
+          CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+          image = skia::SkBitmapToUIImageWithColorSpace(bitmaps[0], 1, space);
+          CGColorSpaceRelease(space);
+        }
+        VISaveToPhotos(image);
+      }));
+}
+
+}  // namespace
 
 namespace content {
 
@@ -77,6 +114,38 @@ void ShellWebContentsViewDelegate::ShowContextMenu(
     });
     add(L(@"Copy link"), ^{
       [UIPasteboard generalPasteboard].string = address;
+    });
+    if (link.SchemeIsHTTPOrHTTPS()) {
+      add(L(@"Download link"), ^{
+        if (web_contents) {
+          venetium::StartDownload(web_contents.get(), link);
+        }
+      });
+    }
+  }
+  if (params.media_type == blink::mojom::ContextMenuDataMediaType::kImage &&
+      params.has_image_contents && params.src_url.is_valid()) {
+    const GURL image = params.src_url;
+    const base::WeakPtr<WebContents> web_contents =
+        web_contents_->GetWeakPtr();
+    const GlobalRenderFrameHostId frame = render_frame_host.GetGlobalId();
+    if (image.SchemeIsHTTPOrHTTPS()) {
+      if (!title) {
+        title = base::SysUTF8ToNSString(image.spec());
+      }
+      add(L(@"Open image in new tab"), ^{
+        [[VIBrowserController sharedController] openInNewTab:image];
+      });
+      add(L(@"Download image"), ^{
+        if (web_contents) {
+          venetium::StartDownload(web_contents.get(), image);
+        }
+      });
+    }
+    add(L(@"Save image to Photos"), ^{
+      if (web_contents) {
+        SaveImageToPhotos(web_contents.get(), frame, image);
+      }
     });
   }
   if (!params.selection_text.empty()) {

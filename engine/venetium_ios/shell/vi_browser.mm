@@ -37,6 +37,7 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_player_id.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -74,11 +75,14 @@
 #include "url/gurl.h"
 #include "url/scheme_host_port.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
+#import "venetium_ios/shell/vi_downloads.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_info_bar.h"
 #import "venetium_ios/shell/vi_look.h"
 #import "venetium_ios/shell/vi_site_icons.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
+#import "venetium_ios/shell/vi_update.h"
 
 namespace {
 
@@ -654,6 +658,8 @@ class TabObserver : public content::WebContentsObserver {
 @synthesize secure = _secure;
 @synthesize badCertificate = _badCertificate;
 @synthesize capturing = _capturing;
+@synthesize openedByPage = _openedByPage;
+@synthesize opener = _opener;
 @synthesize progress = _progress;
 @synthesize lastShown = _lastShown;
 
@@ -812,6 +818,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   VITabStack* _stack;
   UIView* _notice;
   UILabel* _noticeText;
+  // The last one is in front.
+  NSMutableArray* _infoBars;
 
   BOOL _editing;
   BOOL _finding;
@@ -861,6 +869,7 @@ CGFloat VIStatusBarInset(UIView* view) {
 - (instancetype)init {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _tabs = [NSMutableArray array];
+    _infoBars = [NSMutableArray array];
     _toolbarShown = 1;
     _toolbarAsked = NAN;
     [self updateControlsHeights];
@@ -1142,6 +1151,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   _notice.backgroundColor =
       palette.dark ? [UIColor colorWithWhite:0.22 alpha:0.96]
                    : [UIColor colorWithWhite:0.2 alpha:0.94];
+  for (VIInfoBar* bar in _infoBars) {
+    [bar paint];
+  }
   [_ntp reload];
   [_stack reload];
   [_tabStrip reload];
@@ -1271,6 +1283,11 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (bottom && _toolbarShown > 0 && !_fullscreen) {
     noticeBottom = MIN(noticeBottom, height - kVIToolbarHeight);
   }
+  [self layoutInfoBar];
+  VIInfoBar* bar = [_infoBars lastObject];
+  if (bar && !bar.hidden) {
+    noticeBottom = MIN(noticeBottom, CGRectGetMinY(bar.frame));
+  }
   _notice.frame = CGRectMake(floor((width - noticeWidth) / 2),
                              noticeBottom - 64, noticeWidth, 48);
   _noticeText.frame = CGRectInset(_notice.bounds, 16, 4);
@@ -1300,6 +1317,81 @@ CGFloat VIStatusBarInset(UIView* view) {
                                 toolbarTop + _toolbar.bounds.size.height / 2);
   _content.center = CGPointMake(CGRectGetMidX(bounds),
                                 contentTop + _content.bounds.size.height / 2);
+  if (_infoBars.count) {
+    [self layoutInfoBar];
+  }
+}
+
+// Over the page's bottom: on the keyboard, or on a toolbar that is at the bottom
+// (and goes down with it). Not while one types an address or looks for words.
+- (void)layoutInfoBar {
+  VIInfoBar* bar = [_infoBars lastObject];
+  if (!bar) {
+    return;
+  }
+  const CGSize size = self.view.bounds.size;
+  const CGFloat height = [bar heightForWidth:size.width];
+  CGFloat end = size.height - _keyboardHeight;
+  if ([VIStore sharedStore].toolbarAtBottom) {
+    end = MIN(end, size.height - kVIToolbarHeight * _toolbarShown);
+  }
+  // (A phone on its side has no room for it beside the keyboard.)
+  const BOOL room = !_keyboardHeight || end - height > size.height * 0.3;
+  const BOOL shown = room && !_fullscreen && !_editing && !_finding;
+  for (VIInfoBar* one in _infoBars) {
+    one.hidden = !shown || one != bar;
+  }
+  const CGRect frame = CGRectMake(0, end - height, size.width, height);
+  if (!CGRectEqualToRect(bar.frame, frame)) {
+    bar.frame = frame;
+  }
+}
+
+- (void)showInfoBar:(VIInfoBar*)bar {
+  if ([_infoBars lastObject] == bar) {
+    [self layoutInfoBar];
+    return;
+  }
+  [_infoBars removeObject:bar];
+  [_infoBars addObject:bar];
+  [self.view insertSubview:bar aboveSubview:_content];
+  bar.transform = CGAffineTransformIdentity;
+  [self layout];
+  if (!bar.hidden) {
+    // (Up from below.)
+    const CGPoint center = bar.center;
+    bar.center = CGPointMake(center.x, center.y + bar.bounds.size.height);
+    [UIView animateWithDuration:0.2
+                     animations:^{
+                       bar.center = center;
+                     }];
+  }
+}
+
+- (void)hideInfoBar:(VIInfoBar*)bar {
+  if (![_infoBars containsObject:bar]) {
+    return;
+  }
+  const BOOL shown = [_infoBars lastObject] == bar && !bar.hidden;
+  [_infoBars removeObject:bar];
+  [self layout];
+  if (!shown) {
+    [bar removeFromSuperview];
+    return;
+  }
+  [UIView animateWithDuration:0.2
+      animations:^{
+        bar.center = CGPointMake(bar.center.x,
+                                 bar.center.y + bar.bounds.size.height);
+        bar.alpha = 0;
+      }
+      completion:^(BOOL) {
+        // (Shown again meanwhile.)
+        if (![self->_infoBars containsObject:bar]) {
+          [bar removeFromSuperview];
+        }
+        bar.alpha = 1;
+      }];
 }
 
 // The buttons Chrome for iOS had on an iPad and on a phone, and the address
@@ -1888,6 +1980,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   BOOL popup = !tab;
   if (popup) {
     tab = [[VITab alloc] init];
+    tab.openedByPage = YES;
+    tab.opener = _selected;
     NSUInteger at = _selected ? [_tabs indexOfObject:_selected] + 1 : 0;
     [_tabs insertObject:tab atIndex:MIN(at, _tabs.count)];
   }
@@ -1926,6 +2020,28 @@ CGFloat VIStatusBarInset(UIView* view) {
       [self closeTab:tab];
     }
   });
+}
+
+- (void)leaveEmptyPageOfShell:(content::Shell*)shell {
+  VITab* tab = [self tabForShell:shell];
+  if (!tab || tab.ntp) {
+    return;
+  }
+  VITab* opener = tab.opener;
+  if (tab.openedByPage && opener && [_tabs containsObject:opener]) {
+    const BOOL shown = tab == _selected;
+    // (Not one of the tabs closed lately.)
+    tab.url = @"";
+    if (shown) {
+      [self selectTab:opener];
+    }
+    [self closeTab:tab];
+    return;
+  }
+  tab.ntp = YES;
+  if (tab == _selected) {
+    [self showSelected];
+  }
 }
 
 - (void)attachContentsOfShell:(content::Shell*)shell {
@@ -2251,6 +2367,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   // Venetium could not be started at all. After such a run the tabs are
   // all there, and an empty one is in front.
   const BOOL endedAtStart = [store lastRunEndedAtStart];
+  // (The downloads ask the same: those of the last run go on.)
+  [VIDownloads sharedDownloads];
   [store beginStart];
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC),
                  dispatch_get_main_queue(), ^{
@@ -2293,6 +2411,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     _pendingURL = GURL();
     [self navigateToURL:url];
   }
+  [[VIUpdate sharedUpdate] start];
 }
 
 - (void)saveTabsNow {
@@ -3113,6 +3232,10 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self present:VILog(self)];
 }
 
+- (void)showDownloads {
+  [self present:VIDownloadsListOf(self)];
+}
+
 // A list's page in a new tab ("Recent tabs" reopens a tab so).
 - (void)openRecentTab:(NSString*)url {
   [[VIStore sharedStore] removeRecentlyClosed:url];
@@ -3206,6 +3329,8 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (history) {
     [[VIStore sharedStore] clearHistory];
     [[VIStore sharedStore] clearRecentlyClosed];
+    // (The files stay.)
+    [[VIDownloads sharedDownloads] removeDone];
     [[VISiteIcons sharedIcons] clear];
     [_ntp reload];
   }
@@ -3303,6 +3428,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     @"cleardata" : @"showClearBrowsingData",
     @"about" : @"showAbout",
     @"log" : @"showLog",
+    @"downloads" : @"showDownloads",
   };
   if ([name isEqualToString:@"close"]) {
     [self closeTab:_selected];
@@ -3313,6 +3439,20 @@ CGFloat VIStatusBarInset(UIView* view) {
       self->_address.text = [name substringFromIndex:5];
       [self addressTyped];
     });
+  } else if ([name hasPrefix:@"bar:"]) {
+    // (As a tap on a button of the bar at the page's bottom, or on its cross.)
+    VIInfoBar* bar = [_infoBars lastObject];
+    NSString* which = [name substringFromIndex:4];
+    if ([which isEqualToString:@"close"]) {
+      void (^closed)(void) = bar.closed;
+      [self hideInfoBar:bar];
+      if (closed) {
+        closed();
+      }
+    } else if (bar.tapped &&
+               which.integerValue < static_cast<NSInteger>(bar.buttons.count)) {
+      bar.tapped(which.integerValue);
+    }
   } else if ([name hasPrefix:@"judge:"]) {
     // (What the address bar would make of a text, into the log.)
     NSString* text = [name substringFromIndex:6];
@@ -3499,6 +3639,16 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self saveTabsNow];
   if (_selected.shell) {
     _selected.shell->web_contents()->WasHidden();
+  }
+  // (The engine pauses what plays when it hears that the app is suspended: with a
+  // download going on in the background it does not hear that yet.)
+  for (VITab* tab in _tabs) {
+    content::MediaSession* session =
+        tab.shell ? content::MediaSession::GetIfExists(tab.shell->web_contents())
+                  : nullptr;
+    if (session) {
+      session->Suspend(content::MediaSession::SuspendType::kSystem);
+    }
   }
   _leftAt = CFAbsoluteTimeGetCurrent();
   [self writeWhatSitesKeep];

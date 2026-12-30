@@ -3,6 +3,7 @@
 #import "venetium_ios/shell/vi_store.h"
 
 #include <stdlib.h>
+#include <unistd.h>
 
 #include <iterator>
 
@@ -28,6 +29,13 @@ NSString* const kJavaScriptOffKey = @"VIJavaScriptOff";
 NSString* const kImagesOffKey = @"VIImagesOff";
 NSString* const kPopupsAllowedKey = @"VIPopupsAllowed";
 NSString* const kHiddenTilesKey = @"VIHiddenTiles";
+NSString* const kDownloadFolderKey = @"VIDownloadFolder";
+NSString* const kDownloadsNotAskedKey = @"VIDownloadsNotAsked";
+NSString* const kPasswordsNotOfferedKey = @"VIPasswordsNotOffered";
+NSString* const kPasswordsNotFilledKey = @"VIPasswordsNotFilled";
+NSString* const kSitesWithoutPasswordsKey = @"VISitesWithoutPasswords";
+NSString* const kNoLookForUpdatesKey = @"VINoLookForUpdates";
+NSString* const kUpdatesNotFetchedKey = @"VIUpdatesNotFetched";
 
 struct SearchEngine {
   NSString* name;
@@ -53,6 +61,14 @@ NSString* DocumentsDirectory() {
 
 NSString* DocumentPath(NSString* name) {
   return [DocumentsDirectory() stringByAppendingPathComponent:name];
+}
+
+BOOL Flag(NSString* key) {
+  return [[NSUserDefaults standardUserDefaults] boolForKey:key];
+}
+
+void SetFlag(NSString* key, BOOL value) {
+  [[NSUserDefaults standardUserDefaults] setBool:value forKey:key];
 }
 
 NSArray* PagesFromPlist(NSString* name) {
@@ -386,6 +402,94 @@ NSString* HostOf(NSString* url) {
 - (void)setBlockPopups:(BOOL)blockPopups {
   [[NSUserDefaults standardUserDefaults] setBool:!blockPopups
                                           forKey:kPopupsAllowedKey];
+}
+
+// (/var/mobile/Media is what a computer sees of a device over USB, and its
+// Downloads is there on every iOS. An app of its own, not in /Applications, may
+// write among its documents only.)
++ (NSString*)defaultDownloadFolder {
+  static NSString* const kMedia = @"/var/mobile/Media";
+  static const BOOL everywhere = access(kMedia.fileSystemRepresentation,
+                                        W_OK) == 0;
+  return everywhere ? [kMedia stringByAppendingPathComponent:@"Downloads"]
+                    : DocumentPath(@"Downloads");
+}
+
+- (NSString*)downloadFolder {
+  NSString* folder =
+      [[NSUserDefaults standardUserDefaults] stringForKey:kDownloadFolderKey];
+  return folder.length ? folder : [VIStore defaultDownloadFolder];
+}
+
+- (void)setDownloadFolder:(NSString*)downloadFolder {
+  if ([downloadFolder isEqualToString:[VIStore defaultDownloadFolder]]) {
+    downloadFolder = nil;
+  }
+  [[NSUserDefaults standardUserDefaults] setObject:downloadFolder
+                                            forKey:kDownloadFolderKey];
+}
+
+- (BOOL)asksBeforeDownload {
+  return !Flag(kDownloadsNotAskedKey);
+}
+
+- (void)setAsksBeforeDownload:(BOOL)asksBeforeDownload {
+  SetFlag(kDownloadsNotAskedKey, !asksBeforeDownload);
+}
+
+- (BOOL)offersToSavePasswords {
+  return !Flag(kPasswordsNotOfferedKey);
+}
+
+- (void)setOffersToSavePasswords:(BOOL)offersToSavePasswords {
+  SetFlag(kPasswordsNotOfferedKey, !offersToSavePasswords);
+}
+
+- (BOOL)fillsInPasswords {
+  return !Flag(kPasswordsNotFilledKey);
+}
+
+- (void)setFillsInPasswords:(BOOL)fillsInPasswords {
+  SetFlag(kPasswordsNotFilledKey, !fillsInPasswords);
+}
+
+- (NSArray*)sitesWithoutPasswords {
+  return [[NSUserDefaults standardUserDefaults]
+             arrayForKey:kSitesWithoutPasswordsKey]
+             ?: @[];
+}
+
+- (void)setSavesPasswords:(BOOL)saves forSite:(NSString*)site {
+  if (!site.length) {
+    return;
+  }
+  NSMutableArray* sites = [[self sitesWithoutPasswords] mutableCopy];
+  [sites removeObject:site];
+  if (!saves) {
+    [sites addObject:site];
+  }
+  [[NSUserDefaults standardUserDefaults] setObject:sites
+                                            forKey:kSitesWithoutPasswordsKey];
+}
+
+- (BOOL)looksForUpdates {
+  return !Flag(kNoLookForUpdatesKey);
+}
+
+- (void)setLooksForUpdates:(BOOL)looksForUpdates {
+  SetFlag(kNoLookForUpdatesKey, !looksForUpdates);
+}
+
+- (BOOL)fetchesUpdates {
+  return !Flag(kUpdatesNotFetchedKey);
+}
+
+- (void)setFetchesUpdates:(BOOL)fetchesUpdates {
+  SetFlag(kUpdatesNotFetchedKey, !fetchesUpdates);
+}
+
++ (NSString*)pathOfFile:(NSString*)name {
+  return DocumentPath(name);
 }
 
 - (NSString*)logPath {

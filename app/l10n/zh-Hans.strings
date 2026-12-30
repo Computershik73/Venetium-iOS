@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface's strings in Simplified Chinese (zh-Hans). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ 未发送任何数据。";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ 目前无法处理此请求。";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ 将您重定向的次数过多。";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ 的响应时间过长。";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/秒";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "还剩 %d 小时";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "还剩 %d 分钟";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "还剩 %d 秒";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "通过 USB 连接的电脑可以看到“下载内容”和“USB 存储空间”中的文件。";
+
 /* vi_settings.mm */
 "About" = "关于";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "关于 Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "添加密码";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "地址栏置于底部";
@@ -49,13 +79,19 @@
 "Allow" = "允许";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "包括最近用过的标签页";
+"Also the recent tabs and the list of downloads" = "包括最近用过的标签页和下载内容列表";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "始终信任 %@ 及其所有子域名";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "任何打开此文件的人都能读取您的密码。不再需要时请将其删除。";
+
 /* vi_settings.mm */
 "Appearance" = "外观";
+
+/* vi_settings.mm */
+"Ask before downloading" = "下载前询问";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "攻击者可能会试图从 %@ 窃取您的信息（例如：密码、通讯内容或信用卡信息）。";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "缓存的图片和文件";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "取消";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "无法写入所选文件夹，因此文件将保存到“下载内容”。";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "无法写入下载文件夹。请在“设置”中选择其他文件夹。";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "证书例外";
+
+/* vi_update_ui.mm */
+"Check for updates" = "检查更新";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "每天检查更新";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "正在检查更新…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "检查网络连接（Wi-Fi、VPN）";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "检查代理服务器、防火墙和 DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "选择";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "清除";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "要清除历史记录吗？";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "清除下载内容列表";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "要清除最近用过的标签页列表吗？";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "关闭";
 
 /* vi_tab_stack.mm */
 "Close all" = "全部关闭";
+
+/* vi_downloads.mm */
+"Connection lost" = "连接中断";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie 和网站数据";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "复制";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "复制链接";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "复制密码";
+
+/* vi_password_ui.mm */
+"Copy user name" = "复制用户名";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "无法创建文件夹";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "无法下载更新";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "无法安装更新";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "无法连接到 GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "无法保存密码";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "无法保存到“照片”";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "无法写入文件";
+
+/* vi_files.mm */
+"Create" = "创建";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "删除";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "删除文件";
+
+/* vi_password_ui.mm */
+"Delete the password" = "删除密码";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "已删除";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "桌面版网站";
 
 /* vi_settings.mm */
 "Desktop site by default" = "默认使用桌面版网站";
+
+/* vi_files.mm */
+"Documents" = "文稿";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "捐助（目前仅限独联体）";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "不允许";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "下载";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "下载图片";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "下载链接";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "下载已暂停。打开 Venetium 后将继续下载。";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "通过 Wi-Fi 下载更新";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "已下载：%@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "下载内容";
+
 /* vi_settings.mm */
 "Engine" = "引擎";
 
 /* vi_settings.mm */
 "Engine switches" = "引擎启动参数";
 
+/* vi_password_ui.mm */
+"Export to a file" = "导出到文件";
+
+/* vi_downloads.mm */
+"File not found on the server" = "服务器上找不到该文件";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "自动填充密码";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "在网页上查找";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "文件夹";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "文件夹：%@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "前进";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "历史记录";
 
+/* vi_files.mm */
+"Home folder" = "主文件夹";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "主页";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "图片";
+
+/* vi_password_ui.mm */
+"Import from a file" = "从文件导入";
+
+/* vi_update_ui.mm */
+"Install" = "安装";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "该文件可能已被移动、编辑或删除。";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "已复制日志";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "菜单";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "常去网站";
+
+/* vi_password_ui.mm */
+"Never" = "一律不";
+
+/* vi_password_ui.mm */
+"Never save for" = "一律不保存";
+
+/* vi_files.mm */
+"New folder" = "新建文件夹";
+
+/* vi_password_ui.mm */
+"New password" = "新密码";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "新标签页";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "新标签页";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "此设备上没有可打开该文件的应用";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "还没有书签";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "还没有下载内容";
+
+/* vi_files.mm */
+"No folders here." = "这里没有文件夹。";
 
 /* vi_error_page.mm */
 "No internet" = "未连接到互联网";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "尚未访问任何网页";
 
+/* vi_files.mm */
+"No suitable files here." = "这里没有合适的文件。";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "最近没有关闭过标签页";
+
+/* vi_password_ui.mm */
+"No user name" = "无用户名";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "找不到与以下网址对应的网页：%@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "尚无密码。当您登录网站时，Venetium 会提议保存密码。";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "无。在证书错误页面上依次点按“高级”和“始终信任”即可添加。";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "设备空间不足";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "空间不足：需要 %1$@，可用 %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "未完成";
+
+/* vi_password_ui.mm */
+"Nothing found" = "未找到任何内容";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "提示保存密码";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "每行一个参数，例如 --enable-features=Name。Venetium 会在下次启动时读取这些参数。";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "打开";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "在新标签页中打开图片";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "在新标签页中打开";
+
+/* vi_files.mm */
+"Open in…" = "打开方式…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "已在新标签页中打开";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "下次加载网页时速度会变慢";
+
+/* vi_password_ui.mm */
+"Password" = "密码";
+
+/* vi_password_ui.mm */
+"Password copied" = "已复制密码";
+
+/* vi_password_ui.mm */
+"Password saved" = "密码已保存";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "密码";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "密码经加密后存储在设备的钥匙串中。您可以导入从 Chrome 或其他浏览器导出的 CSV 文件。";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "已导入密码：%d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "暂停";
+
+/* vi_downloads_ui.mm */
+"Paused" = "已暂停";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "已拦截弹出式窗口";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "重新加载";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "仅从列表中移除";
+
+/* vi_downloads_ui.mm */
+"Resume" = "继续";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "正在重试…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "保存";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "将图片存储到“照片”";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "要保存 %@ 的密码吗？";
+
+/* vi_files.mm */
+"Save to Photos" = "存储到“照片”";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "已保存的密码";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "已保存到 %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "已存储到“照片”";
 
 /* vi_settings.mm */
 "Search engine" = "搜索引擎";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "设置";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "分享";
+
+/* vi_files.mm */
+"Show in %@" = "在 %@ 中显示";
+
+/* vi_password_ui.mm */
+"Show password" = "显示密码";
+
+/* vi_password_ui.mm */
+"Sign in" = "登录";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "将从大多数网站退出登录";
 
+/* vi_password_ui.mm */
+"Site" = "网站";
+
+/* vi_password_ui.mm */
+"Site or user name" = "网站或用户名";
+
 /* vi_settings.mm */
 "Site settings" = "网站设置";
+
+/* vi_password_ui.mm */
+"Strong password" = "安全强度高的密码";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "标签页：%lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "设备的时钟可能有误：当前显示为 %@。";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "下载的文件已损坏";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "已下载的文件会保留在设备上。";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "引擎版本即 Chromium 的版本；移植版本则是 Venetium 自己的版本。";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "该文件已不存在";
 
 /* vi_settings.mm */
 "The Home button opens it." = "点按主页按钮即可打开此网页。";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "页面已关闭：它需要的内存超过可用内存";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "密码现已存入 Venetium。但打开该文件的任何人仍可读取这些密码。";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "代理服务器要求提供用户名和密码。";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "找不到 %@ 的服务器 IP 地址。";
+
+/* vi_downloads.mm */
+"The server refused the download" = "服务器拒绝了下载请求";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "系统语言（如果 Venetium 支持该语言）。";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "这些设置将在 Venetium 重新启动后生效。";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "此文件不含任何密码";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "出现此问题的原因可能是配置有误或您的连接被拦截了。";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "此网站无法提供安全连接";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "此网站要求提供用户名和密码。";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "此网站想要使用摄像头和麦克风。";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "此网站想要使用麦克风。";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "用于显示已保存的密码";
+
+/* vi_downloads_ui.mm */
+"Try again" = "重试";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "请尝试清除此网站的 Cookie：打开菜单，选择“清除浏览数据”。";
 
 /* vi_error_page.mm */
 "Try:" = "请试试以下办法：";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "更新";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "要更新 %@ 的密码吗？";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "更新";
+
+/* vi_files.mm */
+"USB storage" = "USB 存储空间";
+
+/* vi_password_ui.mm */
+"User name" = "用户名";
+
+/* vi_password_ui.mm */
+"User name copied" = "已复制用户名";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ 现已推出";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "正在下载 Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ 已可安装";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium 无法写入此处。请选择其他文件夹。";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium 每天检查一次 GitHub。只有经您同意且带有开发者签名的更新才会安装。";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium 意外关闭：未重新打开该页面";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub 上的 Windows 10 Mobile 版 Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium 正在更新…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium 是适用于 32 位 ARM 版 Windows 10（Surface RT、Surface 2）的 Chromium 150：该引擎的整个 ARM32 移植均由 hamed7ir 完成。Windows 10 Mobile 版 Venetium 应 hamed7ir 的要求以此为基础构建，iOS 版 Venetium 则沿用了它的名称和界面。";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub 上的 Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium 已更新到 %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium 将关闭一两分钟，然后重新打开";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium 界面所用的语言，也是向网站请求的语言。";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium 的广告拦截器拦截了 %@。您可通过菜单中的“拦截广告”为某个网站关闭拦截功能。";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "版本";
 
 /* vi_settings.mm */
 "Web address" = "网址";
+
+/* vi_update_ui.mm */
+"What’s new" = "新变化";
+
+/* vi_files.mm */
+"Whole device" = "整个设备";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "用户名或密码错误。";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "您使用的是最新版本";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "您的连接不是私密连接";

@@ -13,7 +13,7 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.20, has run on these two devices only, for short tests: how it
+> 150.7871.222.23, has run on the iPhone 4 only, for an evening of tests: how it
 > does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -23,13 +23,33 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
   iPad's tabs over the toolbar, a phone's as a stack of cards; an address bar
   that takes addresses and words to search for, with suggestions; a new tab
   page with the sites visited most, their icons and pictures; and the menu: new
-  tab, bookmarks, recent tabs, history, share, find in page, desktop site,
-  block ads, clear browsing data, settings, About.
+  tab, bookmarks, recent tabs, history, downloads, share, find in page, desktop
+  site, block ads, clear browsing data, settings, About.
 - **Settings**: the address bar at the bottom, the toolbar hidden while a
   page scrolls down, a black theme, the search engine, the home page and new
   tab page, page zoom, desktop site by default, JavaScript, images, pop-ups,
   certificate exceptions, the JavaScript JIT and hardware graphics, engine
   switches, and the log.
+- **Downloads**: a file is asked about before anything of it is fetched, then
+  goes to the folder chosen in Settings → *Downloads* (`Downloads` at first;
+  any folder of the device). Pause, go on, try again; a connection that breaks
+  is taken up where it broke, also after a restart of the browser, and a
+  download goes on while another app is in front. The list (menu →
+  *Downloads*) opens pictures, documents, music and films, gives a file to
+  another app, saves it to Photos, shows it in Filza or iFile. The menu of a
+  link or a picture has *Download*, too.
+- **Passwords**: a sign-in that worked is offered to be kept, in iOS's own
+  keychain, and filled in the next time, only on the very site it was kept for.
+  Settings → *Passwords* lists them (behind Touch ID from iOS 8 on, or the
+  device's passcode from iOS 9 on; earlier ones have no such question, so whoever
+  has the unlocked device can look), and takes them over from Chrome, Edge,
+  Yandex Browser or Firefox as a CSV file. There is a key over the keyboard with what fits the page, and
+  with a new strong password for a page that asks for one.
+- **Updates**: Venetium looks at this repository's
+  [releases](https://github.com/Computershik73/Venetium-iOS/releases) once a
+  day, fetches a newer one over Wi-Fi and, at a tap, installs it and opens
+  again. Only a package that is signed with this project's key is installed.
+  Both can be turned off in Settings → *Updates*.
 - **30 interface languages**, the system's or one chosen; pages are asked
   for the same language (Accept-Language).
 - **A built-in ad and tracker blocker** (Venetium's): EasyList and
@@ -43,6 +63,9 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
   (PowerVR SGX).
 - **Video**: H.264 on the hardware decoder (VideoToolbox, iOS 6 and later),
   FFmpeg with its ARM NEON code for the rest (H.264, AAC, MP3).
+- **Calls**: the camera and the microphone for sites that ask for them (WebRTC,
+  VP8 and Opus), each site with your consent. New with .22, and not yet tried
+  with a camera on a device.
 - **JavaScript JIT**: V8's compilers on a jailbroken device. Venetium checks
   at the start how the kernel runs code a process writes: anywhere (code
   pages writable and executable at once, the jailbreaks of iOS 5 to 7),
@@ -70,9 +93,12 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.20_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.23_iphoneos-arm.deb
 su mobile -c uicache
 ```
+
+**Later versions** come by themselves (150.7871.222.23 and later): see
+*Updates* above. From an older one, once more by hand or by Cydia.
 
 It is a `.deb` and not an `.ipa` for two reasons: an app's sandbox denies
 VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs the
@@ -86,13 +112,13 @@ As venetium-w10m's: Chromium's numbers, then Venetium's build.
 major, build and patch numbers; the minor is always 0). Venetium's own
 builds on the same Chromium change only the last number; what each one
 changes is told with its [release](https://github.com/Computershik73/Venetium-iOS/releases).
-(.2 to .9 were test builds.)
+(.2 to .9 were test builds, and .21 and .22.)
 
 ## Tested devices
 
 | Device | iOS | RAM | State |
 |---|---|---|---|
-| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another |
+| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another; with .23 downloads, passwords and an update of itself |
 | iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .19 YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second; with .20 nine heavy sites one after another, and half an hour of YouTube in 1080p |
 | iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
 | iPhone 4S | 7.1.2 | 512 MB | a user's, with .13: YouTube as on a tablet, 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 changes for these is not tried there yet |
@@ -195,13 +221,15 @@ was found.
 ```
 engine/venetium_ios/   the engine: //venetium_ios in the Chromium tree
   shell/               the browser: UIKit interface, settings, platform glue
+  installer/           the program that installs an update, as root
   compat/              what iOS 5 lacks, defined in the engine
   probe/               vi_probe: base on the device
 patches/ios/           what is applied to Chromium 150.0.7871.222, in order
 args/                  the GN arguments, per architecture
 app/                   theos: the bundle, its translations and icons, the .deb
 tools/                 the build, step by step (build-all.sh runs them all);
-                       idevice.py: a device over USB (install, logs, SSH)
+                       idevice.py: a device over USB (install, logs, SSH);
+                       sign-update.py: a package signed, for the updates
 docs/                  PORTING-IOS.md: how and why; SPEED.md: what made it fast
 ```
 

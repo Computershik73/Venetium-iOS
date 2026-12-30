@@ -38,8 +38,10 @@
 #include "url/gurl.h"
 #import "venetium_ios/shell/vi_browser.h"
 #include "venetium_ios/shell/vi_crash_log.h"
+#import "venetium_ios/shell/vi_downloads.h"
 #include "venetium_ios/shell/vi_memory_report.h"
 #import "venetium_ios/shell/vi_store.h"
+#import "venetium_ios/shell/vi_update.h"
 
 static int g_argc = 0;
 static const char** g_argv = nullptr;
@@ -172,12 +174,31 @@ static int ResidentMB() {
   LOG(WARNING) << "vi: the app goes to the background";
   VISetInFront(false);
   [[VIBrowserController sharedController] didEnterBackground];
+  VIDownloads* downloads = [VIDownloads sharedDownloads];
+  [downloads didEnterBackground];
   if ([NSProcessInfo processInfo].physicalMemory <= 384ull * 1024 * 1024) {
-    LOG(WARNING) << "vi: 256 MB: the app ends in the background";
     [[VIBrowserController sharedController] waitUntilWritten];
-    _exit(0);
+    // (At once, or when no download comes in any more, or may.)
+    [downloads whenIdle:^{
+      if ([UIApplication sharedApplication].applicationState ==
+          UIApplicationStateBackground) {
+        LOG(WARNING) << "vi: 256 MB: the app ends in the background";
+        _exit(0);
+      }
+    }];
   }
   [self giveMemoryBack:application];
+  // (What giveMemoryBack does with a GPU thread that is still at work.)
+  if ([downloads isBusy]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      if ([UIApplication sharedApplication].applicationState ==
+              UIApplicationStateBackground &&
+          !content::MayRunInBackground()) {
+        LOG(WARNING) << "vi: the GPU thread is busy: the downloads are held";
+        [downloads stopInBackground];
+      }
+    });
+  }
 }
 
 // When memory runs short, iOS ends the apps in the background that hold the
@@ -257,6 +278,7 @@ static int ResidentMB() {
   LOG(WARNING) << "vi: iOS closes the app";
   VISetInFront(false);
   [[VIBrowserController sharedController] didEnterBackground];
+  [[VIDownloads sharedDownloads] stopInBackground];
   [[VIBrowserController sharedController] waitUntilWritten];
   _exit(0);
 }
@@ -280,6 +302,8 @@ static int ResidentMB() {
     VISayMemoryPressure();
   }
   [[VIBrowserController sharedController] didBecomeActive];
+  [[VIDownloads sharedDownloads] didBecomeActive];
+  [[VIUpdate sharedUpdate] didBecomeActive];
 }
 
 @end

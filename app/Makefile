@@ -23,12 +23,17 @@ include $(THEOS)/makefiles/common.mk
 include $(THEOS_MAKE_PATH)/null.mk
 
 APP_DIR = $(THEOS_STAGING_DIR)/Applications/Venetium.app
+# What installs a newer version, as root (engine/venetium_ios/installer): not in
+# the bundle, which a jailbreak may keep on the user's partition, where no program
+# becomes root.
+HELPER_DIR = $(THEOS_STAGING_DIR)/usr/libexec/venetium
 
 # The engine and what it reads at start: its resources (content_shell.pak:
 # Blink's, the network error pages', the interface's strings) and ICU's data.
 after-stage::
-	@mkdir -p "$(APP_DIR)"
+	@mkdir -p "$(APP_DIR)" "$(HELPER_DIR)"
 	@cp "$(VI_OUT)/Venetium" "$(APP_DIR)/Venetium"
+	@cp "$(VI_OUT)/anywhere/vi_install" "$(HELPER_DIR)/vi_install"
 	@cp "$(VI_OUT)/content_shell.pak" "$(APP_DIR)/"
 	@cp "$(VI_OUT)/icudtl.dat" "$(APP_DIR)/"
 	@for f in snapshot_blob.bin; do \
@@ -55,6 +60,12 @@ after-stage::
 	@find "$(THEOS_STAGING_DIR)" -type d -exec chmod 755 {} +
 	@find "$(THEOS_STAGING_DIR)" -type f -exec chmod 644 {} +
 	@chmod 755 "$(APP_DIR)/Venetium"
+	@"$(THEOS)/toolchain/linux/iphone/bin/ldid" -Cadhoc \
+	   -Iru.computershik.venetium.install -Sinstaller.plist \
+	   "$(HELPER_DIR)/vi_install"
+# (Setuid; the package's files are root's, dpkg-deb's --root-owner-group or
+# fakeroot, and postinst says so again.)
+	@chmod 4755 "$(HELPER_DIR)/vi_install"
 # The signature: both digests (SHA-1 for iOS 5 to 10, SHA-256 from 11), an
 # ad hoc one under the bundle's own name, with the entitlements a jailbroken
 # device's JIT needs (dynamic-codesigning).

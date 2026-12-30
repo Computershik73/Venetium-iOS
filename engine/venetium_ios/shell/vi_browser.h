@@ -25,8 +25,11 @@
 class GURL;
 
 namespace content {
+class BrowserContext;
 class Shell;
 }
+
+@class VIInfoBar;
 
 // What the tab switcher and the menu show of a tab.
 @interface VITab : NSObject
@@ -50,6 +53,9 @@ class Shell;
 @property(nonatomic, assign) BOOL capturing;
 // The page's last video to say its size is wider than it is high.
 @property(nonatomic, assign) BOOL wideVideo;
+// A page opened it as a window, and the tab that page was in.
+@property(nonatomic, assign) BOOL openedByPage;
+@property(nonatomic, weak) VITab* opener;
 @property(nonatomic, assign) double progress;
 @property(nonatomic, assign) NSTimeInterval lastShown;
 - (NSString*)displayTitle;
@@ -84,6 +90,12 @@ class Shell;
 - (void)findReplyForShell:(content::Shell*)shell
                   matches:(int)matches
                    active:(int)active;
+// What was to be its first page is a download: the tab goes, if it was opened for
+// that, or has the new tab page again.
+- (void)leaveEmptyPageOfShell:(content::Shell*)shell;
+
+// The engine's profile: null before its first window is there.
+- (content::BrowserContext*)browserContext;
 
 // --- From the app (vi_application.mm) and the page's context menu -----------
 
@@ -147,6 +159,7 @@ class Shell;
 - (void)showClearBrowsingData;
 - (void)showAbout;
 - (void)showLog;
+- (void)showDownloads;
 // A page of "Recent tabs" in a new tab, which is selected.
 - (void)openRecentTab:(NSString*)url;
 // An address (or a search) in a new tab, which is selected (the links of
@@ -167,11 +180,18 @@ class Shell;
 - (void)clearHistory:(BOOL)history siteData:(BOOL)siteData cache:(BOOL)cache;
 // A short notice at the bottom (as a snackbar).
 - (void)showNotice:(NSString*)text;
+// A bar over the page's bottom that stays (vi_info_bar.h): the last one shown is
+// in front, those before it behind it until it goes. layoutInfoBar: it needs
+// another height.
+- (void)showInfoBar:(VIInfoBar*)bar;
+- (void)hideInfoBar:(VIInfoBar*)bar;
+- (void)layoutInfoBar;
 
 // A computer's test (venetium://ui?do=NAME over SSH, vi_application.mm): a
 // command of the toolbar or the menu by its name (menu, tabs, newtab, home,
 // back, forward, history, bookmarks, settings, find, bookmark, desktop,
-// adblock, address, recent, cleardata, about, log, close, dismiss), and
+// adblock, address, recent, cleardata, about, log, downloads, close, dismiss),
+// bar:N (the N-th button of the bar at the page's bottom, or bar:close), and
 // settings: bottom and top (the toolbar's place), dark and light, language:CODE
 // (language: alone for the system's); type:WORDS and enter (the address bar),
 // judge:WORDS (whether it takes them for an address, into the log);

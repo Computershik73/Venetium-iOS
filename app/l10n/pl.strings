@@ -1,11 +1,23 @@
 /* Venetium for iOS: Polski (pl). The keys are app/l10n/en.strings' English;
    the values, the translation. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ z %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "Witryna %@ nie wysłała żadnych danych.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "Witryna %@ nie może teraz obsłużyć tego żądania.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "Witryna %@ przekierowała Cię zbyt wiele razy.";
@@ -25,11 +37,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "Witryna %@ zbyt długo nie odpowiadała.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/s";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "Zostało %d godz.";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "Zostało %d min";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "Zostało %d s";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Komputer podłączony przez USB widzi pliki w Pobranych i w pamięci USB.";
+
 /* vi_settings.mm */
 "About" = "Informacje";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "O Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "Dodaj hasło";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Pasek adresu na dole";
@@ -50,13 +80,19 @@
 "Allow" = "Zezwól";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Również ostatnie karty";
+"Also the recent tabs and the list of downloads" = "Również ostatnie karty i lista pobranych";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Zawsze ufaj witrynie %@ i wszystkim jej subdomenom";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Każdy, kto otworzy ten plik, może odczytać Twoje hasła. Usuń go, gdy nie będzie już potrzebny.";
+
 /* vi_settings.mm */
 "Appearance" = "Wygląd";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Pytaj przed pobraniem";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Osoby atakujące mogą próbować wykraść Twoje dane z witryny %@ (np. hasła, wiadomości lub dane kart kredytowych).";
@@ -103,11 +139,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Obrazy i pliki w pamięci podręcznej";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Anuluj";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Nie można zapisać w wybranym folderze, więc plik trafi do Pobranych.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Nie można zapisać w folderze pobierania. Wybierz inny w Ustawieniach.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Wyjątki certyfikatów";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Sprawdź aktualizacje";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Codziennie sprawdzaj aktualizacje";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Sprawdzanie aktualizacji…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Sprawdzić połączenie (Wi-Fi, VPN)";
@@ -115,7 +166,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Sprawdzić serwer proxy, zaporę sieciową i DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Wybierz";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Wyczyść";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -130,14 +184,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Wyczyścić historię?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Wyczyść listę pobranych";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Wyczyścić listę ostatnich kart?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Zamknij";
 
 /* vi_tab_stack.mm */
 "Close all" = "Zamknij wszystkie";
+
+/* vi_downloads.mm */
+"Connection lost" = "Utracono połączenie";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Pliki cookie i dane witryn";
@@ -145,17 +205,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Kopiuj";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Kopiuj link";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Kopiuj hasło";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Kopiuj nazwę użytkownika";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Nie udało się utworzyć folderu";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Nie udało się pobrać aktualizacji";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Nie udało się zainstalować aktualizacji";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "Nie udało się połączyć z GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Nie udało się zapisać hasła";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Nie udało się zapisać w Zdjęciach";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Nie udało się zapisać pliku";
+
+/* vi_files.mm */
+"Create" = "Utwórz";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Usuń";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Usuń plik";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Usuń hasło";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Usunięto";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Wersja na komputer";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Domyślnie wersja na komputer";
+
+/* vi_files.mm */
+"Documents" = "Dokumenty";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Wesprzyj (na razie tylko w WNP)";
@@ -166,14 +268,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Nie zezwalaj";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Pobierz";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Pobierz obraz";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Pobierz z linku";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Pobieranie wstrzymane. Zostanie wznowione, gdy otworzysz Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Pobieraj aktualizacje przez Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Pobrano: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Pobrane";
+
 /* vi_settings.mm */
 "Engine" = "Silnik";
 
 /* vi_settings.mm */
 "Engine switches" = "Przełączniki silnika";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Eksportuj do pliku";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Nie znaleziono pliku na serwerze";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Wypełniaj hasła";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Znajdź na stronie";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Folder";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Folder: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Dalej";
@@ -190,6 +328,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Historia";
 
+/* vi_files.mm */
+"Home folder" = "Folder domowy";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Strona główna";
 
@@ -204,6 +345,12 @@
 
 /* vi_settings.mm */
 "Images" = "Obrazy";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Importuj z pliku";
+
+/* vi_update_ui.mm */
+"Install" = "Zainstaluj";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Plik mógł zostać przeniesiony, zmieniony lub usunięty.";
@@ -226,11 +373,23 @@
 /* vi_settings.mm */
 "Log copied" = "Skopiowano dziennik";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menu";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Najczęściej odwiedzane";
+
+/* vi_password_ui.mm */
+"Never" = "Nigdy";
+
+/* vi_password_ui.mm */
+"Never save for" = "Nigdy nie zapisuj dla";
+
+/* vi_files.mm */
+"New folder" = "Nowy folder";
+
+/* vi_password_ui.mm */
+"New password" = "Nowe hasło";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Nowa karta";
@@ -238,8 +397,17 @@
 /* vi_settings.mm */
 "New tab page" = "Strona nowej karty";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Żadna aplikacja na tym urządzeniu nie może otworzyć tego pliku";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Brak zakładek";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Nie ma jeszcze pobranych plików";
+
+/* vi_files.mm */
+"No folders here." = "Brak folderów.";
 
 /* vi_error_page.mm */
 "No internet" = "Brak internetu";
@@ -247,23 +415,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Nie odwiedzono jeszcze żadnych stron";
 
+/* vi_files.mm */
+"No suitable files here." = "Brak odpowiednich plików.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Brak ostatnio zamkniętych kart";
+
+/* vi_password_ui.mm */
+"No user name" = "Brak nazwy użytkownika";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Nie znaleziono strony internetowej pod adresem: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Na razie brak. Gdy logujesz się w witrynie, Venetium proponuje zapisanie hasła.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Brak. Wyjątek dodaje strona błędu certyfikatu: „Zaawansowane”, a następnie „Zawsze ufaj”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Za mało miejsca na urządzeniu";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Za mało miejsca: potrzeba %1$@, wolne %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "Niedokończone";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Nic nie znaleziono";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Proponuj zapisywanie haseł";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Jeden przełącznik w wierszu, np. --enable-features=Nazwa. Venetium wczyta je przy następnym uruchomieniu.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Otwórz";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Otwórz obraz w nowej karcie";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Otwórz w nowej karcie";
+
+/* vi_files.mm */
+"Open in…" = "Otwórz w…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Otwarto w nowej karcie";
@@ -273,6 +471,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Strony wczytają się następnym razem wolniej";
+
+/* vi_password_ui.mm */
+"Password" = "Hasło";
+
+/* vi_password_ui.mm */
+"Password copied" = "Skopiowano hasło";
+
+/* vi_password_ui.mm */
+"Password saved" = "Zapisano hasło";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Hasła";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Hasła są zaszyfrowane w pęku kluczy urządzenia. Możesz zaimportować plik CSV wyeksportowany z Chrome lub innej przeglądarki.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Zaimportowane hasła: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Wstrzymaj";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Wstrzymane";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Zablokowano wyskakujące okienko";
@@ -301,8 +523,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Załaduj ponownie";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Usuń tylko z listy";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Wznów";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "ponawianie…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Zapisz";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Zapisz obraz w Zdjęciach";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Zapisać hasło do %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "Zapisz w Zdjęciach";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Zapisane hasła";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Zapisano w %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Zapisano w Zdjęciach";
 
 /* vi_settings.mm */
 "Search engine" = "Wyszukiwarka";
@@ -313,14 +562,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ustawienia";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Udostępnij";
+
+/* vi_files.mm */
+"Show in %@" = "Pokaż w %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Pokaż hasło";
+
+/* vi_password_ui.mm */
+"Sign in" = "Zaloguj się";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Wylogowuje z większości witryn";
 
+/* vi_password_ui.mm */
+"Site" = "Witryna";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Witryna lub nazwa użytkownika";
+
 /* vi_settings.mm */
 "Site settings" = "Ustawienia witryn";
+
+/* vi_password_ui.mm */
+"Strong password" = "Silne hasło";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Karty: %lu";
@@ -346,8 +613,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Zegar urządzenia może być nieprawidłowy: wskazuje %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Pobrany plik jest uszkodzony";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Pobrane pliki zostaną na urządzeniu.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Wersja silnika to wersja Chromium; wersja portu to własna wersja Venetium.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Tego pliku już nie ma";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Otwiera ją przycisk strony głównej.";
@@ -367,8 +643,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Strona została zamknięta: potrzebuje więcej pamięci, niż jest";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Hasła są już w Venetium. Każdy, kto otworzy plik, nadal może je odczytać.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Serwer proxy wymaga nazwy użytkownika i hasła.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Nie można znaleźć adresu IP serwera witryny %@.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Serwer odmówił pobrania";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Język systemu, jeśli Venetium go obsługuje.";
@@ -378,6 +663,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Te ustawienia zaczną działać po ponownym uruchomieniu Venetium.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Ten plik nie zawiera haseł";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Może to być spowodowane błędną konfiguracją lub przechwytywaniem połączenia przez osobę atakującą.";
@@ -418,6 +706,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Ta witryna nie może zapewnić bezpiecznego połączenia";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Ta witryna wymaga nazwy użytkownika i hasła.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Ta strona chce używać aparatu i mikrofonu.";
 
@@ -427,17 +718,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Ta strona chce używać mikrofonu.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Aby wyświetlić zapisane hasła";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Spróbuj ponownie";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Spróbuj wyczyścić pliki cookie tej witryny: w menu „Wyczyść dane przeglądania”.";
 
 /* vi_error_page.mm */
 "Try:" = "Spróbuj:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Aktualizuj";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Zaktualizować hasło do %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Aktualizacje";
+
+/* vi_files.mm */
+"USB storage" = "Pamięć USB";
+
+/* vi_password_ui.mm */
+"User name" = "Nazwa użytkownika";
+
+/* vi_password_ui.mm */
+"User name copied" = "Skopiowano nazwę użytkownika";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Dostępny jest Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Pobieranie Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ jest gotowy do instalacji";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium nie może tu zapisywać. Wybierz inny folder.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium raz dziennie sprawdza GitHub. Aktualizacja jest instalowana tylko za Twoją zgodą i tylko wtedy, gdy podpisał ją programista.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium nieoczekiwanie się zamknął: strona nie została ponownie otwarta";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium dla Windows 10 Mobile na GitHubie";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Trwa aktualizacja Venetium…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium to Chromium 150 dla Windows 10 na 32-bitowych procesorach ARM (Surface RT, Surface 2): cały port silnika na ARM32 to dzieło hamed7ir. Venetium dla Windows 10 Mobile powstało na jego bazie, na prośbę hamed7ir, a Venetium dla iOS nosi jego nazwę i ma jego interfejs.";
@@ -448,17 +781,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium na GitHubie";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Zaktualizowano Venetium do %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium zamknie się na minutę lub dwie i otworzy ponownie";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Język Venetium i język, o który są proszone witryny.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Bloker reklam Venetium zablokował %@. Opcja „Blokuj reklamy” w menu wyłącza go dla witryny.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Wersja";
 
 /* vi_settings.mm */
 "Web address" = "Adres internetowy";
+
+/* vi_update_ui.mm */
+"What’s new" = "Co nowego";
+
+/* vi_files.mm */
+"Whole device" = "Całe urządzenie";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Błędna nazwa użytkownika lub hasło.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Masz najnowszą wersję";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Twoje połączenie nie jest prywatne";

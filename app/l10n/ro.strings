@@ -1,11 +1,23 @@
 /* Venetium for iOS: the interface's strings in Romanian (ro).
    Keys are en.strings' English; see its header. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ din %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ nu a trimis date.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ nu poate procesa această solicitare momentan.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ te-a redirecționat de prea multe ori.";
@@ -25,11 +37,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ a durat prea mult să răspundă.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/s";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "Încă %d h";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "Încă %d min";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "Încă %d s";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Un computer conectat prin USB vede fișierele din Descărcări și din stocarea USB.";
+
 /* vi_settings.mm */
 "About" = "Despre";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Despre Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "Adaugă o parolă";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Bara de adrese jos";
@@ -50,13 +80,19 @@
 "Allow" = "Permite";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Și filele recente";
+"Also the recent tabs and the list of downloads" = "Și filele recente și lista de descărcări";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Ai încredere întotdeauna în %@ și în toate subdomeniile sale";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Oricine deschide acest fișier îți poate citi parolele. Șterge-l când nu mai ai nevoie de el.";
+
 /* vi_settings.mm */
 "Appearance" = "Aspect";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Întreabă înainte de descărcare";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Este posibil ca atacatorii să încerce să-ți fure informațiile de pe %@ (de exemplu, parole, mesaje sau carduri de credit).";
@@ -103,11 +139,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Imagini și fișiere din cache";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Anulează";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Nu se poate scrie în folderul ales, așa că fișierul ajunge în Descărcări.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Nu se poate scrie în folderul de descărcări. Alege altul din Setări.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Excepții de certificat";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Caută actualizări";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Caută actualizări zilnic";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Se caută actualizări…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Să verifici conexiunea (Wi-Fi, VPN)";
@@ -115,7 +166,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Să verifici proxy-ul, firewall-ul și DNS-ul";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Alege";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Șterge";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -130,14 +184,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Ștergi istoricul?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Șterge lista de descărcări";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Ștergi lista de file recente?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Închide";
 
 /* vi_tab_stack.mm */
 "Close all" = "Închide toate";
+
+/* vi_downloads.mm */
+"Connection lost" = "Conexiune pierdută";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie-uri și date ale site-urilor";
@@ -145,17 +205,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Copiază";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Copiază linkul";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Copiază parola";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Copiază numele de utilizator";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Folderul nu a putut fi creat";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Actualizarea nu a putut fi descărcată";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Actualizarea nu a putut fi instalată";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub nu a putut fi accesat";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Parola nu a putut fi salvată";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Nu s-a putut salva în Poze";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Fișierul nu a putut fi scris";
+
+/* vi_files.mm */
+"Create" = "Creează";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Șterge";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Șterge fișierul";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Șterge parola";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Șters";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Site pentru computer";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Site pentru computer implicit";
+
+/* vi_files.mm */
+"Documents" = "Documente";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Donează (deocamdată doar în CSI)";
@@ -166,14 +268,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Nu permite";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Descarcă";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Descarcă imaginea";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Descarcă linkul";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Descărcare întreruptă. Va continua când deschizi Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Descarcă actualizările prin Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Descărcat: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Descărcări";
+
 /* vi_settings.mm */
 "Engine" = "Motor";
 
 /* vi_settings.mm */
 "Engine switches" = "Opțiunile motorului";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Exportă într-un fișier";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Fișierul nu există pe server";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Completează parolele";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Caută în pagină";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Folder";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Folder: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Înainte";
@@ -190,6 +328,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Istoric";
 
+/* vi_files.mm */
+"Home folder" = "Folder personal";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Pagina de pornire";
 
@@ -204,6 +345,12 @@
 
 /* vi_settings.mm */
 "Images" = "Imagini";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Importă dintr-un fișier";
+
+/* vi_update_ui.mm */
+"Install" = "Instalează";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Este posibil să fi fost mutat, editat sau șters.";
@@ -226,11 +373,23 @@
 /* vi_settings.mm */
 "Log copied" = "Jurnal copiat";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Meniu";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Cele mai accesate";
+
+/* vi_password_ui.mm */
+"Never" = "Niciodată";
+
+/* vi_password_ui.mm */
+"Never save for" = "Nu salva niciodată pentru";
+
+/* vi_files.mm */
+"New folder" = "Folder nou";
+
+/* vi_password_ui.mm */
+"New password" = "Parolă nouă";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Filă nouă";
@@ -238,8 +397,17 @@
 /* vi_settings.mm */
 "New tab page" = "Pagina Filă nouă";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Nicio aplicație de pe dispozitiv nu poate deschide fișierul";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Încă nu există marcaje";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Încă nu există descărcări";
+
+/* vi_files.mm */
+"No folders here." = "Nu există foldere aici.";
 
 /* vi_error_page.mm */
 "No internet" = "Fără internet";
@@ -247,23 +415,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Încă nu ai vizitat nicio pagină";
 
+/* vi_files.mm */
+"No suitable files here." = "Nu există fișiere potrivite aici.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Nicio filă închisă recent";
+
+/* vi_password_ui.mm */
+"No user name" = "Fără nume de utilizator";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Nu s-a găsit nicio pagină web pentru adresa web: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Încă niciuna. Când te conectezi la un site, Venetium îți propune să salvezi parola.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Niciuna. O pagină de eroare de certificat adaugă una: Avansat, apoi „Ai încredere întotdeauna”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Spațiu insuficient pe dispozitiv";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Spațiu insuficient: necesar %1$@, liber %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "Neterminată";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Nu s-a găsit nimic";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Propune salvarea parolelor";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "O opțiune pe fiecare linie, de exemplu --enable-features=Name. Venetium le citește la următoarea pornire.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Deschide";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Deschide imaginea în filă nouă";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Deschide în filă nouă";
+
+/* vi_files.mm */
+"Open in…" = "Deschide în…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Deschis într-o filă nouă";
@@ -273,6 +471,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Paginile se încarcă mai lent data viitoare";
+
+/* vi_password_ui.mm */
+"Password" = "Parolă";
+
+/* vi_password_ui.mm */
+"Password copied" = "Parolă copiată";
+
+/* vi_password_ui.mm */
+"Password saved" = "Parolă salvată";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Parole";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Parolele sunt criptate în portcheiul dispozitivului. Poți importa un fișier CSV exportat din Chrome sau din alt browser.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Parole importate: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Întrerupe";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Întreruptă";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Fereastră pop-up blocată";
@@ -301,8 +523,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Reîncarcă";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Elimină doar din listă";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Reia";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "se reîncearcă…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Salvează";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Salvează imaginea în Poze";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Salvezi parola pentru %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "Salvează în Poze";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Parole salvate";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Salvat în %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Salvat în Poze";
 
 /* vi_settings.mm */
 "Search engine" = "Motor de căutare";
@@ -313,14 +562,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Setări";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Distribuie";
+
+/* vi_files.mm */
+"Show in %@" = "Arată în %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Afișează parola";
+
+/* vi_password_ui.mm */
+"Sign in" = "Conectează-te";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Te deconectează de pe majoritatea site-urilor";
 
+/* vi_password_ui.mm */
+"Site" = "Site";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Site sau nume de utilizator";
+
 /* vi_settings.mm */
 "Site settings" = "Setări pentru site-uri";
+
+/* vi_password_ui.mm */
+"Strong password" = "Parolă puternică";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "File: %lu";
@@ -346,8 +613,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Este posibil ca ceasul dispozitivului să fie greșit: indică %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Fișierul descărcat este deteriorat";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Fișierele descărcate rămân pe dispozitiv.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Versiunea motorului este cea a Chromium; cea a portării îi aparține lui Venetium.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Fișierul nu mai există";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Se deschide cu butonul Pagina de pornire.";
@@ -367,8 +643,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Pagina a fost închisă: are nevoie de mai multă memorie decât există";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Parolele sunt acum în Venetium. Oricine deschide fișierul le poate citi în continuare.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Serverul proxy cere nume de utilizator și parolă.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Adresa IP a serverului %@ nu a fost găsită.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Serverul a refuzat descărcarea";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Limba sistemului, dacă Venetium o are.";
@@ -378,6 +663,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Acestea se aplică la următoarea pornire a Venetium.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Acest fișier nu conține parole";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Cauza poate fi o configurare greșită sau un atacator care îți interceptează conexiunea.";
@@ -418,6 +706,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Site-ul nu poate oferi o conexiune securizată";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Acest site cere nume de utilizator și parolă.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Acest site vrea să folosească camera și microfonul.";
 
@@ -427,17 +718,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Acest site vrea să folosească microfonul.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Pentru a afișa parolele salvate";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Încearcă din nou";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Încearcă să-i ștergi cookie-urile: din meniu, „Șterge datele de navigare”.";
 
 /* vi_error_page.mm */
 "Try:" = "Încearcă:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Actualizează";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Actualizezi parola pentru %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Actualizări";
+
+/* vi_files.mm */
+"USB storage" = "Stocare USB";
+
+/* vi_password_ui.mm */
+"User name" = "Nume de utilizator";
+
+/* vi_password_ui.mm */
+"User name copied" = "Nume de utilizator copiat";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ este disponibil";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Se descarcă Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ este gata de instalare";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium nu poate scrie aici. Alege alt folder.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium verifică GitHub o dată pe zi. O actualizare se instalează doar cu acordul tău și doar dacă este semnată de dezvoltator.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium s-a închis în mod neașteptat: pagina nu a fost redeschisă";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium pentru Windows 10 Mobile pe GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Se actualizează Venetium…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium este Chromium 150 pentru Windows 10 pe ARM pe 32 de biți (Surface RT, Surface 2): întreaga portare ARM32 a motorului este opera lui hamed7ir. Venetium pentru Windows 10 Mobile este construit pe baza lui, la cererea lui hamed7ir, iar Venetium pentru iOS îi poartă numele și interfața.";
@@ -448,17 +781,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium pe GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium a fost actualizat la %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium se va închide un minut-două și se va redeschide";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Limba textelor din Venetium și limba cerută site-urilor.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Blocarea anunțurilor din Venetium a blocat %@. Opțiunea „Blochează anunțurile” din meniu o dezactivează pentru un site.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versiune";
 
 /* vi_settings.mm */
 "Web address" = "Adresă web";
+
+/* vi_update_ui.mm */
+"What’s new" = "Noutăți";
+
+/* vi_files.mm */
+"Whole device" = "Tot dispozitivul";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Nume de utilizator sau parolă greșită.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Ai cea mai recentă versiune";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Conexiunea ta nu este privată";

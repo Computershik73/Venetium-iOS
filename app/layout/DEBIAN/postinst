@@ -14,6 +14,13 @@ if [ -d "$APP" ]; then
 	chmod 755 "$APP/Venetium" 2>/dev/null || true
 fi
 
+# What installs the next version from the browser itself: root's, and as root.
+HELPER=/usr/libexec/venetium/vi_install
+if [ -f "$HELPER" ]; then
+	chown root:wheel "$HELPER" 2>/dev/null || true
+	chmod 4755 "$HELPER" 2>/dev/null || true
+fi
+
 if command -v uicache >/dev/null 2>&1; then
 	# (As the user whose home screen it is: on iOS 6 root's uicache does not
 	# reach SpringBoard's, which then neither shows the app nor opens its

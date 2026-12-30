@@ -1,10 +1,22 @@
 /* Venetium для iOS: українські рядки інтерфейсу (ключі — англійські, з en.strings). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ із %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "Сайт %@ не надіслав жодних даних.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ ГБ";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "Сайт %@ наразі не може обробити цей запит.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ КБ";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ МБ";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "Сайт %@ переспрямовував вас забагато разів.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "Сайт %@ задовго не відповідає.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/с";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "Залишилося %d год";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "Залишилося %d хв";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "Залишилося %d с";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Комп’ютер, під’єднаний через USB, бачить файли в «Завантаженнях» і в USB-сховищі.";
+
 /* vi_settings.mm */
 "About" = "Про програму";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Про Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "Додати пароль";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Адресний рядок унизу";
@@ -49,13 +79,19 @@
 "Allow" = "Дозволити";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "А також нещодавні вкладки";
+"Also the recent tabs and the list of downloads" = "А також нещодавні вкладки та список завантажень";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Завжди довіряти сайту %@ і всім його піддоменам";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Кожен, хто відкриє цей файл, зможе прочитати ваші паролі. Видаліть його, коли він більше не буде потрібен.";
+
 /* vi_settings.mm */
 "Appearance" = "Оформлення";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Запитувати перед завантаженням";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Зловмисники можуть намагатися викрасти вашу інформацію із сайту %@ (наприклад, паролі, повідомлення або дані кредитних карток).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Зображення та файли в кеші";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Скасувати";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Неможливо записати у вибрану папку, тому файл потрапить у «Завантаження».";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Неможливо записати в папку завантажень. Виберіть іншу в налаштуваннях.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Винятки для сертифікатів";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Перевірити оновлення";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Щодня перевіряти оновлення";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Пошук оновлень…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Перевірити з’єднання (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Перевірити проксі-сервер, брандмауер і DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Вибрати";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Очистити";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Очистити історію?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Очистити список завантажень";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Очистити список нещодавніх вкладок?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Закрити";
 
 /* vi_tab_stack.mm */
 "Close all" = "Закрити всі";
+
+/* vi_downloads.mm */
+"Connection lost" = "З’єднання втрачено";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Файли cookie й дані сайтів";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Копіювати";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Копіювати посилання";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Копіювати пароль";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Копіювати ім’я користувача";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Не вдалося створити папку";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Не вдалося завантажити оновлення";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Не вдалося встановити оновлення";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "Не вдалося зв’язатися з GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Не вдалося зберегти пароль";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Не вдалося зберегти у Фото";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Не вдалося записати файл";
+
+/* vi_files.mm */
+"Create" = "Створити";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Видалити";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Видалити файл";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Видалити пароль";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Видалено";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Версія для ПК";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Версія для ПК за умовчанням";
+
+/* vi_files.mm */
+"Documents" = "Документи";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Підтримати (поки що лише в СНД)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Не дозволяти";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Завантажити";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Завантажити зображення";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Завантажити за посиланням";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Завантаження призупинено. Воно продовжиться, коли ви відкриєте Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Завантажувати оновлення через Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Завантажено: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Завантаження";
+
 /* vi_settings.mm */
 "Engine" = "Рушій";
 
 /* vi_settings.mm */
 "Engine switches" = "Ключі рушія";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Експортувати у файл";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Файл не знайдено на сервері";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Заповнювати паролі";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Знайти на сторінці";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Папка";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Папка: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Вперед";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Історія";
 
+/* vi_files.mm */
+"Home folder" = "Домашня папка";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Головна сторінка";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Зображення";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Імпортувати з файлу";
+
+/* vi_update_ui.mm */
+"Install" = "Установити";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Можливо, його переміщено, змінено або видалено.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Журнал скопійовано";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Меню";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Часто відвідувані";
+
+/* vi_password_ui.mm */
+"Never" = "Ніколи";
+
+/* vi_password_ui.mm */
+"Never save for" = "Не зберігати для";
+
+/* vi_files.mm */
+"New folder" = "Нова папка";
+
+/* vi_password_ui.mm */
+"New password" = "Новий пароль";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Нова вкладка";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Сторінка нової вкладки";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Жодна програма на цьому пристрої не може відкрити цей файл";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Закладок ще немає";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Завантажень ще немає";
+
+/* vi_files.mm */
+"No folders here." = "Тут немає папок.";
 
 /* vi_error_page.mm */
 "No internet" = "Немає з’єднання з Інтернетом";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Відвіданих сторінок ще немає";
 
+/* vi_files.mm */
+"No suitable files here." = "Тут немає відповідних файлів.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Нещодавно закритих вкладок немає";
+
+/* vi_password_ui.mm */
+"No user name" = "Без імені користувача";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Не знайдено веб-сторінки за адресою: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Поки немає. Коли ви входите на сайт, Venetium пропонує зберегти пароль.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Немає. Їх додають на сторінці помилки сертифіката: «Додатково», потім «Завжди довіряти».";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Недостатньо місця на пристрої";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Недостатньо місця: потрібно %1$@, вільно %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "Не завершено";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Нічого не знайдено";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Пропонувати зберігати паролі";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Один ключ на рядок, наприклад --enable-features=Name. Venetium прочитає їх під час наступного запуску.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Відкрити";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Відкрити зображення в новій вкладці";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Відкрити в новій вкладці";
+
+/* vi_files.mm */
+"Open in…" = "Відкрити в…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Відкрито в новій вкладці";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Наступне завантаження сторінок буде довшим";
+
+/* vi_password_ui.mm */
+"Password" = "Пароль";
+
+/* vi_password_ui.mm */
+"Password copied" = "Пароль скопійовано";
+
+/* vi_password_ui.mm */
+"Password saved" = "Пароль збережено";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Паролі";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Паролі зашифровано у В’язці ключів пристрою. Можна імпортувати файл CSV, експортований із Chrome чи іншого браузера.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Імпортовано паролів: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Пауза";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Призупинено";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Спливаюче вікно заблоковано";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Оновити";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Лише прибрати зі списку";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Продовжити";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "повторна спроба…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Зберегти";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Зберегти зображення у Фото";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Зберегти пароль для %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "Зберегти у Фото";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Збережені паролі";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Збережено в %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Збережено у Фото";
 
 /* vi_settings.mm */
 "Search engine" = "Пошукова система";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Налаштування";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Поділитися";
+
+/* vi_files.mm */
+"Show in %@" = "Показати в %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Показати пароль";
+
+/* vi_password_ui.mm */
+"Sign in" = "Увійти";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Ви вийдете з більшості сайтів";
 
+/* vi_password_ui.mm */
+"Site" = "Сайт";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Сайт або ім’я користувача";
+
 /* vi_settings.mm */
 "Site settings" = "Налаштування сайтів";
+
+/* vi_password_ui.mm */
+"Strong password" = "Надійний пароль";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Вкладки: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Можливо, годинник пристрою налаштовано неправильно: він показує %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Завантажений файл пошкоджено";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Завантажені файли залишаться на пристрої.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Версія рушія — це версія Chromium; версія порту — власна версія Venetium.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Файлу вже немає";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Її відкриває кнопка головної сторінки.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Сторінку закрито: їй потрібно більше пам’яті, ніж є";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Паролі вже у Venetium. Кожен, хто відкриє файл, усе ще зможе їх прочитати.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Проксі-сервер вимагає ім’я користувача й пароль.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Не вдалося знайти IP-адресу сервера %@.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Сервер відхилив завантаження";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Мова системи, якщо Venetium її підтримує.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Ці зміни набудуть чинності після перезапуску Venetium.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "У цьому файлі немає паролів";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Причиною може бути неправильна конфігурація або перехоплення вашого з’єднання зловмисником.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Цей сайт не може надати безпечне з’єднання";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Цей сайт вимагає ім’я користувача й пароль.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Сайт просить доступ до камери та мікрофона.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Сайт просить доступ до мікрофона.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Щоб показати збережені паролі";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Повторити спробу";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Спробуйте видалити файли cookie цього сайту: меню, «Очистити дані веб-перегляду».";
 
 /* vi_error_page.mm */
 "Try:" = "Спробуйте:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Оновити";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Оновити пароль для %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Оновлення";
+
+/* vi_files.mm */
+"USB storage" = "USB-сховище";
+
+/* vi_password_ui.mm */
+"User name" = "Ім’я користувача";
+
+/* vi_password_ui.mm */
+"User name copied" = "Ім’я користувача скопійовано";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Доступна версія Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Завантажується Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ готовий до встановлення";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium не може записувати сюди. Виберіть іншу папку.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium раз на день перевіряє GitHub. Оновлення встановлюється лише з вашої згоди й лише якщо його підписав розробник.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium несподівано закрився: сторінку не відкрито знову";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium для Windows 10 Mobile на GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium оновлюється…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium — це Chromium 150 для Windows 10 на 32-бітних ARM (Surface RT, Surface 2): увесь порт рушія на ARM32 — робота hamed7ir. Venetium для Windows 10 Mobile створено на його основі на прохання hamed7ir, а Venetium для iOS має його назву та інтерфейс.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium на GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium оновлено до %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium закриється на одну-дві хвилини й відкриється знову";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Мова інтерфейсу Venetium і мова, яку браузер запитує в сайтів.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Блокувальник реклами Venetium заблокував %@. Пункт меню «Блокувати рекламу» вимикає його для сайту.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Версія";
 
 /* vi_settings.mm */
 "Web address" = "Веб-адреса";
+
+/* vi_update_ui.mm */
+"What’s new" = "Що нового";
+
+/* vi_files.mm */
+"Whole device" = "Увесь пристрій";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Неправильне ім’я користувача або пароль.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "У вас остання версія";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Ваше з’єднання не конфіденційне";

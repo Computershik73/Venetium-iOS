@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface in Indonesian (id), from app/l10n/en.strings. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ dari %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ tidak mengirim data apa pun.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ saat ini tidak dapat menangani permintaan ini.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ terlalu sering mengalihkan Anda.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ terlalu lama merespons.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/dtk";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "Sisa %d jam";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "Sisa %d mnt";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "Sisa %d dtk";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Komputer yang terhubung lewat USB dapat melihat file di Download dan di Penyimpanan USB.";
+
 /* vi_settings.mm */
 "About" = "Tentang";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Tentang Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "Tambahkan sandi";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Bilah alamat di bawah";
@@ -49,13 +79,19 @@
 "Allow" = "Izinkan";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Termasuk tab terbaru";
+"Also the recent tabs and the list of downloads" = "Termasuk tab terbaru dan daftar download";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Selalu percayai %@ dan semua subdomainnya";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Siapa pun yang membuka file ini dapat membaca sandi Anda. Hapus jika sudah tidak diperlukan.";
+
 /* vi_settings.mm */
 "Appearance" = "Tampilan";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Tanya sebelum mendownload";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Penyerang mungkin mencoba mencuri informasi Anda dari %@ (misalnya, sandi, pesan, atau kartu kredit).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gambar dan file dalam cache";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Batal";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Tidak dapat menulis ke folder yang dipilih, jadi file disimpan ke Download.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Tidak dapat menulis ke folder download. Pilih folder lain di Setelan.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Pengecualian sertifikat";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Periksa update";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Periksa update tiap hari";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Memeriksa update…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Memeriksa koneksi (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Memeriksa proxy, firewall, dan DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Pilih";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Hapus";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Hapus histori?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Hapus daftar download";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Hapus daftar tab terbaru?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Tutup";
 
 /* vi_tab_stack.mm */
 "Close all" = "Tutup semua";
+
+/* vi_downloads.mm */
+"Connection lost" = "Koneksi terputus";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie dan data situs";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Salin";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Salin link";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Salin sandi";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Salin nama pengguna";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Tidak dapat membuat folder";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Tidak dapat mendownload update";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Tidak dapat menginstal update";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "Tidak dapat menjangkau GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Tidak dapat menyimpan sandi";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Tidak dapat menyimpan ke Foto";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Tidak dapat menulis file";
+
+/* vi_files.mm */
+"Create" = "Buat";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Hapus";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Hapus file";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Hapus sandi";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Dihapus";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Situs desktop";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Situs desktop secara default";
+
+/* vi_files.mm */
+"Documents" = "Dokumen";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Donasi (untuk saat ini hanya di CIS)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Jangan izinkan";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Download";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Download gambar";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Download link";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Download dijeda. Akan dilanjutkan saat Anda membuka Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Download update via Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Sudah didownload: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Download";
+
 /* vi_settings.mm */
 "Engine" = "Mesin";
 
 /* vi_settings.mm */
 "Engine switches" = "Parameter mesin";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Ekspor ke file";
+
+/* vi_downloads.mm */
+"File not found on the server" = "File tidak ditemukan di server";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Isi sandi otomatis";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Cari di halaman";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Folder";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Folder: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Maju";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Histori";
 
+/* vi_files.mm */
+"Home folder" = "Folder utama";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Halaman beranda";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Gambar";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Impor dari file";
+
+/* vi_update_ui.mm */
+"Install" = "Instal";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "File mungkin telah dipindahkan, diedit, atau dihapus.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Log disalin";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menu";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Sering dikunjungi";
+
+/* vi_password_ui.mm */
+"Never" = "Jangan pernah";
+
+/* vi_password_ui.mm */
+"Never save for" = "Jangan simpan untuk";
+
+/* vi_files.mm */
+"New folder" = "Folder baru";
+
+/* vi_password_ui.mm */
+"New password" = "Sandi baru";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Tab baru";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Halaman tab baru";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Tidak ada aplikasi di perangkat ini yang dapat membuka file ini";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Belum ada bookmark";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Belum ada download";
+
+/* vi_files.mm */
+"No folders here." = "Tidak ada folder di sini.";
 
 /* vi_error_page.mm */
 "No internet" = "Tidak ada internet";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Belum ada halaman yang dikunjungi";
 
+/* vi_files.mm */
+"No suitable files here." = "Tidak ada file yang sesuai di sini.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Tidak ada tab yang baru ditutup";
+
+/* vi_password_ui.mm */
+"No user name" = "Tanpa nama pengguna";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Tidak ditemukan halaman web untuk alamat web: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Belum ada. Saat Anda login ke situs, Venetium akan menawarkan untuk menyimpan sandi.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Tidak ada. Halaman error sertifikat dapat menambahkannya: Lanjutan, lalu “Selalu percayai”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Ruang di perangkat tidak cukup";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Ruang tidak cukup: perlu %1$@, tersedia %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "Belum selesai";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Tidak ditemukan";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Tawarkan simpan sandi";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Satu parameter per baris, misalnya --enable-features=Name. Venetium membacanya saat dimulai ulang.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Buka";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Buka gambar di tab baru";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Buka di tab baru";
+
+/* vi_files.mm */
+"Open in…" = "Buka di…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Dibuka di tab baru";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Halaman dimuat lebih lambat saat dibuka lagi";
+
+/* vi_password_ui.mm */
+"Password" = "Sandi";
+
+/* vi_password_ui.mm */
+"Password copied" = "Sandi disalin";
+
+/* vi_password_ui.mm */
+"Password saved" = "Sandi disimpan";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Sandi";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Sandi dienkripsi di rantai kunci perangkat. Anda dapat mengimpor file CSV yang diekspor dari Chrome atau browser lain.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Sandi diimpor: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Jeda";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Dijeda";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Pop-up diblokir";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Muat ulang";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Hapus dari daftar saja";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Lanjutkan";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "mencoba lagi…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Simpan";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Simpan gambar ke Foto";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Simpan sandi untuk %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "Simpan ke Foto";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Sandi tersimpan";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Disimpan ke %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Disimpan ke Foto";
 
 /* vi_settings.mm */
 "Search engine" = "Mesin telusur";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Setelan";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Bagikan";
+
+/* vi_files.mm */
+"Show in %@" = "Tampilkan di %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Tampilkan sandi";
+
+/* vi_password_ui.mm */
+"Sign in" = "Login";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Membuat Anda logout dari sebagian besar situs";
 
+/* vi_password_ui.mm */
+"Site" = "Situs";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Situs atau nama pengguna";
+
 /* vi_settings.mm */
 "Site settings" = "Setelan situs";
+
+/* vi_password_ui.mm */
+"Strong password" = "Sandi kuat";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Tab: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Jam perangkat mungkin salah: menunjukkan %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "File yang didownload rusak";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "File yang didownload tetap ada di perangkat.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Versi mesin adalah versi Chromium; versi port adalah milik Venetium sendiri.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "File sudah tidak ada";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Tombol Beranda membuka halaman ini.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Halaman ditutup: memerlukan lebih banyak memori daripada yang ada";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Sandi kini ada di Venetium. Siapa pun yang membuka file itu masih dapat membacanya.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Server proxy memerlukan nama pengguna dan sandi.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Alamat IP server %@ tidak dapat ditemukan.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Server menolak download";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Bahasa sistem, jika tersedia di Venetium.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Perubahan ini berlaku saat Venetium dimulai ulang.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "File ini tidak berisi sandi";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Hal ini mungkin disebabkan oleh kesalahan konfigurasi atau penyerang yang menyadap koneksi Anda.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Situs ini tidak dapat memberikan koneksi aman";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Situs ini memerlukan nama pengguna dan sandi.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Situs ini ingin menggunakan kamera dan mikrofon.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Situs ini ingin menggunakan mikrofon.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Untuk menampilkan sandi tersimpan";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Coba lagi";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Coba hapus cookie situs ini: menu, lalu “Hapus data penjelajahan”.";
 
 /* vi_error_page.mm */
 "Try:" = "Coba:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Update";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Perbarui sandi untuk %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Update";
+
+/* vi_files.mm */
+"USB storage" = "Penyimpanan USB";
+
+/* vi_password_ui.mm */
+"User name" = "Nama pengguna";
+
+/* vi_password_ui.mm */
+"User name copied" = "Nama pengguna disalin";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ tersedia";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ sedang didownload";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ siap diinstal";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium tidak dapat menulis di sini. Pilih folder lain.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium memeriksa GitHub sekali sehari. Update hanya diinstal dengan persetujuan Anda dan jika ditandatangani oleh developer.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium tertutup secara tidak terduga: halaman tidak dibuka lagi";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium untuk Windows 10 Mobile di GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium sedang diupdate…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium adalah Chromium 150 untuk Windows 10 pada ARM 32-bit (Surface RT, Surface 2): seluruh port ARM32 mesinnya adalah karya hamed7ir. Venetium untuk Windows 10 Mobile dibangun di atasnya atas permintaan hamed7ir, dan Venetium untuk iOS membawa nama serta antarmukanya.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium di GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium telah diupdate ke %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium akan tertutup satu-dua menit lalu terbuka lagi";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Bahasa antarmuka Venetium, dan bahasa yang diminta dari situs web.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Pemblokir iklan Venetium memblokir %@. “Blokir iklan” di menu dapat menonaktifkannya untuk suatu situs.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versi";
 
 /* vi_settings.mm */
 "Web address" = "Alamat web";
+
+/* vi_update_ui.mm */
+"What’s new" = "Yang baru";
+
+/* vi_files.mm */
+"Whole device" = "Seluruh perangkat";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Nama pengguna atau sandi salah.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Anda memakai versi terbaru";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Koneksi Anda tidak pribadi";

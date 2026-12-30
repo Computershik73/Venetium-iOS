@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface in Turkish (tr), from app/l10n/en.strings. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ hiç veri göndermedi.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ şu anda bu isteği işleyemiyor.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ sizi çok fazla kez yönlendirdi.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ sitesinin yanıt vermesi çok uzun sürdü.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/sn";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d sa. kaldı";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d dk. kaldı";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d sn. kaldı";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB ile bağlanan bir bilgisayar, İndirilenler ve USB depolama alanındaki dosyaları görür.";
+
 /* vi_settings.mm */
 "About" = "Hakkında";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium hakkında";
+
+/* vi_password_ui.mm */
+"Add a password" = "Şifre ekle";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Adres çubuğu altta";
@@ -49,13 +79,19 @@
 "Allow" = "İzin ver";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Son sekmeler de dahil";
+"Also the recent tabs and the list of downloads" = "Son sekmeler ve indirilenler listesi de dahil";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "%@ alan adına ve tüm alt alan adlarına her zaman güven";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Bu dosyayı açan herkes şifrelerinizi okuyabilir. Artık ihtiyacınız kalmadığında silin.";
+
 /* vi_settings.mm */
 "Appearance" = "Görünüm";
+
+/* vi_settings.mm */
+"Ask before downloading" = "İndirmeden önce sor";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Saldırganlar %@ sitesinden bilgilerinizi (örneğin şifreler, iletiler veya kredi kartları) çalmaya çalışıyor olabilir.";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Önbelleğe alınan resimler ve dosyalar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "İptal";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Seçilen klasöre yazılamıyor, bu yüzden dosya İndirilenler'e kaydedilecek.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "İndirme klasörüne yazılamıyor. Ayarlar'dan başka bir klasör seçin.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Sertifika istisnaları";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Güncellemeleri denetle";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Her gün güncelleme ara";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Güncellemeler denetleniyor…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Bağlantıyı kontrol etme (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Proxy'yi, güvenlik duvarını ve DNS ayarlarını kontrol etme";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Seç";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Temizle";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Geçmiş temizlensin mi?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "İndirilenler listesini temizle";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Son sekmeler listesi temizlensin mi?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Kapat";
 
 /* vi_tab_stack.mm */
 "Close all" = "Tümünü kapat";
+
+/* vi_downloads.mm */
+"Connection lost" = "Bağlantı koptu";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Çerezler ve site verileri";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Kopyala";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Bağlantıyı kopyala";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Şifreyi kopyala";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Kullanıcı adını kopyala";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Klasör oluşturulamadı";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Güncelleme indirilemedi";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Güncelleme yüklenemedi";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub'a ulaşılamadı";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Şifre kaydedilemedi";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Fotoğraflar'a kaydedilemedi";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Dosya yazılamadı";
+
+/* vi_files.mm */
+"Create" = "Oluştur";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Sil";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Dosyayı sil";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Şifreyi sil";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Silindi";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Masaüstü sitesi";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Varsayılan olarak masaüstü sitesi";
+
+/* vi_files.mm */
+"Documents" = "Belgeler";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Bağış yap (şimdilik yalnızca BDT içinde)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "İzin verme";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "İndir";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Resmi indir";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Bağlantıyı indir";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "İndirme duraklatıldı. Venetium'u açtığınızda devam edecek.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Güncellemeleri Wi-Fi ile indir";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "İndirildi: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "İndirilenler";
+
 /* vi_settings.mm */
 "Engine" = "Motor";
 
 /* vi_settings.mm */
 "Engine switches" = "Motor parametreleri";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Dosyaya aktar";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Dosya sunucuda bulunamadı";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Şifreleri doldur";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Sayfada bul";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Klasör";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Klasör: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "İleri";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Geçmiş";
 
+/* vi_files.mm */
+"Home folder" = "Ana klasör";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Ana sayfa";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Resimler";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Dosyadan içe aktar";
+
+/* vi_update_ui.mm */
+"Install" = "Yükle";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Taşınmış, düzenlenmiş veya silinmiş olabilir.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Günlük kopyalandı";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menü";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "En çok ziyaret edilenler";
+
+/* vi_password_ui.mm */
+"Never" = "Asla";
+
+/* vi_password_ui.mm */
+"Never save for" = "Şunlar için kaydetme";
+
+/* vi_files.mm */
+"New folder" = "Yeni klasör";
+
+/* vi_password_ui.mm */
+"New password" = "Yeni şifre";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Yeni sekme";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Yeni sekme sayfası";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Bu cihazdaki hiçbir uygulama bu dosyayı açamıyor";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Henüz yer işareti yok";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Henüz indirilen dosya yok";
+
+/* vi_files.mm */
+"No folders here." = "Burada klasör yok.";
 
 /* vi_error_page.mm */
 "No internet" = "İnternet yok";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Henüz ziyaret edilen sayfa yok";
 
+/* vi_files.mm */
+"No suitable files here." = "Burada uygun dosya yok.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Son zamanlarda kapatılan sekme yok";
+
+/* vi_password_ui.mm */
+"No user name" = "Kullanıcı adı yok";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Şu web adresi için web sayfası bulunamadı: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Henüz yok. Bir sitede oturum açtığınızda Venetium şifreyi kaydetmeyi önerir.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Yok. Sertifika hatası sayfasından eklenir: “Gelişmiş”, ardından “her zaman güven”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Cihazda yeterli alan yok";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Yetersiz alan: %1$@ gerekli, %2$@ boş";
+
+/* vi_downloads.mm */
+"Not finished" = "Tamamlanmadı";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Sonuç bulunamadı";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Şifre kaydetmeyi öner";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Her satıra bir parametre, örneğin --enable-features=Name. Venetium bunları yeniden başladığında okur.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Aç";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Resmi yeni sekmede aç";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Yeni sekmede aç";
+
+/* vi_files.mm */
+"Open in…" = "Şunda aç…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Yeni sekmede açıldı";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Sayfalar bir dahaki sefere daha yavaş yüklenir";
+
+/* vi_password_ui.mm */
+"Password" = "Şifre";
+
+/* vi_password_ui.mm */
+"Password copied" = "Şifre kopyalandı";
+
+/* vi_password_ui.mm */
+"Password saved" = "Şifre kaydedildi";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Şifreler";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Şifreler, cihazın anahtar zincirinde şifrelenir. Chrome veya başka bir tarayıcıdan dışa aktarılan CSV dosyasını içe aktarabilirsiniz.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "İçe aktarılan şifre: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Duraklat";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Duraklatıldı";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Pop-up engellendi";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Yeniden yükle";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Yalnızca listeden kaldır";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Devam ettir";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "yeniden deneniyor…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Kaydet";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Resmi Fotoğraflar'a kaydet";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@ için şifre kaydedilsin mi?";
+
+/* vi_files.mm */
+"Save to Photos" = "Fotoğraflar'a kaydet";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Kayıtlı şifreler";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Kaydedildiği yer: %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Fotoğraflar'a kaydedildi";
 
 /* vi_settings.mm */
 "Search engine" = "Arama motoru";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ayarlar";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Paylaş";
+
+/* vi_files.mm */
+"Show in %@" = "%@ içinde göster";
+
+/* vi_password_ui.mm */
+"Show password" = "Şifreyi göster";
+
+/* vi_password_ui.mm */
+"Sign in" = "Oturum aç";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Çoğu sitedeki oturumunuzu kapatır";
 
+/* vi_password_ui.mm */
+"Site" = "Site";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Site veya kullanıcı adı";
+
 /* vi_settings.mm */
 "Site settings" = "Site ayarları";
+
+/* vi_password_ui.mm */
+"Strong password" = "Güçlü şifre";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Sekmeler: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Cihazın saati yanlış olabilir: %@ gösteriyor.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "İndirilen dosya bozuk";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "İndirilen dosyalar cihazda kalır.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Motor sürümü Chromium'a, port sürümü ise Venetium'un kendisine aittir.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Dosya artık orada değil";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Ana Sayfa düğmesi bu sayfayı açar.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Sayfa kapatıldı: var olandan daha fazla bellek gerektiriyor";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Şifreler artık Venetium'da. Dosyayı açan herkes onları hâlâ okuyabilir.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Proxy sunucusu kullanıcı adı ve şifre istiyor.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ sunucusunun IP adresi bulunamadı.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Sunucu indirmeyi reddetti";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Venetium'da varsa sistemin dili.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Bunlar Venetium yeniden başladığında geçerli olur.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Bu dosyada şifre yok";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Buna yanlış bir yapılandırma veya bağlantınıza müdahale eden bir saldırgan neden olabilir.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Bu site güvenli bağlantı sağlayamıyor";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Bu site kullanıcı adı ve şifre istiyor.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Bu site kamerayı ve mikrofonu kullanmak istiyor.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Bu site mikrofonu kullanmak istiyor.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Kayıtlı şifreleri göstermek için";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Tekrar dene";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Sitenin çerezlerini temizlemeyi deneyin: menü, “Tarama verilerini temizle”.";
 
 /* vi_error_page.mm */
 "Try:" = "Şunları deneyin:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Güncelle";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@ için şifre güncellensin mi?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Güncellemeler";
+
+/* vi_files.mm */
+"USB storage" = "USB depolama alanı";
+
+/* vi_password_ui.mm */
+"User name" = "Kullanıcı adı";
+
+/* vi_password_ui.mm */
+"User name copied" = "Kullanıcı adı kopyalandı";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ kullanıma sunuldu";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ indiriliyor";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ yüklenmeye hazır";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium buraya yazamıyor. Başka bir klasör seçin.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium günde bir kez GitHub'ı denetler. Güncelleme yalnızca sizin onayınızla ve geliştirici tarafından imzalanmışsa yüklenir.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium beklenmedik şekilde kapandı: sayfa yeniden açılmadı";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub'da Windows 10 Mobile için Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium güncelleniyor…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium, 32 bit ARM üzerinde (Surface RT, Surface 2) Windows 10 için Chromium 150'dir: motorun tüm ARM32 portu hamed7ir'in eseridir. Windows 10 Mobile için Venetium, hamed7ir'in isteği üzerine bunun üzerine kuruldu; iOS için Venetium da onun adını ve arayüzünü taşır.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub'da Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium %@ sürümüne güncellendi";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium bir iki dakikalığına kapanıp yeniden açılacak";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium'un arayüz dili ve web sitelerinden istenen dil.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium'un reklam engelleyicisi %@ adresini engelledi. Menüdeki “Reklamları engelle” bunu bir site için kapatır.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Sürüm";
 
 /* vi_settings.mm */
 "Web address" = "Web adresi";
+
+/* vi_update_ui.mm */
+"What’s new" = "Yenilikler";
+
+/* vi_files.mm */
+"Whole device" = "Tüm cihaz";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Kullanıcı adı veya şifre yanlış.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "En son sürümü kullanıyorsunuz";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Bağlantınız gizli değil";

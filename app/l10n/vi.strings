@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface in Vietnamese (vi), from app/l10n/en.strings. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@/%2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ không gửi bất kỳ dữ liệu nào.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ hiện không thể xử lý yêu cầu này.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ đã chuyển hướng bạn quá nhiều lần.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ mất quá nhiều thời gian để phản hồi.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/giây";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "Còn %d giờ";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "Còn %d phút";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "Còn %d giây";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Máy tính kết nối qua USB sẽ thấy các tệp trong Tệp đã tải xuống và Bộ nhớ USB.";
+
 /* vi_settings.mm */
 "About" = "Giới thiệu";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Giới thiệu về Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "Thêm mật khẩu";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Thanh địa chỉ ở dưới cùng";
@@ -49,13 +79,19 @@
 "Allow" = "Cho phép";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Bao gồm cả các thẻ gần đây";
+"Also the recent tabs and the list of downloads" = "Bao gồm cả các thẻ gần đây và danh sách tải xuống";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Luôn tin cậy %@ và tất cả các miền con của trang này";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Bất kỳ ai mở tệp này đều có thể đọc mật khẩu của bạn. Hãy xóa tệp khi không còn cần đến.";
+
 /* vi_settings.mm */
 "Appearance" = "Giao diện";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Hỏi trước khi tải xuống";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Những kẻ tấn công có thể đang cố gắng đánh cắp thông tin của bạn từ %@ (ví dụ: mật khẩu, tin nhắn hoặc thẻ tín dụng).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Tệp và hình ảnh được lưu trong bộ nhớ đệm";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Hủy";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Không thể ghi vào thư mục đã chọn nên tệp sẽ được lưu vào Tệp đã tải xuống.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Không thể ghi vào thư mục tải xuống. Hãy chọn thư mục khác trong Cài đặt.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Ngoại lệ chứng chỉ";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Kiểm tra bản cập nhật";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Kiểm tra cập nhật hằng ngày";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Đang kiểm tra bản cập nhật…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Kiểm tra kết nối (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Kiểm tra proxy, tường lửa và DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Chọn";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Xóa";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Xóa lịch sử?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Xóa danh sách tải xuống";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Xóa danh sách thẻ gần đây?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Đóng";
 
 /* vi_tab_stack.mm */
 "Close all" = "Đóng tất cả";
+
+/* vi_downloads.mm */
+"Connection lost" = "Mất kết nối";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie và dữ liệu trang web";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Sao chép";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Sao chép đường liên kết";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Sao chép mật khẩu";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Sao chép tên người dùng";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Không thể tạo thư mục";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Không thể tải bản cập nhật xuống";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Không thể cài đặt bản cập nhật";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "Không thể kết nối với GitHub";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Không thể lưu mật khẩu";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Không thể lưu vào Ảnh";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Không thể ghi tệp";
+
+/* vi_files.mm */
+"Create" = "Tạo";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Xóa";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Xóa tệp";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Xóa mật khẩu";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Đã xóa";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Trang web cho máy tính";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Mặc định dùng trang cho máy tính";
+
+/* vi_files.mm */
+"Documents" = "Tài liệu";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Ủng hộ (hiện chỉ trong khối SNG)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Không cho phép";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Tải xuống";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Tải hình ảnh xuống";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Tải đường liên kết xuống";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Đã tạm dừng tải xuống. Quá trình sẽ tiếp tục khi bạn mở Venetium.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Tải bản cập nhật qua Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Đã tải xuống: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Tệp đã tải xuống";
+
 /* vi_settings.mm */
 "Engine" = "Nhân trình duyệt";
 
 /* vi_settings.mm */
 "Engine switches" = "Tham số dòng lệnh";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Xuất ra tệp";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Không tìm thấy tệp trên máy chủ";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Điền mật khẩu";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Tìm trong trang";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Thư mục";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Thư mục: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Tiến";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Lịch sử";
 
+/* vi_files.mm */
+"Home folder" = "Thư mục chính";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Trang chủ";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Hình ảnh";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Nhập từ tệp";
+
+/* vi_update_ui.mm */
+"Install" = "Cài đặt";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Tệp có thể đã bị di chuyển, chỉnh sửa hoặc xóa.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Đã sao chép nhật ký";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Trình đơn";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Truy cập nhiều nhất";
+
+/* vi_password_ui.mm */
+"Never" = "Không bao giờ";
+
+/* vi_password_ui.mm */
+"Never save for" = "Không bao giờ lưu cho";
+
+/* vi_files.mm */
+"New folder" = "Thư mục mới";
+
+/* vi_password_ui.mm */
+"New password" = "Mật khẩu mới";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Thẻ mới";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Trang thẻ mới";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Không ứng dụng nào trên thiết bị này mở được tệp này";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Chưa có dấu trang nào";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Chưa có tệp nào được tải xuống";
+
+/* vi_files.mm */
+"No folders here." = "Không có thư mục nào ở đây.";
 
 /* vi_error_page.mm */
 "No internet" = "Không có Internet";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Chưa truy cập trang nào";
 
+/* vi_files.mm */
+"No suitable files here." = "Không có tệp phù hợp ở đây.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Gần đây chưa đóng thẻ nào";
+
+/* vi_password_ui.mm */
+"No user name" = "Không có tên người dùng";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Không tìm thấy trang web nào cho địa chỉ web: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Chưa có mật khẩu nào. Khi bạn đăng nhập vào một trang web, Venetium sẽ đề nghị lưu mật khẩu.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Không có. Trang lỗi chứng chỉ có thể thêm một ngoại lệ: Nâng cao, rồi “Luôn tin cậy”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Thiết bị không đủ dung lượng";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Không đủ dung lượng: cần %1$@, còn trống %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "Chưa hoàn tất";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Không tìm thấy gì";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Đề nghị lưu mật khẩu";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Mỗi dòng một tham số, ví dụ --enable-features=Name. Venetium sẽ đọc chúng khi khởi động lại.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Mở";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Mở hình ảnh trong thẻ mới";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Mở trong thẻ mới";
+
+/* vi_files.mm */
+"Open in…" = "Mở trong…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Đã mở trong thẻ mới";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Trang sẽ tải chậm hơn vào lần tới";
+
+/* vi_password_ui.mm */
+"Password" = "Mật khẩu";
+
+/* vi_password_ui.mm */
+"Password copied" = "Đã sao chép mật khẩu";
+
+/* vi_password_ui.mm */
+"Password saved" = "Đã lưu mật khẩu";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Mật khẩu";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Mật khẩu được mã hóa trong chuỗi khóa của thiết bị. Bạn có thể nhập tệp CSV xuất từ Chrome hoặc trình duyệt khác.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Số mật khẩu đã nhập: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Tạm dừng";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Đã tạm dừng";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Đã chặn cửa sổ bật lên";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Tải lại";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Chỉ xóa khỏi danh sách";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Tiếp tục";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "đang thử lại…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Lưu";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Lưu hình ảnh vào Ảnh";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Lưu mật khẩu cho %@?";
+
+/* vi_files.mm */
+"Save to Photos" = "Lưu vào Ảnh";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Mật khẩu đã lưu";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Đã lưu vào %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Đã lưu vào Ảnh";
 
 /* vi_settings.mm */
 "Search engine" = "Công cụ tìm kiếm";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Cài đặt";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Chia sẻ";
+
+/* vi_files.mm */
+"Show in %@" = "Hiển thị trong %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Hiện mật khẩu";
+
+/* vi_password_ui.mm */
+"Sign in" = "Đăng nhập";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Đăng xuất bạn khỏi hầu hết các trang web";
 
+/* vi_password_ui.mm */
+"Site" = "Trang web";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Trang web hoặc tên người dùng";
+
 /* vi_settings.mm */
 "Site settings" = "Cài đặt trang web";
+
+/* vi_password_ui.mm */
+"Strong password" = "Mật khẩu mạnh";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Thẻ: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Đồng hồ của thiết bị có thể bị sai: đang hiển thị %@.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Tệp đã tải xuống bị hỏng";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Các tệp đã tải xuống vẫn còn trên thiết bị.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Phiên bản nhân trình duyệt là của Chromium; phiên bản bản port là của riêng Venetium.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Tệp không còn ở đó";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Nút Trang chủ sẽ mở trang này.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Trang đã bị đóng: nó cần nhiều bộ nhớ hơn mức hiện có";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Mật khẩu hiện đã có trong Venetium. Bất kỳ ai mở tệp vẫn có thể đọc được chúng.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Máy chủ proxy yêu cầu tên người dùng và mật khẩu.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "Không thể tìm thấy địa chỉ IP máy chủ của %@.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Máy chủ đã từ chối yêu cầu tải xuống";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Ngôn ngữ của hệ thống, nếu Venetium có hỗ trợ.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Các thay đổi này có hiệu lực khi Venetium khởi động lại.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Tệp này không có mật khẩu nào";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Điều này có thể do cấu hình sai hoặc do kẻ tấn công đang chặn kết nối của bạn.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Trang web này không thể cung cấp kết nối an toàn";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Trang web này yêu cầu tên người dùng và mật khẩu.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Trang web này muốn sử dụng camera và micrô.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Trang web này muốn sử dụng micrô.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Để hiện mật khẩu đã lưu";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Thử lại";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Hãy thử xóa cookie của trang: trong menu, chọn “Xóa dữ liệu duyệt web”.";
 
 /* vi_error_page.mm */
 "Try:" = "Hãy thử:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Cập nhật";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Cập nhật mật khẩu cho %@?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Bản cập nhật";
+
+/* vi_files.mm */
+"USB storage" = "Bộ nhớ USB";
+
+/* vi_password_ui.mm */
+"User name" = "Tên người dùng";
+
+/* vi_password_ui.mm */
+"User name copied" = "Đã sao chép tên người dùng";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Đã có Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Đang tải Venetium %@ xuống";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ đã sẵn sàng để cài đặt";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium không thể ghi vào đây. Hãy chọn thư mục khác.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium kiểm tra GitHub mỗi ngày một lần. Bản cập nhật chỉ được cài đặt khi bạn đồng ý và có chữ ký của nhà phát triển.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium đã đóng đột ngột: trang không được mở lại";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium cho Windows 10 Mobile trên GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Đang cập nhật Venetium…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium là Chromium 150 cho Windows 10 trên ARM 32-bit (Surface RT, Surface 2): toàn bộ bản port ARM32 của nhân trình duyệt là công sức của hamed7ir. Venetium cho Windows 10 Mobile được xây dựng dựa trên nó theo đề nghị của hamed7ir, và Venetium cho iOS mang tên cũng như giao diện của nó.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium trên GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium đã được cập nhật lên %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium sẽ đóng trong một hai phút rồi mở lại";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Ngôn ngữ giao diện của Venetium, và ngôn ngữ được yêu cầu từ các trang web.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Trình chặn quảng cáo của Venetium đã chặn %@. Mục “Chặn quảng cáo” trong menu sẽ tắt tính năng này cho từng trang web.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Phiên bản";
 
 /* vi_settings.mm */
 "Web address" = "Địa chỉ web";
+
+/* vi_update_ui.mm */
+"What’s new" = "Tính năng mới";
+
+/* vi_files.mm */
+"Whole device" = "Toàn bộ thiết bị";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Sai tên người dùng hoặc mật khẩu.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Bạn đang dùng phiên bản mới nhất";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Kết nối của bạn không phải là kết nối riêng tư";

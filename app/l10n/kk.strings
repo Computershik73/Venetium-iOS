@@ -1,10 +1,22 @@
 /* Venetium iOS үшін: интерфейстің қазақша жолдары (кілттер — ағылшынша, en.strings-тен). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ ешқандай дерек жібермеді.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ ГБ";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ қазір бұл сұрауды өңдей алмайды.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ КБ";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ МБ";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ сізді тым көп рет қайта бағыттады.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ тым ұзақ жауап бермеді.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/с";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d сағ қалды";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d мин қалды";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d с қалды";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB арқылы қосылған компьютер «Жүктеп алынғандар» мен USB жадындағы файлдарды көреді.";
+
 /* vi_settings.mm */
 "About" = "Бағдарлама туралы";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium туралы";
+
+/* vi_password_ui.mm */
+"Add a password" = "Құпия сөз қосу";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Мекенжай жолағы төменде";
@@ -49,13 +79,19 @@
 "Allow" = "Рұқсат беру";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Соңғы қойындылар да кіреді";
+"Also the recent tabs and the list of downloads" = "Соңғы қойындылар мен жүктеп алулар тізімі де кіреді";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Әрқашан сену: %@ сайты және оның барлық қосалқы домендері";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Бұл файлды ашқан кез келген адам құпия сөздеріңізді оқи алады. Қажет болмағанда оны жойыңыз.";
+
 /* vi_settings.mm */
 "Appearance" = "Сыртқы түрі";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Жүктеп алар алдында сұрау";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Шабуылдаушылар %@ сайтынан ақпаратыңызды ұрлауға әрекеттенуі мүмкін (мысалы, құпия сөздерді, хабарларды немесе несие карталарын).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Кэштелген суреттер мен файлдар";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Бас тарту";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Таңдалған қалтаға жазу мүмкін емес, сондықтан файл «Жүктеп алынғандарға» түседі.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Жүктеп алу қалтасына жазу мүмкін емес. Параметрлерден басқасын таңдаңыз.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Сертификат ерекшеліктері";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Жаңартуларды тексеру";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Жаңартуларды күн сайын тексеру";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Жаңартулар тексерілуде…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Байланысты тексеру (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Прокси серверді, брандмауэрді және DNS-ті тексеру";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Таңдау";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Тазалау";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Тарих тазалансын ба?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Жүктеп алулар тізімін тазалау";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Соңғы қойындылар тізімі тазалансын ба?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Жабу";
 
 /* vi_tab_stack.mm */
 "Close all" = "Барлығын жабу";
+
+/* vi_downloads.mm */
+"Connection lost" = "Байланыс жоғалды";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie файлдары мен сайт деректері";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Көшіру";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Сілтемені көшіру";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Құпия сөзді көшіру";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Пайдаланушы атын көшіру";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Қалта жасалмады";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Жаңарту жүктеп алынбады";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Жаңарту орнатылмады";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub-қа қосылу мүмкін болмады";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Құпия сөз сақталмады";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Фотосуреттерге сақталмады";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Файл жазылмады";
+
+/* vi_files.mm */
+"Create" = "Жасау";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Жою";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Файлды жою";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Құпия сөзді жою";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Жойылған";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Компьютерлік нұсқа";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Әдепкіде компьютерлік нұсқа";
+
+/* vi_files.mm */
+"Documents" = "Құжаттар";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Қаржылай қолдау (әзірге тек ТМД елдерінде)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Рұқсат бермеу";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Жүктеп алу";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Суретті жүктеп алу";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Сілтемені жүктеп алу";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Жүктеп алу кідіртілді. Venetium-ды ашқанда жалғасады.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Жаңартуларды Wi-Fi арқылы жүктеп алу";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Жүктеп алынды: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Жүктеп алынғандар";
+
 /* vi_settings.mm */
 "Engine" = "Қозғалтқыш";
 
 /* vi_settings.mm */
 "Engine switches" = "Қозғалтқыш кілттері";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Файлға экспорттау";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Файл серверден табылмады";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Құпия сөздерді толтыру";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Беттен табу";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Қалта";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Қалта: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Алға";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Тарих";
 
+/* vi_files.mm */
+"Home folder" = "Үй қалтасы";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Басты бет";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Суреттер";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Файлдан импорттау";
+
+/* vi_update_ui.mm */
+"Install" = "Орнату";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Ол жылжытылған, өзгертілген немесе жойылған болуы мүмкін.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Журнал көшірілді";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Мәзір";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Жиі кіретін";
+
+/* vi_password_ui.mm */
+"Never" = "Ешқашан";
+
+/* vi_password_ui.mm */
+"Never save for" = "Мыналар үшін сақтамау";
+
+/* vi_files.mm */
+"New folder" = "Жаңа қалта";
+
+/* vi_password_ui.mm */
+"New password" = "Жаңа құпия сөз";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Жаңа қойынды";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Жаңа қойынды беті";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Бұл құрылғыдағы ешбір қолданба бұл файлды аша алмайды";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Әзірге бетбелгі жоқ";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Әзірге жүктеп алынған файл жоқ";
+
+/* vi_files.mm */
+"No folders here." = "Мұнда қалта жоқ.";
 
 /* vi_error_page.mm */
 "No internet" = "Интернет байланысы жоқ";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Әзірге ешбір бетке кірмегенсіз";
 
+/* vi_files.mm */
+"No suitable files here." = "Мұнда жарамды файл жоқ.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Жақында жабылған қойынды жоқ";
+
+/* vi_password_ui.mm */
+"No user name" = "Пайдаланушы аты жоқ";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Мына веб-мекенжай бойынша веб-бет табылмады: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Әзірге жоқ. Сайтқа кіргенде, Venetium құпия сөзді сақтауды ұсынады.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Жоқ. Оны сертификат қатесі бетінде қосуға болады: «Қосымша», содан кейін «Әрқашан сену».";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Құрылғыда орын жеткіліксіз";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Орын жеткіліксіз: %1$@ керек, %2$@ бос";
+
+/* vi_downloads.mm */
+"Not finished" = "Аяқталмаған";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Ештеңе табылмады";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Құпия сөздерді сақтауды ұсыну";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Әр жолға бір кілт, мысалы --enable-features=Name. Venetium оларды келесі іске қосылғанда оқиды.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Ашу";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Суретті жаңа қойындыда ашу";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Жаңа қойындыда ашу";
+
+/* vi_files.mm */
+"Open in…" = "Басқа қолданбада ашу…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Жаңа қойындыда ашылды";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Беттер келесі жолы баяу жүктеледі";
+
+/* vi_password_ui.mm */
+"Password" = "Құпия сөз";
+
+/* vi_password_ui.mm */
+"Password copied" = "Құпия сөз көшірілді";
+
+/* vi_password_ui.mm */
+"Password saved" = "Құпия сөз сақталды";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Құпия сөздер";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Құпия сөздер құрылғының кілттер бауында шифрланған. Chrome немесе басқа браузерден экспортталған CSV файлын импорттай аласыз.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Импортталған құпия сөздер: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Кідірту";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Кідіртілген";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Қалқымалы терезе бөгелді";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Қайта жүктеу";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Тек тізімнен алып тастау";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Жалғастыру";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "қайталануда…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Сақтау";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Суретті Фотосуреттерге сақтау";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@ үшін құпия сөз сақталсын ба?";
+
+/* vi_files.mm */
+"Save to Photos" = "Фотосуреттерге сақтау";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Сақталған құпия сөздер";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "%@ ішіне сақталды";
+
+/* vi_files.mm */
+"Saved to Photos" = "Фотосуреттерге сақталды";
 
 /* vi_settings.mm */
 "Search engine" = "Іздеу жүйесі";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Параметрлер";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Бөлісу";
+
+/* vi_files.mm */
+"Show in %@" = "%@ ішінде көрсету";
+
+/* vi_password_ui.mm */
+"Show password" = "Құпия сөзді көрсету";
+
+/* vi_password_ui.mm */
+"Sign in" = "Кіру";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Көптеген сайттардан шығасыз";
 
+/* vi_password_ui.mm */
+"Site" = "Сайт";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Сайт немесе пайдаланушы аты";
+
 /* vi_settings.mm */
 "Site settings" = "Сайт параметрлері";
+
+/* vi_password_ui.mm */
+"Strong password" = "Сенімді құпия сөз";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Қойындылар: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Құрылғы сағаты қате болуы мүмкін: ол %@ көрсетіп тұр.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Жүктеп алынған файл зақымдалған";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Жүктеп алынған файлдар құрылғыда қалады.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Қозғалтқыш нұсқасы — Chromium нұсқасы; порт нұсқасы — Venetium-ның өз нұсқасы.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Файл енді жоқ";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Оны басты бет түймесі ашады.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Бет жабылды: оған бардан көп жад керек";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Құпия сөздер енді Venetium-да. Файлды ашқан кез келген адам оларды әлі де оқи алады.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Прокси сервер пайдаланушы аты мен құпия сөзді талап етеді.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ серверінің IP мекенжайы табылмады.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Сервер жүктеп алудан бас тартты";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Жүйе тілі, егер ол Venetium-да бар болса.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Бұл өзгерістер Venetium қайта іске қосылғанда күшіне енеді.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Бұл файлда құпия сөздер жоқ";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Бұған қате конфигурация немесе байланысыңызды шабуылдаушының ұстап алуы себеп болуы мүмкін.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Бұл сайт қауіпсіз байланыс бере алмайды";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Бұл сайт пайдаланушы аты мен құпия сөзді талап етеді.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Бұл сайт камера мен микрофонды пайдаланғысы келеді.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Бұл сайт микрофонды пайдаланғысы келеді.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Сақталған құпия сөздерді көрсету үшін";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Қайталау";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Оның cookie файлдарын өшіріп көріңіз: мәзір, «Шолу деректерін өшіру».";
 
 /* vi_error_page.mm */
 "Try:" = "Мыналарды байқап көріңіз:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Жаңарту";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@ үшін құпия сөз жаңартылсын ба?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Жаңартулар";
+
+/* vi_files.mm */
+"USB storage" = "USB жады";
+
+/* vi_password_ui.mm */
+"User name" = "Пайдаланушы аты";
+
+/* vi_password_ui.mm */
+"User name copied" = "Пайдаланушы аты көшірілді";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ қолжетімді";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ жүктеп алынуда";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ орнатуға дайын";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium мұнда жаза алмайды. Басқа қалтаны таңдаңыз.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium GitHub-ты күніне бір рет тексереді. Жаңарту тек сіздің келісіміңізбен және оған әзірлеуші қол қойған болса ғана орнатылады.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium күтпеген жерден жабылды: бет қайта ашылмады";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub-тағы Windows 10 Mobile-ға арналған Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium жаңартылуда…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium — 32 биттік ARM-дағы Windows 10-ға арналған Chromium 150 (Surface RT, Surface 2): қозғалтқыштың бүкіл ARM32 порты — hamed7ir еңбегі. Windows 10 Mobile-ға арналған Venetium hamed7ir-дің өтініші бойынша соның негізінде жасалған, ал iOS-қа арналған Venetium оның атауы мен интерфейсін сақтайды.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub-тағы Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium %@ нұсқасына жаңартылды";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium бір-екі минутқа жабылып, қайта ашылады";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium интерфейсінің тілі және сайттардан сұралатын тіл.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium жарнама бөгегіші %@ мекенжайын бөгеді. Мәзірдегі «Жарнаманы бөгеу» оны сайт үшін өшіреді.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Нұсқа";
 
 /* vi_settings.mm */
 "Web address" = "Веб-мекенжай";
+
+/* vi_update_ui.mm */
+"What’s new" = "Не жаңалық";
+
+/* vi_files.mm */
+"Whole device" = "Бүкіл құрылғы";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Пайдаланушы аты немесе құпия сөз қате.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Сізде соңғы нұсқа";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Байланысыңыз құпия емес";

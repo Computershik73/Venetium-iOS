@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface's strings in Korean (ko). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@에서 데이터를 전송하지 않았습니다.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@에서 현재 이 요청을 처리할 수 없습니다.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@에서 리디렉션한 횟수가 너무 많습니다.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@에서 응답하는 데 시간이 너무 오래 걸립니다.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/초";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d시간 남음";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d분 남음";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d초 남음";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB로 연결한 컴퓨터에서 ‘다운로드’와 ‘USB 저장공간’의 파일을 볼 수 있습니다.";
+
 /* vi_settings.mm */
 "About" = "정보";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium 정보";
+
+/* vi_password_ui.mm */
+"Add a password" = "비밀번호 추가";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "주소창을 하단에 표시";
@@ -49,13 +79,19 @@
 "Allow" = "허용";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "최근 탭 포함";
+"Also the recent tabs and the list of downloads" = "최근 탭 및 다운로드 목록 포함";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "%@ 및 모든 하위 도메인을 항상 신뢰";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "이 파일을 여는 사람은 누구나 비밀번호를 읽을 수 있습니다. 더 이상 필요하지 않으면 삭제하세요.";
+
 /* vi_settings.mm */
 "Appearance" = "모양";
+
+/* vi_settings.mm */
+"Ask before downloading" = "다운로드 전에 확인";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "공격자가 %@에서 사용자의 정보(예: 비밀번호, 메시지, 신용카드)를 도용하려고 시도 중일 수 있습니다.";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "캐시된 이미지 및 파일";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "취소";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "선택한 폴더에 쓸 수 없어 파일이 ‘다운로드’에 저장됩니다.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "다운로드 폴더에 쓸 수 없습니다. 설정에서 다른 폴더를 선택하세요.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "인증서 예외";
+
+/* vi_update_ui.mm */
+"Check for updates" = "업데이트 확인";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "매일 업데이트 확인";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "업데이트 확인 중…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "연결(Wi-Fi, VPN) 확인";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "프록시, 방화벽 및 DNS 확인";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "선택";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "모두 삭제";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "방문 기록을 삭제하시겠습니까?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "다운로드 목록 지우기";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "최근 탭 목록을 삭제하시겠습니까?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "닫기";
 
 /* vi_tab_stack.mm */
 "Close all" = "모두 닫기";
+
+/* vi_downloads.mm */
+"Connection lost" = "연결 끊김";
 
 /* vi_settings.mm */
 "Cookies and site data" = "쿠키 및 사이트 데이터";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "복사";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "링크 복사";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "비밀번호 복사";
+
+/* vi_password_ui.mm */
+"Copy user name" = "사용자 이름 복사";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "폴더를 만들 수 없음";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "업데이트를 다운로드할 수 없음";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "업데이트를 설치할 수 없음";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub에 연결할 수 없음";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "비밀번호를 저장할 수 없음";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "사진에 저장할 수 없음";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "파일을 쓸 수 없음";
+
+/* vi_files.mm */
+"Create" = "만들기";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "삭제";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "파일 삭제";
+
+/* vi_password_ui.mm */
+"Delete the password" = "비밀번호 삭제";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "삭제됨";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "데스크톱 사이트";
 
 /* vi_settings.mm */
 "Desktop site by default" = "데스크톱 사이트 기본 사용";
+
+/* vi_files.mm */
+"Documents" = "문서";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "후원(현재는 독립국가연합 내에서만)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "허용 안 함";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "다운로드";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "이미지 다운로드";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "링크 다운로드";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "다운로드가 일시중지되었습니다. Venetium을 열면 계속됩니다.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Wi-Fi로 업데이트 다운로드";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "다운로드됨: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "다운로드";
+
 /* vi_settings.mm */
 "Engine" = "엔진";
 
 /* vi_settings.mm */
 "Engine switches" = "엔진 스위치";
 
+/* vi_password_ui.mm */
+"Export to a file" = "파일로 내보내기";
+
+/* vi_downloads.mm */
+"File not found on the server" = "서버에서 파일을 찾을 수 없음";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "비밀번호 자동 입력";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "페이지에서 찾기";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "폴더";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "폴더: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "앞으로";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "방문 기록";
 
+/* vi_files.mm */
+"Home folder" = "홈 폴더";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "홈페이지";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "이미지";
+
+/* vi_password_ui.mm */
+"Import from a file" = "파일에서 가져오기";
+
+/* vi_update_ui.mm */
+"Install" = "설치";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "파일이 이동, 수정 또는 삭제되었을 수 있습니다.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "로그 복사됨";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "메뉴";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "자주 방문한 페이지";
+
+/* vi_password_ui.mm */
+"Never" = "저장 안 함";
+
+/* vi_password_ui.mm */
+"Never save for" = "저장 안 함 목록";
+
+/* vi_files.mm */
+"New folder" = "새 폴더";
+
+/* vi_password_ui.mm */
+"New password" = "새 비밀번호";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "새 탭";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "새 탭 페이지";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "이 파일을 열 수 있는 앱이 기기에 없음";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "아직 북마크가 없습니다";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "아직 다운로드한 항목이 없습니다";
+
+/* vi_files.mm */
+"No folders here." = "폴더가 없습니다.";
 
 /* vi_error_page.mm */
 "No internet" = "인터넷에 연결되어 있지 않음";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "아직 방문한 페이지가 없습니다";
 
+/* vi_files.mm */
+"No suitable files here." = "적합한 파일이 없습니다.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "최근에 닫은 탭이 없습니다";
+
+/* vi_password_ui.mm */
+"No user name" = "사용자 이름 없음";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "다음 웹 주소에 대한 웹페이지를 찾을 수 없습니다: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "아직 없습니다. 사이트에 로그인하면 Venetium에서 비밀번호 저장을 제안합니다.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "없음. 인증서 오류 페이지에서 ‘고급’, ‘항상 신뢰’를 차례로 누르면 추가됩니다.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "기기의 저장공간 부족";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "공간 부족: %1$@ 필요, %2$@ 남음";
+
+/* vi_downloads.mm */
+"Not finished" = "완료되지 않음";
+
+/* vi_password_ui.mm */
+"Nothing found" = "검색 결과 없음";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "비밀번호 저장 제안";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "한 줄에 하나씩 --enable-features=Name 형식으로 입력합니다. Venetium을 다시 시작할 때 읽어 들입니다.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "열기";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "새 탭에서 이미지 열기";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "새 탭에서 열기";
+
+/* vi_files.mm */
+"Open in…" = "다음에서 열기…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "새 탭에서 열림";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "다음 방문 시 페이지 로드가 느려짐";
+
+/* vi_password_ui.mm */
+"Password" = "비밀번호";
+
+/* vi_password_ui.mm */
+"Password copied" = "비밀번호 복사됨";
+
+/* vi_password_ui.mm */
+"Password saved" = "비밀번호 저장됨";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "비밀번호";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "비밀번호는 기기의 키체인에 암호화되어 저장됩니다. Chrome 또는 다른 브라우저에서 내보낸 CSV 파일을 가져올 수 있습니다.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "가져온 비밀번호: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "일시중지";
+
+/* vi_downloads_ui.mm */
+"Paused" = "일시중지됨";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "팝업 차단됨";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "새로고침";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "목록에서만 삭제";
+
+/* vi_downloads_ui.mm */
+"Resume" = "재개";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "다시 시도 중…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "저장";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "사진에 이미지 저장";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@의 비밀번호를 저장하시겠습니까?";
+
+/* vi_files.mm */
+"Save to Photos" = "사진에 저장";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "저장된 비밀번호";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "%@에 저장됨";
+
+/* vi_files.mm */
+"Saved to Photos" = "사진에 저장됨";
 
 /* vi_settings.mm */
 "Search engine" = "검색엔진";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "설정";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "공유";
+
+/* vi_files.mm */
+"Show in %@" = "%@에서 보기";
+
+/* vi_password_ui.mm */
+"Show password" = "비밀번호 표시";
+
+/* vi_password_ui.mm */
+"Sign in" = "로그인";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "대부분의 사이트에서 로그아웃됨";
 
+/* vi_password_ui.mm */
+"Site" = "사이트";
+
+/* vi_password_ui.mm */
+"Site or user name" = "사이트 또는 사용자 이름";
+
 /* vi_settings.mm */
 "Site settings" = "사이트 설정";
+
+/* vi_password_ui.mm */
+"Strong password" = "안전한 비밀번호";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "탭: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "기기의 시계가 잘못되었을 수 있습니다(현재 표시: %@).";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "다운로드한 파일이 손상됨";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "다운로드한 파일은 기기에 남습니다.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "엔진 버전은 Chromium의 버전이며, 포팅 버전은 Venetium 자체의 버전입니다.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "파일이 더 이상 없습니다";
 
 /* vi_settings.mm */
 "The Home button opens it." = "홈 버튼을 누르면 열립니다.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "페이지를 닫았습니다: 사용할 수 있는 것보다 많은 메모리가 필요합니다";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "비밀번호가 이제 Venetium에 있습니다. 파일을 여는 사람은 여전히 비밀번호를 읽을 수 있습니다.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "프록시 서버에 사용자 이름과 비밀번호가 필요합니다.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@의 서버 IP 주소를 찾을 수 없습니다.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "서버에서 다운로드를 거부함";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "시스템 언어(Venetium에서 지원하는 경우).";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "이 설정은 Venetium을 다시 시작하면 적용됩니다.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "이 파일에는 비밀번호가 없습니다";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "이 문제는 잘못된 구성이나 공격자의 연결 가로채기로 인해 발생할 수 있습니다.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "사이트에서 보안 연결을 제공할 수 없음";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "이 사이트에는 사용자 이름과 비밀번호가 필요합니다.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "이 사이트에서 카메라와 마이크를 사용하려고 합니다.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "이 사이트에서 마이크를 사용하려고 합니다.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "저장된 비밀번호를 표시하기 위해";
+
+/* vi_downloads_ui.mm */
+"Try again" = "다시 시도";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "이 사이트의 쿠키를 삭제해 보세요(메뉴의 ‘인터넷 사용 기록 삭제’).";
 
 /* vi_error_page.mm */
 "Try:" = "다음 방법을 시도해 보세요.";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "업데이트";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@의 비밀번호를 업데이트하시겠습니까?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "업데이트";
+
+/* vi_files.mm */
+"USB storage" = "USB 저장공간";
+
+/* vi_password_ui.mm */
+"User name" = "사용자 이름";
+
+/* vi_password_ui.mm */
+"User name copied" = "사용자 이름 복사됨";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ 사용 가능";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ 다운로드 중";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ 설치 준비 완료";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "여기에 쓸 수 없습니다. 다른 폴더를 선택하세요.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium은 하루에 한 번 GitHub를 확인합니다. 업데이트는 사용자가 동의하고 개발자가 서명한 경우에만 설치됩니다.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium이 예기치 않게 종료되었습니다. 페이지를 다시 열지 않았습니다";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub의 Windows 10 Mobile용 Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium 업데이트 중…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium은 32비트 ARM 기반 Windows 10(Surface RT, Surface 2)용 Chromium 150이며, 엔진의 ARM32 포팅 전체가 hamed7ir의 작업입니다. Windows 10 Mobile용 Venetium은 hamed7ir의 요청에 따라 이를 기반으로 만들어졌고, iOS용 Venetium은 그 이름과 인터페이스를 이어받았습니다.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub의 Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium이 %@(으)로 업데이트됨";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium이 1~2분간 종료된 후 다시 열립니다";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium의 표시 언어이자 웹사이트에 요청하는 언어입니다.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium의 광고 차단기가 %@을(를) 차단했습니다. 메뉴의 ‘광고 차단’으로 사이트별로 끌 수 있습니다.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "버전";
 
 /* vi_settings.mm */
 "Web address" = "웹 주소";
+
+/* vi_update_ui.mm */
+"What’s new" = "새로운 기능";
+
+/* vi_files.mm */
+"Whole device" = "전체 기기";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "사용자 이름 또는 비밀번호가 잘못되었습니다.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "최신 버전입니다";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "연결이 비공개로 설정되어 있지 않습니다";

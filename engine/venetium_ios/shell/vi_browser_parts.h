@@ -89,6 +89,8 @@ UIViewController* VIClearBrowsingData(VIBrowserController* browser);
 UIViewController* VIAbout(VIBrowserController* browser);
 // Venetium's log, to read or share.
 UIViewController* VILog(VIBrowserController* browser);
+// The files downloaded, and those that come in (vi_downloads_ui.mm).
+UIViewController* VIDownloadsListOf(VIBrowserController* browser);
 
 // The status bar's height over |view|, which iOS 7 runs under it only for
 // an app of its own SDK (vi_browser.mm).

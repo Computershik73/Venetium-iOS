@@ -1,0 +1,85 @@
+diff --git a/base/power_monitor/power_monitor_device_source.h b/base/power_monitor/power_monitor_device_source.h
+index 7c52bff4..a49f4b50 100644
+--- a/base/power_monitor/power_monitor_device_source.h
++++ b/base/power_monitor/power_monitor_device_source.h
+@@ -67,6 +67,13 @@ class BASE_EXPORT PowerMonitorDeviceSource : public PowerMonitorSource {
+       PowerThermalObserver::DeviceThermalState state) override;
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++  // While |hold| is set, an app in the background works on in time asked of iOS
++  // (a download, say): what is told of a suspension, and closes its connections
++  // then, is told only when this is let go of. On the main thread.
++  static void HoldSuspension(bool hold);
++#endif
++
+  private:
+   friend class PowerMonitorDeviceSourceTest;
+ 
+@@ -98,6 +105,11 @@ class BASE_EXPORT PowerMonitorDeviceSource : public PowerMonitorSource {
+   void PlatformDestroy();
+ #endif  // BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
+ 
++#if BUILDFLAG(IS_IOS)
++  // Tells of a suspension or its end, if it has changed.
++  static void UpdateSuspension();
++#endif
++
+ #if BUILDFLAG(IS_MAC)
+   // Callback from IORegisterForSystemPower(). |refcon| is the |this| pointer.
+   static void SystemPowerEventCallback(void* refcon,
+diff --git a/base/power_monitor/power_monitor_device_source_ios.mm b/base/power_monitor/power_monitor_device_source_ios.mm
+index c9fab879..6c67245c 100644
+--- a/base/power_monitor/power_monitor_device_source_ios.mm
++++ b/base/power_monitor/power_monitor_device_source_ios.mm
+@@ -10,6 +10,31 @@
+ 
+ namespace base {
+ 
++namespace {
++
++// On the main thread: the app is in the background, works on there, and what was
++// told last.
++bool g_in_background = false;
++bool g_held = false;
++bool g_suspended = false;
++
++}  // namespace
++
++// static
++void PowerMonitorDeviceSource::HoldSuspension(bool hold) {
++  g_held = hold;
++  UpdateSuspension();
++}
++
++// static
++void PowerMonitorDeviceSource::UpdateSuspension() {
++  const bool suspended = g_in_background && !g_held;
++  if (suspended != g_suspended) {
++    g_suspended = suspended;
++    ProcessPowerEvent(suspended ? SUSPEND_EVENT : RESUME_EVENT);
++  }
++}
++
+ PowerStateObserver::BatteryPowerStatus
+ PowerMonitorDeviceSource::GetBatteryPowerStatus() const {
+ #if TARGET_OS_SIMULATOR
+@@ -38,14 +63,16 @@ void PowerMonitorDeviceSource::PlatformInit() {
+                       object:nil
+                        queue:nil
+                   usingBlock:^(NSNotification* notification) {
+-                    ProcessPowerEvent(RESUME_EVENT);
++                    g_in_background = false;
++                    UpdateSuspension();
+                   }];
+   id background =
+       [nc addObserverForName:UIApplicationDidEnterBackgroundNotification
+                       object:nil
+                        queue:nil
+                   usingBlock:^(NSNotification* notification) {
+-                    ProcessPowerEvent(SUSPEND_EVENT);
++                    g_in_background = true;
++                    UpdateSuspension();
+                   }];
+   notification_observers_.push_back(foreground);
+   notification_observers_.push_back(background);

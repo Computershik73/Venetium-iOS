@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface's strings in Hindi (hi). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%2$@ में से %1$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ ने कोई डेटा नहीं भेजा.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ अभी इस अनुरोध को पूरा नहीं कर पा रहा है.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ ने आपको बहुत बार रीडायरेक्ट किया.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ ने जवाब देने में बहुत ज़्यादा समय लिया.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/से॰";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d घंटे बाकी";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d मिनट बाकी";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d सेकंड बाकी";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB से जुड़े कंप्यूटर को डाउनलोड और USB स्टोरेज की फ़ाइलें दिखती हैं.";
+
 /* vi_settings.mm */
 "About" = "जानकारी";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium के बारे में";
+
+/* vi_password_ui.mm */
+"Add a password" = "पासवर्ड जोड़ें";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "पता बार सबसे नीचे";
@@ -49,13 +79,19 @@
 "Allow" = "अनुमति दें";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "हाल ही के टैब भी";
+"Also the recent tabs and the list of downloads" = "हाल ही के टैब और डाउनलोड की सूची भी";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "%@ और उसके सभी सबडोमेन पर हमेशा भरोसा करें";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "इस फ़ाइल को खोलने वाला कोई भी आपके पासवर्ड पढ़ सकता है. ज़रूरत न रहने पर इसे मिटा दें.";
+
 /* vi_settings.mm */
 "Appearance" = "दिखावट";
+
+/* vi_settings.mm */
+"Ask before downloading" = "डाउनलोड से पहले पूछें";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "हमलावर शायद %@ से आपकी जानकारी चुराने की कोशिश कर रहे हैं (उदाहरण के लिए, पासवर्ड, मैसेज या क्रेडिट कार्ड).";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "कैश की गई इमेज और फ़ाइलें";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "रद्द करें";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "चुने गए फ़ोल्डर में लिखा नहीं जा सकता, इसलिए फ़ाइल डाउनलोड में जाएगी.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "डाउनलोड फ़ोल्डर में लिखा नहीं जा सकता. सेटिंग में कोई दूसरा फ़ोल्डर चुनें.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "सर्टिफ़िकेट के अपवाद";
+
+/* vi_update_ui.mm */
+"Check for updates" = "अपडेट देखें";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "हर दिन अपडेट देखें";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "अपडेट देखे जा रहे हैं…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "कनेक्शन (Wi-Fi, VPN) की जांच करना";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "प्रॉक्सी, फ़ायरवॉल और DNS की जांच करना";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "चुनें";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "मिटाएं";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "इतिहास मिटाना है?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "डाउनलोड की सूची मिटाएं";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "हाल ही के टैब की सूची मिटानी है?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "बंद करें";
 
 /* vi_tab_stack.mm */
 "Close all" = "सभी बंद करें";
+
+/* vi_downloads.mm */
+"Connection lost" = "कनेक्शन टूट गया";
 
 /* vi_settings.mm */
 "Cookies and site data" = "कुकी और साइट का डेटा";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "कॉपी करें";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "लिंक कॉपी करें";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "पासवर्ड कॉपी करें";
+
+/* vi_password_ui.mm */
+"Copy user name" = "उपयोगकर्ता नाम कॉपी करें";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "फ़ोल्डर नहीं बनाया जा सका";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "अपडेट डाउनलोड नहीं हो सका";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "अपडेट इंस्टॉल नहीं हो सका";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub तक नहीं पहुंचा जा सका";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "पासवर्ड सेव नहीं हो सका";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "फ़ोटो में सेव नहीं हो सका";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "फ़ाइल नहीं लिखी जा सकी";
+
+/* vi_files.mm */
+"Create" = "बनाएं";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "मिटाएं";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "फ़ाइल मिटाएं";
+
+/* vi_password_ui.mm */
+"Delete the password" = "पासवर्ड मिटाएं";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "मिटाई गई";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "डेस्कटॉप साइट";
 
 /* vi_settings.mm */
 "Desktop site by default" = "डिफ़ॉल्ट रूप से डेस्कटॉप साइट";
+
+/* vi_files.mm */
+"Documents" = "दस्तावेज़";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "दान करें (अभी सिर्फ़ सीआईएस देशों में)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "अनुमति न दें";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "डाउनलोड करें";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "इमेज डाउनलोड करें";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "लिंक डाउनलोड करें";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "डाउनलोड रुका है. Venetium खोलने पर यह जारी रहेगा.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Wi-Fi पर अपडेट डाउनलोड करें";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "डाउनलोड हो गया: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "डाउनलोड";
+
 /* vi_settings.mm */
 "Engine" = "इंजन";
 
 /* vi_settings.mm */
 "Engine switches" = "इंजन स्विच";
 
+/* vi_password_ui.mm */
+"Export to a file" = "फ़ाइल में एक्सपोर्ट करें";
+
+/* vi_downloads.mm */
+"File not found on the server" = "सर्वर पर फ़ाइल नहीं मिली";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "पासवर्ड अपने-आप भरें";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "पेज में ढूंढें";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "फ़ोल्डर";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "फ़ोल्डर: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "आगे जाएं";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "इतिहास";
 
+/* vi_files.mm */
+"Home folder" = "होम फ़ोल्डर";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "होम पेज";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "इमेज";
+
+/* vi_password_ui.mm */
+"Import from a file" = "फ़ाइल से इंपोर्ट करें";
+
+/* vi_update_ui.mm */
+"Install" = "इंस्टॉल करें";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "हो सकता है कि उसे कहीं और ले जाया गया हो, उसमें बदलाव किया गया हो या उसे मिटा दिया गया हो.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "लॉग कॉपी किया गया";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "मेन्यू";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "सबसे ज़्यादा देखे गए";
+
+/* vi_password_ui.mm */
+"Never" = "कभी नहीं";
+
+/* vi_password_ui.mm */
+"Never save for" = "इनके लिए कभी सेव न करें";
+
+/* vi_files.mm */
+"New folder" = "नया फ़ोल्डर";
+
+/* vi_password_ui.mm */
+"New password" = "नया पासवर्ड";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "नया टैब";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "नया टैब पेज";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "इस डिवाइस का कोई भी ऐप्लिकेशन यह फ़ाइल नहीं खोल सकता";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "अभी तक कोई बुकमार्क नहीं है";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "अभी तक कोई डाउनलोड नहीं है";
+
+/* vi_files.mm */
+"No folders here." = "यहां कोई फ़ोल्डर नहीं है.";
 
 /* vi_error_page.mm */
 "No internet" = "इंटरनेट नहीं है";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "अभी तक कोई पेज नहीं खोला गया";
 
+/* vi_files.mm */
+"No suitable files here." = "यहां कोई सही फ़ाइल नहीं है.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "हाल ही में कोई टैब बंद नहीं किया गया";
+
+/* vi_password_ui.mm */
+"No user name" = "कोई उपयोगकर्ता नाम नहीं";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "इस वेब पते के लिए कोई वेबपेज नहीं मिला: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "अभी कोई नहीं है. किसी साइट में साइन इन करने पर, Venetium पासवर्ड सेव करने के लिए पूछेगा.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "कोई नहीं. सर्टिफ़िकेट की गड़बड़ी वाले पेज से अपवाद जोड़ा जाता है: “बेहतर”, फिर “हमेशा भरोसा करें”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "डिवाइस में ज़रूरत के मुताबिक जगह नहीं है";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "जगह कम है: %1$@ चाहिए, %2$@ खाली है";
+
+/* vi_downloads.mm */
+"Not finished" = "पूरा नहीं हुआ";
+
+/* vi_password_ui.mm */
+"Nothing found" = "कुछ नहीं मिला";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "पासवर्ड सेव करने को पूछें";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "हर लाइन में एक स्विच, जैसे --enable-features=Name. Venetium अगली बार शुरू होने पर इन्हें पढ़ता है.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "खोलें";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "इमेज को नए टैब में खोलें";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "नए टैब में खोलें";
+
+/* vi_files.mm */
+"Open in…" = "इसमें खोलें…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "नए टैब में खोला गया";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "अगली बार पेज धीरे लोड होंगे";
+
+/* vi_password_ui.mm */
+"Password" = "पासवर्ड";
+
+/* vi_password_ui.mm */
+"Password copied" = "पासवर्ड कॉपी किया गया";
+
+/* vi_password_ui.mm */
+"Password saved" = "पासवर्ड सेव किया गया";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "पासवर्ड";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "पासवर्ड डिवाइस की कीचेन में एन्क्रिप्ट रहते हैं. Chrome या किसी दूसरे ब्राउज़र से एक्सपोर्ट की गई CSV फ़ाइल इंपोर्ट की जा सकती है.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "इंपोर्ट किए गए पासवर्ड: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "रोकें";
+
+/* vi_downloads_ui.mm */
+"Paused" = "रुका हुआ";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "पॉप-अप ब्लॉक किया गया";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "फिर से लोड करें";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "सिर्फ़ सूची से हटाएं";
+
+/* vi_downloads_ui.mm */
+"Resume" = "फिर शुरू करें";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "फिर कोशिश जारी है…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "सेव करें";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "इमेज को फ़ोटो में सेव करें";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@ का पासवर्ड सेव करें?";
+
+/* vi_files.mm */
+"Save to Photos" = "फ़ोटो में सेव करें";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "सेव किए गए पासवर्ड";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "यहां सेव किया गया: %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "फ़ोटो में सेव किया गया";
 
 /* vi_settings.mm */
 "Search engine" = "सर्च इंजन";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "सेटिंग";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "शेयर करें";
+
+/* vi_files.mm */
+"Show in %@" = "%@ में दिखाएं";
+
+/* vi_password_ui.mm */
+"Show password" = "पासवर्ड दिखाएं";
+
+/* vi_password_ui.mm */
+"Sign in" = "साइन इन करें";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "ज़्यादातर साइटों से साइन आउट हो जाएगा";
 
+/* vi_password_ui.mm */
+"Site" = "साइट";
+
+/* vi_password_ui.mm */
+"Site or user name" = "साइट या उपयोगकर्ता नाम";
+
 /* vi_settings.mm */
 "Site settings" = "साइट सेटिंग";
+
+/* vi_password_ui.mm */
+"Strong password" = "मज़बूत पासवर्ड";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "टैब: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "हो सकता है कि डिवाइस की घड़ी गलत हो: उसमें %@ दिख रहा है.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "डाउनलोड की गई फ़ाइल खराब है";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "डाउनलोड की गई फ़ाइलें डिवाइस में बनी रहेंगी.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "इंजन का वर्शन Chromium का है; पोर्ट का वर्शन Venetium का अपना है.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "फ़ाइल अब वहां नहीं है";
 
 /* vi_settings.mm */
 "The Home button opens it." = "होम बटन से यह पेज खुलता है.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "पेज बंद कर दिया गया: उसे उपलब्ध से ज़्यादा मेमोरी चाहिए";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "पासवर्ड अब Venetium में हैं. फ़ाइल खोलने वाला कोई भी उन्हें अब भी पढ़ सकता है.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "प्रॉक्सी सर्वर को उपयोगकर्ता नाम और पासवर्ड चाहिए.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ के सर्वर का IP पता नहीं मिल सका.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "सर्वर ने डाउनलोड करने से मना कर दिया";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "सिस्टम की भाषा, अगर वह Venetium में उपलब्ध हो.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "ये बदलाव Venetium के फिर से शुरू होने पर लागू होंगे.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "इस फ़ाइल में कोई पासवर्ड नहीं है";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ऐसा गलत कॉन्फ़िगरेशन की वजह से या किसी हमलावर के आपके कनेक्शन में दखल देने की वजह से हो सकता है.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "यह साइट सुरक्षित कनेक्शन नहीं दे सकती";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "इस साइट को उपयोगकर्ता नाम और पासवर्ड चाहिए.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "यह साइट कैमरे और माइक्रोफ़ोन का इस्तेमाल करना चाहती है।";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "यह साइट माइक्रोफ़ोन का इस्तेमाल करना चाहती है।";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "सेव किए गए पासवर्ड दिखाने के लिए";
+
+/* vi_downloads_ui.mm */
+"Try again" = "फिर से कोशिश करें";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "उसकी कुकी मिटाकर देखें: मेन्यू, फिर “ब्राउज़िंग डेटा मिटाएं”.";
 
 /* vi_error_page.mm */
 "Try:" = "ये तरीके आज़माएं:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "अपडेट करें";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@ का पासवर्ड अपडेट करें?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "अपडेट";
+
+/* vi_files.mm */
+"USB storage" = "USB स्टोरेज";
+
+/* vi_password_ui.mm */
+"User name" = "उपयोगकर्ता नाम";
+
+/* vi_password_ui.mm */
+"User name copied" = "उपयोगकर्ता नाम कॉपी किया गया";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ उपलब्ध है";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ डाउनलोड हो रहा है";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ इंस्टॉल के लिए तैयार है";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium यहां लिख नहीं सकता. कोई दूसरा फ़ोल्डर चुनें.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium दिन में एक बार GitHub देखता है. अपडेट सिर्फ़ आपकी सहमति से और डेवलपर के हस्ताक्षर होने पर ही इंस्टॉल होता है.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium अचानक बंद हो गया: पेज दोबारा नहीं खोला गया";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub पर Windows 10 Mobile के लिए Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium अपडेट हो रहा है…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium, 32-बिट ARM (Surface RT, Surface 2) पर चलने वाले Windows 10 के लिए Chromium 150 है: इंजन का पूरा ARM32 पोर्ट hamed7ir का काम है. Windows 10 Mobile के लिए Venetium, hamed7ir के अनुरोध पर इसी पर बनाया गया है, और iOS के लिए Venetium उसका नाम और इंटरफ़ेस अपनाता है.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub पर Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium को %@ पर अपडेट किया गया";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium एक-दो मिनट के लिए बंद होकर फिर खुलेगा";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium के इंटरफ़ेस की भाषा, और वेबसाइटों से मांगी जाने वाली भाषा.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium के विज्ञापन ब्लॉकर ने %@ को ब्लॉक कर दिया. मेन्यू में “विज्ञापन ब्लॉक करें” से इसे किसी साइट के लिए बंद किया जा सकता है.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "वर्शन";
 
 /* vi_settings.mm */
 "Web address" = "वेब पता";
+
+/* vi_update_ui.mm */
+"What’s new" = "नया क्या है";
+
+/* vi_files.mm */
+"Whole device" = "पूरा डिवाइस";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "उपयोगकर्ता नाम या पासवर्ड गलत है.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "आपके पास नया वर्शन है";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "आपका कनेक्शन निजी नहीं है";

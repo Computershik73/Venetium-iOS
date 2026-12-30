@@ -1,11 +1,23 @@
 /* Venetium for iOS: the interface's strings in Hungarian (hu).
    Keys are en.strings' English; see its header. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "A(z) %@ nem küldött adatot.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "A(z) %@ jelenleg nem tudja kezelni ezt a kérést.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "A(z) %@ túl sokszor irányította át.";
@@ -25,11 +37,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "A(z) %@ túl hosszú ideje nem válaszol.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/s";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d óra van hátra";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d perc van hátra";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d mp van hátra";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "Az USB-n csatlakoztatott számítógép a Letöltések és az USB-tárhely fájljait látja.";
+
 /* vi_settings.mm */
 "About" = "Névjegy";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "A Venetium névjegye";
+
+/* vi_password_ui.mm */
+"Add a password" = "Jelszó hozzáadása";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Címsor alul";
@@ -50,13 +80,19 @@
 "Allow" = "Engedélyezés";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "A legutóbbi lapokat is";
+"Also the recent tabs and the list of downloads" = "A legutóbbi lapokat és a letöltések listáját is";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Mindig megbízható: %@ és az összes aldomainje";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Aki megnyitja ezt a fájlt, elolvashatja a jelszavait. Ha már nincs rá szüksége, törölje.";
+
 /* vi_settings.mm */
 "Appearance" = "Megjelenés";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Kérdezzen letöltés előtt";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Előfordulhat, hogy támadók megpróbálják ellopni adatait (például jelszavait, üzeneteit vagy bankkártyaadatait) a(z) %@ webhelyről.";
@@ -103,11 +139,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gyorsítótárazott képek és fájlok";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Mégse";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "A kiválasztott mappába nem lehet írni, ezért a fájl a Letöltésekbe kerül.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "A letöltési mappába nem lehet írni. Válasszon másikat a Beállításokban.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Tanúsítványkivételek";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Frissítések keresése";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Napi frissítéskeresés";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Frissítések keresése…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "A kapcsolat ellenőrzése (Wi-Fi, VPN)";
@@ -115,7 +166,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "A proxy, a tűzfal és a DNS ellenőrzése";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Kiválasztás";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Törlés";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -130,14 +184,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Törli az előzményeket?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Letöltések listájának törlése";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Törli a legutóbbi lapok listáját?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Bezárás";
 
 /* vi_tab_stack.mm */
 "Close all" = "Összes bezárása";
+
+/* vi_downloads.mm */
+"Connection lost" = "Megszakadt a kapcsolat";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie-k és webhelyadatok";
@@ -145,17 +205,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Másolás";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Link másolása";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Jelszó másolása";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Felhasználónév másolása";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Nem sikerült létrehozni a mappát";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Nem sikerült letölteni a frissítést";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Nem sikerült telepíteni a frissítést";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "Nem sikerült elérni a GitHubot";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Nem sikerült menteni a jelszót";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Nem sikerült a Fotókba menteni";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Nem sikerült írni a fájlt";
+
+/* vi_files.mm */
+"Create" = "Létrehozás";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Törlés";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Fájl törlése";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Jelszó törlése";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "Törölve";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Asztali webhely";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Alapból asztali webhely";
+
+/* vi_files.mm */
+"Documents" = "Dokumentumok";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Adomány (egyelőre csak a FÁK-ban)";
@@ -166,14 +268,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Tiltás";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Letöltés";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Kép letöltése";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Link letöltése";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "A letöltés szünetel. A Venetium megnyitásakor folytatódik.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Frissítés letöltése Wi-Fin";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Letöltve: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Letöltések";
+
 /* vi_settings.mm */
 "Engine" = "Motor";
 
 /* vi_settings.mm */
 "Engine switches" = "Motorkapcsolók";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Exportálás fájlba";
+
+/* vi_downloads.mm */
+"File not found on the server" = "A fájl nem található a szerveren";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Jelszavak kitöltése";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Keresés az oldalon";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Mappa";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Mappa: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Előre";
@@ -190,6 +328,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Előzmények";
 
+/* vi_files.mm */
+"Home folder" = "Saját mappa";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Kezdőlap";
 
@@ -204,6 +345,12 @@
 
 /* vi_settings.mm */
 "Images" = "Képek";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Importálás fájlból";
+
+/* vi_update_ui.mm */
+"Install" = "Telepítés";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Lehet, hogy áthelyezték, módosították vagy törölték.";
@@ -226,11 +373,23 @@
 /* vi_settings.mm */
 "Log copied" = "Napló másolva";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menü";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Leglátogatottabb";
+
+/* vi_password_ui.mm */
+"Never" = "Soha";
+
+/* vi_password_ui.mm */
+"Never save for" = "Nincs mentés ezeknél";
+
+/* vi_files.mm */
+"New folder" = "Új mappa";
+
+/* vi_password_ui.mm */
+"New password" = "Új jelszó";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Új lap";
@@ -238,8 +397,17 @@
 /* vi_settings.mm */
 "New tab page" = "Új lap oldal";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Az eszközön egy app sem tudja megnyitni ezt a fájlt";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Még nincsenek könyvjelzők";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Még nincsenek letöltések";
+
+/* vi_files.mm */
+"No folders here." = "Itt nincsenek mappák.";
 
 /* vi_error_page.mm */
 "No internet" = "Nincs internetkapcsolat";
@@ -247,23 +415,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Még nem látogatott meg oldalt";
 
+/* vi_files.mm */
+"No suitable files here." = "Itt nincsenek megfelelő fájlok.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Nemrég nem zárt be lapot";
+
+/* vi_password_ui.mm */
+"No user name" = "Nincs felhasználónév";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Nem található weboldal a következő webcímen: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Még nincs egy sem. Amikor bejelentkezik egy webhelyre, a Venetium felajánlja a jelszó mentését.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Nincs. Tanúsítványhiba oldalán adható hozzá: Speciális, majd „Mindig megbízható”.";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Nincs elég hely az eszközön";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Kevés a hely: %1$@ kell, %2$@ szabad";
+
+/* vi_downloads.mm */
+"Not finished" = "Nem fejeződött be";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Nincs találat";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Jelszómentés felajánlása";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Soronként egy kapcsoló, például --enable-features=Name. A Venetium a következő indításkor olvassa be őket.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Megnyitás";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Kép megnyitása új lapon";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Megnyitás új lapon";
+
+/* vi_files.mm */
+"Open in…" = "Megnyitás itt…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Megnyitva új lapon";
@@ -273,6 +471,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Az oldalak legközelebb lassabban töltődnek be";
+
+/* vi_password_ui.mm */
+"Password" = "Jelszó";
+
+/* vi_password_ui.mm */
+"Password copied" = "Jelszó másolva";
+
+/* vi_password_ui.mm */
+"Password saved" = "Jelszó mentve";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Jelszavak";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "A jelszavak titkosítva vannak az eszköz kulcskarikájában. Importálhat Chrome-ból vagy más böngészőből exportált CSV-fájlt.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Importált jelszavak: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Szünet";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Szüneteltetve";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Előugró ablak letiltva";
@@ -301,8 +523,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Újratöltés";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Eltávolítás csak a listából";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Folytatás";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "újrapróbálkozás…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Mentés";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Kép mentése a Fotókba";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "Menti a(z) %@ jelszavát?";
+
+/* vi_files.mm */
+"Save to Photos" = "Mentés a Fotókba";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Mentett jelszavak";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "Mentve ide: %@";
+
+/* vi_files.mm */
+"Saved to Photos" = "Mentve a Fotókba";
 
 /* vi_settings.mm */
 "Search engine" = "Keresőmotor";
@@ -313,14 +562,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Beállítások";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Megosztás";
+
+/* vi_files.mm */
+"Show in %@" = "Megjelenítés: %@";
+
+/* vi_password_ui.mm */
+"Show password" = "Jelszó megjelenítése";
+
+/* vi_password_ui.mm */
+"Sign in" = "Bejelentkezés";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "A legtöbb webhelyről kijelentkeztet";
 
+/* vi_password_ui.mm */
+"Site" = "Webhely";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Webhely vagy felhasználónév";
+
 /* vi_settings.mm */
 "Site settings" = "Webhelybeállítások";
+
+/* vi_password_ui.mm */
+"Strong password" = "Erős jelszó";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Lapok: %lu";
@@ -346,8 +613,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Lehet, hogy rosszul jár az eszköz órája, amely szerint most %@ van.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "A letöltött fájl sérült";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "A letöltött fájlok az eszközön maradnak.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "A motor verziója a Chromiumé, a port verziója a Venetium sajátja.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "A fájl már nincs ott";
 
 /* vi_settings.mm */
 "The Home button opens it." = "A Kezdőlap gomb nyitja meg.";
@@ -367,8 +643,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Az oldal bezárult: több memóriát igényel, mint amennyi van";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "A jelszavak már a Venetiumban vannak. A fájlt megnyitva bárki továbbra is elolvashatja őket.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "A proxyszerver felhasználónevet és jelszót kér.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "A(z) %@ szerverének IP-címe nem található.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "A szerver elutasította a letöltést";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "A rendszer nyelve, ha a Venetium ismeri.";
@@ -378,6 +663,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Ezek a Venetium következő indításakor lépnek életbe.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Ez a fájl nem tartalmaz jelszavakat";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Ezt hibás konfiguráció vagy a kapcsolatot lehallgató támadó okozhatja.";
@@ -418,6 +706,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Ez a webhely nem tud biztonságos kapcsolatot nyújtani";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Ez a webhely felhasználónevet és jelszót kér.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Ez a webhely használni szeretné a kamerát és a mikrofont.";
 
@@ -427,17 +718,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Ez a webhely használni szeretné a mikrofont.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "A mentett jelszavak megjelenítéséhez";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Újra";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Próbálja meg törölni a webhely cookie-jait: menü, „Böngészési adatok törlése”.";
 
 /* vi_error_page.mm */
 "Try:" = "Próbálja ki a következőket:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Frissítés";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "Frissíti a(z) %@ jelszavát?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Frissítések";
+
+/* vi_files.mm */
+"USB storage" = "USB-tárhely";
+
+/* vi_password_ui.mm */
+"User name" = "Felhasználónév";
+
+/* vi_password_ui.mm */
+"User name copied" = "Felhasználónév másolva";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Elérhető a Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "A Venetium %@ letöltése folyamatban";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "A Venetium %@ telepíthető";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "A Venetium ide nem tud írni. Válasszon másik mappát.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "A Venetium naponta egyszer ellenőrzi a GitHubot. Frissítés csak az Ön beleegyezésével és csak a fejlesztő aláírásával települ.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "A Venetium váratlanul bezárult: az oldal nem nyílt meg újra";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "A Windows 10 Mobile-os Venetium a GitHubon";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "A Venetium frissítése folyamatban…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "A Venetium a Chromium 150 Windows 10-re, 32 bites ARM-re (Surface RT, Surface 2): a motor teljes ARM32-portja hamed7ir munkája. Erre épül hamed7ir kérésére a Windows 10 Mobile-os Venetium, az iOS-es Venetium pedig annak nevét és felületét viseli.";
@@ -448,17 +781,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "A Venetium a GitHubon";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "A Venetium frissítve erre a verzióra: %@";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "A Venetium egy-két percre bezárul, majd újra megnyílik";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "A Venetium szövegeinek nyelve, és az a nyelv, amelyet a webhelyektől kér.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "A Venetium hirdetésblokkolója letiltotta a következőt: %@. A menü „Hirdetések letiltása” pontjával egy webhelyen kikapcsolható.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Verzió";
 
 /* vi_settings.mm */
 "Web address" = "Webcím";
+
+/* vi_update_ui.mm */
+"What’s new" = "Újdonságok";
+
+/* vi_files.mm */
+"Whole device" = "Teljes eszköz";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Hibás felhasználónév vagy jelszó.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Ön a legújabb verziót használja";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "A kapcsolat nem privát";

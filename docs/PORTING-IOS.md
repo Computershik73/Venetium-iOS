@@ -1168,6 +1168,78 @@ the content layer) as one executable, `Venetium`:
 
   work/linux32/asks.sh of the development tree asks for some 190 such things one
   after another, in the engine built for the PC, and says which end it;
+- downloads (shell/vi_downloads.h). content fetches them; content_shell has a
+  delegate for that only for tests. The browser's own:
+  - asks before anything of a file is fetched: content waits for the answer to
+    "where to" (`DetermineDownloadTarget`), and the download is paused at its
+    first bytes meanwhile. Until then it lies in Venetium's folder, then as
+    `NAME.crdownload` where the file is to be;
+  - puts them where the settings say, at first `/var/mobile/Media/Downloads`,
+    which a computer sees over USB and other apps know; any folder that the app
+    may write to can be chosen (iOS 5 to 10 have no "Files": vi_files.h). Where
+    it may not (an .ipa in its sandbox), the app's own Documents;
+  - tries again after a break, six times with 2 to 60 s in between and from the
+    first again once 256 KB came (content does not, on iOS), at once when the
+    network is back, and after a start of the app. What there is of the file stays:
+    `If-Range` with the server's version of it, or, where a server names none, the
+    last KB fetched twice and compared
+    (`AllowDownloadResumptionWithoutStrongValidators`);
+  - goes on in the background. iOS gives an app that is left 3 to 10 minutes at
+    the most; `unboundedTaskCompletion` in Info.plist (`UIBackgroundModes`), for
+    an app in /Applications, as long as it takes (an iPhone 4 on iOS 7.1.2 says
+    so, and does). Chromium takes an app that is left for one that sleeps, and
+    closes its connections at once: every download broke off there and began
+    again from where it was. That word is held back while one comes in
+    (`PowerMonitorDeviceSource::HoldSuspension`, patch 0184). With nothing coming in
+    for three minutes the app lets itself be stopped after all: a server that falls
+    silent would keep the device awake all night. What plays is paused as the app is
+    left, as before;
+- passwords. Chromium's password manager is a part of Chrome (its sync, its
+  preferences, its interface), so this is one of its own, in three pieces:
+  - on the page (vi_password_agent.h, over Blink's `WebAutofillClient`): what is a
+    sign-in, a new password, a change of one (vi_password_forms.h); what was
+    sent, by a form or by a script; and whether the page then went on. What is
+    filled in as a page loads is shown but not given to the page's scripts before
+    the user touches the page, as in Chrome;
+  - what decides (vi_passwords.h, which knows nothing of iOS). A sign-in is offered
+    to be kept only once it worked: the page went on, and does not ask for it
+    again. It is filled in by itself only on the scheme, server and port it was
+    kept for, not in a frame of another site's page, and never on http what was
+    kept on https; on another server of the same domain, by the key over the
+    keyboard;
+  - the keychain and the interface (vi_password_store.h, vi_password_ui.h).
+
+  A server's own question (HTTP's: routers, printers) content_shell answers with
+  "cancelled"; it is asked now, and kept the same way. The development tree has a
+  server with 27 kinds of signing in that the engine built for the PC goes through,
+  with a client that keeps passwords in memory (tests/passwords_for_tests.cc,
+  `content_shell_vi_passwords`);
+- its own updates (shell/vi_update.h, installer/). To install a package one has to
+  be root, which the browser is not, so the package has a program that is
+  (`/usr/libexec/venetium/vi_install`, setuid). Any app of the device can start it,
+  so it does one thing only and believes nobody:
+  - it takes no arguments, clears its surroundings, and looks in one place: the
+    package that the browser fetched and the note beside it (installer/
+    update_note.h), which names a version, a size and a SHA-256 and is signed with
+    this project's key (Ed25519). The key's public half is in the program;
+    `tools/sign-update.py` writes the note with the other one;
+  - it copies the package to where only root may write, and what is checked is that
+    copy, which is what dpkg then gets. An older version than the installed one is
+    refused, too: it may have a fault that is known by now;
+  - when all is well it says so, the browser saves its tabs and ends (for its old
+    engine and the new one there is seldom room), dpkg installs, and the browser is
+    opened again, by SpringBoard's own service: `uiopen` on iOS 7 says that it did
+    and does not. /var/log/venetium-update.log tells of it, and the next log of
+    Venetium has that;
+  - it is linked for an address nobody knows before, unlike the browser
+    (`ios_position_dependent`), so what it shares with it, BoringSSL's Ed25519, is
+    compiled once more in a toolchain of its own (installer/BUILD.gn).
+
+  The browser asks GitHub for the newest release once a day, half a minute after a
+  start, fetches the package over Wi-Fi in pieces that survive a break, compares it
+  with GitHub's own SHA-256 and with the note, and says so in a bar at the page's
+  bottom; it installs at a tap. A release without a note, or one signed by somebody
+  else, it offers as an ordinary download;
 - app/ packages it with theos (Info.plist, ldid's signature, .deb and .ipa).
 
 The lite tarball lacks what an iOS checkout has: `//ios/web` (WebKit's iOS
@@ -2232,10 +2304,13 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
 - `killall -USR2 Venetium` (over SSH) runs what the file `command` in
   Venetium's directory says, a line at a time, and removes it: `open ADDRESS`,
   `type TEXT` (as into the address bar), or a command of the interface: menu,
-  tabs, newtab, home, back, forward, history, bookmarks, settings, find,
+  tabs, newtab, home, back, forward, history, downloads, bookmarks, settings, find,
   bookmark, desktop, address, close, fullscreen (the window laid out as for a
   fullscreen page, and back), type:WORDS and enter (typed into the address bar,
-  with its suggestions), judge:WORDS (an address or a search, into the log), dark, light, top, bottom, panel:N (the new tab page's),
+  with its suggestions), judge:WORDS (an address or a search, into the log), dark,
+  light, top, bottom, bar:N (the Nth button of the bar at the page's bottom;
+  bar:close), list-row:SECTION.ROW and list-scroll:N (in a list that is open),
+  panel:N (the new tab page's),
   size:320x460 (a phone's look on an iPad; size: ends it), upright and free (the
   interface's orientation locked, and not) or dismiss. With SIGUSR1's snapshots,
   a computer sees the interface without touching the screen.
@@ -2244,6 +2319,10 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   such a link, and up to .13 it took a `javascript:` address too, which runs in
   the page that is open, and the interface's commands above
   (`venetium://ui?do=NAME`).
+- `--vi-update-url=http://localhost:PORT/latest` in the flags file has updates
+  looked for there: an answer as GitHub's API gives it, the package and its note.
+  (Without https only from the device itself. The note has to be signed all the
+  same.)
 - When the device has stored too many crash reports, ReportCrash saves no
   more. The report is then only in the system log (`idevice.py syslog`
   during the crash).

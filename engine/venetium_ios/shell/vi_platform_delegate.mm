@@ -75,6 +75,7 @@
 #import "venetium_ios/shell/vi_capture.h"
 #include "venetium_ios/shell/vi_crash_log.h"
 #include "venetium_ios/shell/vi_memory_report.h"
+#include "venetium_ios/shell/vi_password_ui.h"
 #include "venetium_ios/shell/vi_strings.h"
 #include "venetium_ios/shell/vi_system_memory.h"
 
@@ -1419,6 +1420,7 @@ void ShellPlatformDelegate::Initialize(const gfx::Size& default_window_size) {
   venetium::AdBlock::Get()->Load();
   ShellContentBrowserClient::Get()->set_create_throttles_for_navigation_callback(
       base::BindRepeating(&venetium::AddAdBlockThrottle));
+  venetium::StartPasswords();
   // (The browser's window, shown at once.)
   [VIBrowserController sharedController];
   VIStartHeapReport();

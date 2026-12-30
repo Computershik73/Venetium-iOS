@@ -1,0 +1,48 @@
+diff --git a/build/toolchain/apple/thin_link.py b/build/toolchain/apple/thin_link.py
+index db51b17f..95298879 100644
+--- a/build/toolchain/apple/thin_link.py
++++ b/build/toolchain/apple/thin_link.py
+@@ -262,9 +262,11 @@ def loaded_objects(items, force_objc, jobs):
+   return [(key, symbols[key][0]) for key in keys], missing
+ 
+ 
+-def codegen_flags():
+-  """{object: options} from the build's own commands."""
+-  out = subprocess.run(["ninja", "-t", "compdb", "cxx"], check=True,
++def codegen_flags(root):
++  """{object: options} from the build's own commands, for those in |root|."""
++  # (Another toolchain's rules begin with its name.)
++  rule = root[:-len("obj/")].replace("/", "_") + "cxx"
++  out = subprocess.run(["ninja", "-t", "compdb", rule], check=True,
+                        stdout=subprocess.PIPE).stdout
+   flags = {}
+   for entry in json.loads(out):
+@@ -311,21 +313,24 @@ def main():
+   # The indexes, and what each file imports from.
+   fresh = work + "/fresh/"
+   shutil.rmtree(fresh, ignore_errors=True)
++  # (Another toolchain's objects are in TOOLCHAIN/obj/.)
++  roots = {path.partition("obj/")[0] for path in bitcode if "obj/" in path}
++  if len(roots) != 1 or any("obj/" not in path for path in bitcode):
++    raise SystemExit("thin_link.py: bitcode of more than one obj/: %s" % roots)
++  root = roots.pop() + "obj/"
+   with open(work + "/index.rsp", "w") as f:
+     f.write("\n".join(bitcode) + "\n")
+   subprocess.run([
+       LLVM + "ld.lld", "-r", "--thinlto-index-only=" + work + "/index.txt",
+       "--thinlto-emit-imports-files",
+-      "--thinlto-prefix-replace=obj/;" + fresh + "obj/",
++      "--thinlto-prefix-replace=" + root + ";" + fresh + root,
+       "-mllvm", "-import-instr-limit=%d" % IMPORT_INSTR_LIMIT,
+       "-mllvm", "-import-hot-multiplier=%d" % IMPORT_HOT_MULTIPLIER,
+       "-o", work + "/none.o", "@" + work + "/index.rsp"
+   ], check=True)
+-  flags = codegen_flags()
++  flags = codegen_flags(root)
+   native, statements, changed = {}, [], 0
+   for path in bitcode:
+-    if not path.startswith("obj/"):
+-      raise SystemExit("thin_link.py: bitcode outside obj/: " + path)
+     index = work + "/index/" + path + ".thinlto.bc"
+     new = fresh + path + ".thinlto.bc"
+     with open(new, "rb") as f:

@@ -1,10 +1,22 @@
 /* Venetium for iOS: the interface in Thai (th), from app/l10n/en.strings. */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ จาก %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ ไม่ได้ส่งข้อมูลใดๆ";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ ไม่สามารถจัดการคำขอนี้ได้ในขณะนี้";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ เปลี่ยนเส้นทางคุณหลายครั้งเกินไป";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ ใช้เวลาตอบสนองนานเกินไป";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/วินาที";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "เหลือ %d ชม.";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "เหลือ %d นาที";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "เหลือ %d วินาที";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "คอมพิวเตอร์ที่เชื่อมต่อผ่าน USB จะเห็นไฟล์ในรายการดาวน์โหลดและในที่เก็บข้อมูล USB";
+
 /* vi_settings.mm */
 "About" = "เกี่ยวกับ";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "เกี่ยวกับ Venetium";
+
+/* vi_password_ui.mm */
+"Add a password" = "เพิ่มรหัสผ่าน";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "แถบที่อยู่ด้านล่าง";
@@ -49,13 +79,19 @@
 "Allow" = "อนุญาต";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "รวมถึงแท็บล่าสุด";
+"Also the recent tabs and the list of downloads" = "รวมถึงแท็บล่าสุดและรายการดาวน์โหลด";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "เชื่อถือเสมอสำหรับ %@ และโดเมนย่อยทั้งหมด";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "ทุกคนที่เปิดไฟล์นี้จะอ่านรหัสผ่านของคุณได้ ลบไฟล์เมื่อไม่ต้องการใช้แล้ว";
+
 /* vi_settings.mm */
 "Appearance" = "ลักษณะที่ปรากฏ";
+
+/* vi_settings.mm */
+"Ask before downloading" = "ถามก่อนดาวน์โหลด";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "ผู้โจมตีอาจพยายามขโมยข้อมูลของคุณจาก %@ (เช่น รหัสผ่าน ข้อความ หรือบัตรเครดิต)";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "รูปภาพและไฟล์ที่แคชไว้";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ยกเลิก";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "เขียนลงในโฟลเดอร์ที่เลือกไม่ได้ ไฟล์จึงจะไปอยู่ในรายการดาวน์โหลด";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "เขียนลงในโฟลเดอร์ดาวน์โหลดไม่ได้ เลือกโฟลเดอร์อื่นในการตั้งค่า";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "ข้อยกเว้นใบรับรอง";
+
+/* vi_update_ui.mm */
+"Check for updates" = "ตรวจหาการอัปเดต";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "ตรวจหาอัปเดตทุกวัน";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "กำลังตรวจหาการอัปเดต…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "ตรวจสอบการเชื่อมต่อ (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "ตรวจสอบพร็อกซี ไฟร์วอลล์ และ DNS";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "เลือก";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "ล้าง";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "ล้างประวัติใช่ไหม";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "ล้างรายการดาวน์โหลด";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "ล้างรายการแท็บล่าสุดใช่ไหม";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "ปิด";
 
 /* vi_tab_stack.mm */
 "Close all" = "ปิดทั้งหมด";
+
+/* vi_downloads.mm */
+"Connection lost" = "การเชื่อมต่อขาดหาย";
 
 /* vi_settings.mm */
 "Cookies and site data" = "คุกกี้และข้อมูลเว็บไซต์";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "คัดลอก";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "คัดลอกลิงก์";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "คัดลอกรหัสผ่าน";
+
+/* vi_password_ui.mm */
+"Copy user name" = "คัดลอกชื่อผู้ใช้";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "สร้างโฟลเดอร์ไม่ได้";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "ดาวน์โหลดอัปเดตไม่ได้";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "ติดตั้งอัปเดตไม่ได้";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "เชื่อมต่อ GitHub ไม่ได้";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "บันทึกรหัสผ่านไม่ได้";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "บันทึกลงในรูปภาพไม่ได้";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "เขียนไฟล์ไม่ได้";
+
+/* vi_files.mm */
+"Create" = "สร้าง";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "ลบ";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "ลบไฟล์";
+
+/* vi_password_ui.mm */
+"Delete the password" = "ลบรหัสผ่าน";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "ลบแล้ว";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "เว็บไซต์เวอร์ชันเดสก์ท็อป";
 
 /* vi_settings.mm */
 "Desktop site by default" = "ใช้เวอร์ชันเดสก์ท็อปเป็นค่าเริ่มต้น";
+
+/* vi_files.mm */
+"Documents" = "เอกสาร";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "บริจาค (ขณะนี้เฉพาะในกลุ่ม CIS)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "ไม่อนุญาต";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "ดาวน์โหลด";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "ดาวน์โหลดรูปภาพ";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "ดาวน์โหลดลิงก์";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "หยุดการดาวน์โหลดชั่วคราว จะดาวน์โหลดต่อเมื่อคุณเปิด Venetium";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "ดาวน์โหลดอัปเดตผ่าน Wi-Fi";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "ดาวน์โหลดแล้ว: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "ดาวน์โหลด";
+
 /* vi_settings.mm */
 "Engine" = "เอนจิน";
 
 /* vi_settings.mm */
 "Engine switches" = "พารามิเตอร์ของเอนจิน";
 
+/* vi_password_ui.mm */
+"Export to a file" = "ส่งออกเป็นไฟล์";
+
+/* vi_downloads.mm */
+"File not found on the server" = "ไม่พบไฟล์บนเซิร์ฟเวอร์";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "ป้อนรหัสผ่านอัตโนมัติ";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "ค้นหาในหน้า";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "โฟลเดอร์";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "โฟลเดอร์: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "ไปข้างหน้า";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "ประวัติการเข้าชม";
 
+/* vi_files.mm */
+"Home folder" = "โฟลเดอร์หลัก";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "หน้าแรก";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "รูปภาพ";
+
+/* vi_password_ui.mm */
+"Import from a file" = "นำเข้าจากไฟล์";
+
+/* vi_update_ui.mm */
+"Install" = "ติดตั้ง";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ไฟล์อาจถูกย้าย แก้ไข หรือลบไปแล้ว";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "คัดลอกบันทึกการทำงานแล้ว";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "เมนู";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "เข้าชมบ่อยที่สุด";
+
+/* vi_password_ui.mm */
+"Never" = "ไม่เลย";
+
+/* vi_password_ui.mm */
+"Never save for" = "ไม่บันทึกสำหรับ";
+
+/* vi_files.mm */
+"New folder" = "โฟลเดอร์ใหม่";
+
+/* vi_password_ui.mm */
+"New password" = "รหัสผ่านใหม่";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "แท็บใหม่";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "หน้าแท็บใหม่";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "ไม่มีแอปในอุปกรณ์นี้ที่เปิดไฟล์นี้ได้";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "ยังไม่มีบุ๊กมาร์ก";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "ยังไม่มีการดาวน์โหลด";
+
+/* vi_files.mm */
+"No folders here." = "ไม่มีโฟลเดอร์ที่นี่";
 
 /* vi_error_page.mm */
 "No internet" = "ไม่มีอินเทอร์เน็ต";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "ยังไม่มีหน้าที่เข้าชม";
 
+/* vi_files.mm */
+"No suitable files here." = "ไม่มีไฟล์ที่ใช้ได้ที่นี่";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "ไม่มีแท็บที่ปิดไปเมื่อเร็วๆ นี้";
+
+/* vi_password_ui.mm */
+"No user name" = "ไม่มีชื่อผู้ใช้";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "ไม่พบหน้าเว็บสำหรับที่อยู่เว็บ: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "ยังไม่มี เมื่อคุณลงชื่อเข้าใช้เว็บไซต์ Venetium จะเสนอให้บันทึกรหัสผ่าน";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "ไม่มี เพิ่มได้จากหน้าข้อผิดพลาดของใบรับรอง: ขั้นสูง แล้วเลือก “เชื่อถือเสมอ”";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "พื้นที่ในอุปกรณ์ไม่พอ";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "พื้นที่ไม่พอ: ต้องใช้ %1$@ ว่าง %2$@";
+
+/* vi_downloads.mm */
+"Not finished" = "ยังไม่เสร็จ";
+
+/* vi_password_ui.mm */
+"Nothing found" = "ไม่พบรายการ";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "เสนอให้บันทึกรหัสผ่าน";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "หนึ่งพารามิเตอร์ต่อบรรทัด เช่น --enable-features=Name โดย Venetium จะอ่านค่าเหล่านี้เมื่อเริ่มทำงานใหม่";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "เปิด";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "เปิดรูปภาพในแท็บใหม่";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "เปิดในแท็บใหม่";
+
+/* vi_files.mm */
+"Open in…" = "เปิดใน…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "เปิดในแท็บใหม่แล้ว";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "หน้าเว็บจะโหลดช้าลงในครั้งถัดไป";
+
+/* vi_password_ui.mm */
+"Password" = "รหัสผ่าน";
+
+/* vi_password_ui.mm */
+"Password copied" = "คัดลอกรหัสผ่านแล้ว";
+
+/* vi_password_ui.mm */
+"Password saved" = "บันทึกรหัสผ่านแล้ว";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "รหัสผ่าน";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "รหัสผ่านได้รับการเข้ารหัสในพวงกุญแจของอุปกรณ์ คุณนำเข้าไฟล์ CSV ที่ส่งออกจาก Chrome หรือเบราว์เซอร์อื่นได้";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "นำเข้ารหัสผ่านแล้ว: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "หยุดชั่วคราว";
+
+/* vi_downloads_ui.mm */
+"Paused" = "หยุดชั่วคราวแล้ว";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "บล็อกป๊อปอัปแล้ว";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "โหลดซ้ำ";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "นำออกจากรายการเท่านั้น";
+
+/* vi_downloads_ui.mm */
+"Resume" = "ทำต่อ";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "กำลังลองอีกครั้ง…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "บันทึก";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "บันทึกรูปภาพลงในรูปภาพ";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "บันทึกรหัสผ่านสำหรับ %@ ไหม";
+
+/* vi_files.mm */
+"Save to Photos" = "บันทึกลงในรูปภาพ";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "รหัสผ่านที่บันทึกไว้";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "บันทึกไปยัง %@ แล้ว";
+
+/* vi_files.mm */
+"Saved to Photos" = "บันทึกลงในรูปภาพแล้ว";
 
 /* vi_settings.mm */
 "Search engine" = "เครื่องมือค้นหา";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "การตั้งค่า";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "แชร์";
+
+/* vi_files.mm */
+"Show in %@" = "แสดงใน %@";
+
+/* vi_password_ui.mm */
+"Show password" = "แสดงรหัสผ่าน";
+
+/* vi_password_ui.mm */
+"Sign in" = "ลงชื่อเข้าใช้";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "ออกจากระบบเว็บไซต์ส่วนใหญ่";
 
+/* vi_password_ui.mm */
+"Site" = "เว็บไซต์";
+
+/* vi_password_ui.mm */
+"Site or user name" = "เว็บไซต์หรือชื่อผู้ใช้";
+
 /* vi_settings.mm */
 "Site settings" = "การตั้งค่าเว็บไซต์";
+
+/* vi_password_ui.mm */
+"Strong password" = "รหัสผ่านที่รัดกุม";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "แท็บ: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "นาฬิกาของอุปกรณ์อาจไม่ถูกต้อง: แสดงเป็น %@";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "ไฟล์ที่ดาวน์โหลดเสียหาย";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "ไฟล์ที่ดาวน์โหลดจะยังอยู่ในอุปกรณ์";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "เวอร์ชันของเอนจินเป็นของ Chromium ส่วนเวอร์ชันของพอร์ตเป็นของ Venetium เอง";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "ไม่มีไฟล์นี้แล้ว";
 
 /* vi_settings.mm */
 "The Home button opens it." = "ปุ่มหน้าแรกจะเปิดหน้านี้";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "ปิดหน้าเว็บแล้ว: ต้องใช้หน่วยความจำมากกว่าที่มีอยู่";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "รหัสผ่านอยู่ใน Venetium แล้ว แต่ทุกคนที่เปิดไฟล์ยังคงอ่านได้";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "พร็อกซีเซิร์ฟเวอร์ต้องการชื่อผู้ใช้และรหัสผ่าน";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "ไม่พบที่อยู่ IP ของเซิร์ฟเวอร์ %@";
+
+/* vi_downloads.mm */
+"The server refused the download" = "เซิร์ฟเวอร์ปฏิเสธการดาวน์โหลด";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "ภาษาของระบบ หาก Venetium มีภาษานั้น";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "การตั้งค่าเหล่านี้จะมีผลเมื่อ Venetium เริ่มทำงานใหม่";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "ไฟล์นี้ไม่มีรหัสผ่าน";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ปัญหานี้อาจเกิดจากการกำหนดค่าที่ไม่ถูกต้อง หรือมีผู้โจมตีกำลังดักรับการเชื่อมต่อของคุณ";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "เว็บไซต์นี้ไม่สามารถให้การเชื่อมต่อที่ปลอดภัยได้";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "เว็บไซต์นี้ต้องการชื่อผู้ใช้และรหัสผ่าน";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "เว็บไซต์นี้ต้องการใช้กล้องและไมโครโฟน";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "เว็บไซต์นี้ต้องการใช้ไมโครโฟน";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "เพื่อแสดงรหัสผ่านที่บันทึกไว้";
+
+/* vi_downloads_ui.mm */
+"Try again" = "ลองอีกครั้ง";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "ลองล้างคุกกี้ของเว็บไซต์: ไปที่เมนู แล้วเลือก “ล้างข้อมูลการท่องเว็บ”";
 
 /* vi_error_page.mm */
 "Try:" = "ลอง:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "อัปเดต";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "อัปเดตรหัสผ่านสำหรับ %@ ไหม";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "การอัปเดต";
+
+/* vi_files.mm */
+"USB storage" = "ที่เก็บข้อมูล USB";
+
+/* vi_password_ui.mm */
+"User name" = "ชื่อผู้ใช้";
+
+/* vi_password_ui.mm */
+"User name copied" = "คัดลอกชื่อผู้ใช้แล้ว";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "มี Venetium %@ ให้อัปเดต";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "กำลังดาวน์โหลด Venetium %@";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ พร้อมติดตั้งแล้ว";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium เขียนที่นี่ไม่ได้ เลือกโฟลเดอร์อื่น";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium ตรวจสอบ GitHub วันละครั้ง จะติดตั้งอัปเดตเมื่อคุณยินยอมและมีลายเซ็นของนักพัฒนาแอปเท่านั้น";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium ปิดลงโดยไม่คาดคิด: ไม่ได้เปิดหน้าเว็บอีกครั้ง";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "Venetium สำหรับ Windows 10 Mobile บน GitHub";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "กำลังอัปเดต Venetium…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium คือ Chromium 150 สำหรับ Windows 10 บน ARM แบบ 32 บิต (Surface RT, Surface 2) โดยพอร์ต ARM32 ของเอนจินทั้งหมดเป็นผลงานของ hamed7ir ส่วน Venetium สำหรับ Windows 10 Mobile สร้างขึ้นบนพื้นฐานนั้นตามคำขอของ hamed7ir และ Venetium สำหรับ iOS ก็ใช้ชื่อและอินเทอร์เฟซของ Venetium นั้น";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "Venetium บน GitHub";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "อัปเดต Venetium เป็น %@ แล้ว";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium จะปิดหนึ่งถึงสองนาทีแล้วเปิดใหม่";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "ภาษาของ Venetium และภาษาที่ขอจากเว็บไซต์";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "ตัวบล็อกโฆษณาของ Venetium บล็อก %@ ไว้ ปิดได้สำหรับแต่ละเว็บไซต์ด้วย “บล็อกโฆษณา” ในเมนู";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "เวอร์ชัน";
 
 /* vi_settings.mm */
 "Web address" = "ที่อยู่เว็บ";
+
+/* vi_update_ui.mm */
+"What’s new" = "มีอะไรใหม่";
+
+/* vi_files.mm */
+"Whole device" = "ทั้งอุปกรณ์";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "คุณใช้เวอร์ชันล่าสุดแล้ว";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "การเชื่อมต่อของคุณไม่เป็นส่วนตัว";

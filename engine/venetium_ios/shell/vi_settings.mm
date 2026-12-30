@@ -10,9 +10,12 @@
 #include "venetium_ios/shell/vi_ad_block.h"
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
+#import "venetium_ios/shell/vi_files.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_password_ui.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
+#import "venetium_ios/shell/vi_update.h"
 
 namespace {
 
@@ -423,11 +426,13 @@ BOOL ClearChecked(NSInteger row) {
   }
   NSString* titles[] = {L(@"Browsing history"), L(@"Cookies and site data"),
                         L(@"Cached images and files")};
-  NSString* details[] = {L(@"Also the recent tabs"),
+  NSString* details[] = {L(@"Also the recent tabs and the list of downloads"),
                          L(@"Signs you out of most sites"),
                          L(@"Pages load slower the next time")};
   cell.textLabel.text = titles[path.row];
   cell.detailTextLabel.text = details[path.row];
+  cell.detailTextLabel.adjustsFontSizeToFitWidth = YES;
+  cell.detailTextLabel.minimumFontSize = 9;
   cell.accessoryType = ClearChecked(path.row)
                            ? UITableViewCellAccessoryCheckmark
                            : UITableViewCellAccessoryNone;
@@ -884,12 +889,16 @@ enum Row {
   kJavaScript,
   kImages,
   kDesktopByDefault,
+  kDownloadFolder,
+  kAskBeforeDownload,
+  kPasswords,
   kClearBrowsingData,
   kCertExceptions,
   kJit,
   kHardwareGraphics,
   kEngineSwitches,
   kLog,
+  kUpdates,
   kAbout,
 };
 
@@ -897,6 +906,7 @@ enum SectionName {
   kBasics,
   kAppearance,
   kSiteSettings,
+  kDownloads,
   kPrivacy,
   kEngine,
   kAboutSection,
@@ -914,9 +924,10 @@ const std::vector<Section>& Sections() {
        {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme, kPageZoom}},
       {kSiteSettings,
        {kAdBlock, kBlockPopups, kJavaScript, kImages, kDesktopByDefault}},
-      {kPrivacy, {kClearBrowsingData, kCertExceptions}},
+      {kDownloads, {kDownloadFolder, kAskBeforeDownload}},
+      {kPrivacy, {kPasswords, kClearBrowsingData, kCertExceptions}},
       {kEngine, {kJit, kHardwareGraphics, kEngineSwitches, kLog}},
-      {kAboutSection, {kAbout}},
+      {kAboutSection, {kUpdates, kAbout}},
   };
   return sections;
 }
@@ -967,6 +978,8 @@ const std::vector<Section>& Sections() {
       return L(@"Appearance");
     case kSiteSettings:
       return L(@"Site settings");
+    case kDownloads:
+      return L(@"Downloads");
     case kPrivacy:
       return L(@"Privacy");
     case kEngine:
@@ -1083,6 +1096,19 @@ const std::vector<Section>& Sections() {
       cell.textLabel.text = L(@"Desktop site by default");
       cell.accessoryView = [self switchFor:row on:store.desktopByDefault];
       break;
+    case kDownloadFolder:
+      cell.textLabel.text = L(@"Folder");
+      opens(VIFolderName(store.downloadFolder));
+      cell.detailTextLabel.lineBreakMode = NSLineBreakByTruncatingHead;
+      break;
+    case kAskBeforeDownload:
+      cell.textLabel.text = L(@"Ask before downloading");
+      cell.accessoryView = [self switchFor:row on:store.asksBeforeDownload];
+      break;
+    case kPasswords:
+      cell.textLabel.text = L(@"Passwords");
+      opens(nil);
+      break;
     case kClearBrowsingData:
       cell.textLabel.text = L(@"Clear browsing data");
       opens(nil);
@@ -1115,6 +1141,10 @@ const std::vector<Section>& Sections() {
     case kLog:
       cell.textLabel.text = L(@"Log");
       opens(nil);
+      break;
+    case kUpdates:
+      cell.textLabel.text = L(@"Updates");
+      opens([VIUpdate sharedUpdate].version);
       break;
     case kAbout:
       cell.textLabel.text = L(@"About Venetium");
@@ -1165,6 +1195,9 @@ const std::vector<Section>& Sections() {
     case kDesktopByDefault:
       store.desktopByDefault = toggle.on;
       break;
+    case kAskBeforeDownload:
+      store.asksBeforeDownload = toggle.on;
+      break;
     case kJit:
       [store setEngineFile:@"jitless" present:!toggle.on];
       break;
@@ -1196,6 +1229,16 @@ const std::vector<Section>& Sections() {
     case kPageZoom:
       [self push:[[VIPageZoomList alloc] initWithBrowser:browser]];
       break;
+    case kDownloadFolder:
+      VIChooseFolder(self.navigationController,
+                     [VIStore sharedStore].downloadFolder,
+                     ^(NSString* folder) {
+                       [VIStore sharedStore].downloadFolder = folder;
+                     });
+      break;
+    case kPasswords:
+      [self push:VIPasswords()];
+      break;
     case kClearBrowsingData:
       [self push:[[VIClearData alloc] initWithBrowser:browser]];
       break;
@@ -1207,6 +1250,9 @@ const std::vector<Section>& Sections() {
       break;
     case kLog:
       [self push:[[VILogView alloc] initWithBrowser:browser]];
+      break;
+    case kUpdates:
+      [self push:VIUpdates()];
       break;
     case kAbout:
       [self push:[[VIAboutList alloc] initWithBrowser:browser]];

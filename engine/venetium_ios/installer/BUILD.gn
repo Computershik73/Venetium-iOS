@@ -1,0 +1,21 @@
+# Copyright 2026 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
+
+import("//build/config/ios/ios_sdk.gni")
+import("//build/toolchain/apple/toolchain.gni")
+
+# For a program that is root (//venetium_ios:vi_install): loaded at an address
+# nobody knows before, which the engine is not (ios_position_dependent), nor what
+# it shares with it.
+apple_toolchain("anywhere") {
+  sdk_developer_dir = ios_sdk_developer_dir
+  deployment_target = ios_deployment_target
+  target_environment = target_environment
+  bin_path = ios_bin_path
+  toolchain_args = {
+    current_cpu = target_cpu
+    current_os = "ios"
+    xcode_build = xcode_build
+    ios_position_dependent = false
+    chrome_pgo_phase = 0
+  }
+}

@@ -81,6 +81,28 @@
 @property(nonatomic, assign) BOOL imagesEnabled;
 @property(nonatomic, assign) BOOL blockPopups;
 
+// Where downloads go, and the folder that is unless another is chosen; and
+// whether one is asked about before it begins.
+@property(nonatomic, copy) NSString* downloadFolder;
++ (NSString*)defaultDownloadFolder;
+@property(nonatomic, assign) BOOL asksBeforeDownload;
+
+// The password manager (vi_passwords.h): whether one is offered to be saved, and
+// filled in where its page has loaded; and the sites whose passwords are never
+// to be saved.
+@property(nonatomic, assign) BOOL offersToSavePasswords;
+@property(nonatomic, assign) BOOL fillsInPasswords;
+- (NSArray*)sitesWithoutPasswords;
+- (void)setSavesPasswords:(BOOL)saves forSite:(NSString*)site;
+
+// A newer Venetium (vi_update.h): looked for once a day, and fetched over Wi-Fi
+// without a question.
+@property(nonatomic, assign) BOOL looksForUpdates;
+@property(nonatomic, assign) BOOL fetchesUpdates;
+
+// The path of a file of Venetium's own (vi_main.cc's VI_DOCUMENTS).
++ (NSString*)pathOfFile:(NSString*)name;
+
 // Venetium's log (venetium.log): its path, and its last |bytes|, after the
 // beginning of a longer one (how the last run ended is there).
 - (NSString*)logPath;

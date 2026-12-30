@@ -289,6 +289,7 @@ void ShowCard(UIView* card) {
       {L(@"Bookmarks"), @selector(bookmarks), YES, -1},
       {L(@"Recent tabs"), @selector(recentTabs), YES, -1},
       {L(@"History"), @selector(history), YES, -1},
+      {L(@"Downloads"), @selector(downloads), YES, -1},
   };
   if (wide) {
     items.push_back({ L(@"Share"), @selector(share), page, -1 });
@@ -444,6 +445,13 @@ void ShowCard(UIView* card) {
   }];
 }
 
+- (void)downloads {
+  VIBrowserController* browser = _browser;
+  [self dismissThen:^{
+    [browser showDownloads];
+  }];
+}
+
 - (void)bookmarks {
   VIBrowserController* browser = _browser;
   [self dismissThen:^{
@@ -507,6 +515,8 @@ static __weak VIContextMenu* g_context_menu = nil;
 
 @implementation VIContextMenu {
   VICard* _card;
+  // The commands: they scroll where the screen is short (a phone on its side).
+  UIScrollView* _rows;
   void (^_chosen)(NSUInteger);
   // The size it was placed for.
   CGSize _size;
@@ -549,18 +559,25 @@ static __weak VIContextMenu* g_context_menu = nil;
     [_card.inside addSubview:label];
     y = 48;
   }
+  const CGFloat above = y;
+  _rows = [[UIScrollView alloc] init];
+  _rows.backgroundColor = [UIColor clearColor];
+  [_card.inside addSubview:_rows];
+  y = 0;
   for (NSUInteger i = 0; i < commands.count; ++i) {
-    UIButton* row = Row(y, width, y == 0, palette);
+    UIButton* row = Row(y, width, y == 0 && above == 0, palette);
     row.tag = i;
     [row addTarget:self
                   action:@selector(tapped:)
         forControlEvents:UIControlEventTouchUpInside];
     [row addSubview:RowTitle([commands objectAtIndex:i], width, palette)];
     row.accessibilityLabel = [commands objectAtIndex:i];
-    [_card.inside addSubview:row];
+    [_rows addSubview:row];
     y += RowHeight();
   }
-  _card.frame = CGRectMake(0, 0, width, y);
+  _rows.contentSize = CGSizeMake(width, y);
+  _rows.frame = CGRectMake(0, above, width, y);
+  _card.frame = CGRectMake(0, 0, width, above + y);
 }
 
 // Under the finger, or over it where there is no room under it: what was
@@ -568,7 +585,16 @@ static __weak VIContextMenu* g_context_menu = nil;
 - (void)placeCardAt:(CGPoint)point area:(CGRect)area {
   constexpr CGFloat kFromFinger = 24;
   const CGFloat width = _card.bounds.size.width;
-  const CGFloat height = _card.bounds.size.height;
+  CGFloat height = _card.bounds.size.height;
+  const CGFloat room = area.size.height - 2 * kMargin;
+  if (height > room) {
+    // (Half a row at its end says that there are more.)
+    const CGFloat above = _rows.frame.origin.y;
+    const CGFloat rows =
+        (floor((room - above) / RowHeight() - 0.5) + 0.5) * RowHeight();
+    height = above + MAX(RowHeight(), rows);
+    _rows.frame = CGRectMake(0, above, width, height - above);
+  }
   const CGFloat bottom = CGRectGetMaxY(area) - kMargin - height;
   CGFloat top = point.y + kFromFinger;
   if (top > bottom) {

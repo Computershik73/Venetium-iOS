@@ -10,6 +10,10 @@
 
 import("//v8/gni/snapshot_toolchain.gni")
 
+if (is_ios) {
+  import("//build/config/ios/ios_sdk.gni")
+}
+
 declare_args() {
   # The functions in the order the linker is to lay them out in: what runs
   # together, in the same pages (tools/order-file.sh). Empty: as they come.
@@ -114,8 +118,35 @@ executable("venetium") {
     "//net",
     "//third_party/icu:icudata",
   ]
+
+  # (Packaged with it: app/Makefile.)
+  data_deps = [ ":vi_install(//venetium_ios/installer:anywhere)" ]
   if (venetium_order_file != "") {
     ldflags = [ "-Wl,-order_file," + venetium_order_file ]
+  }
+}
+
+# What installs a newer Venetium on a jailbroken device, as root (a program of its
+# own, small: it is setuid), and the note it goes by, which the browser reads too.
+source_set("update_note") {
+  sources = [
+    "installer/update_key.h",
+    "installer/update_note.c",
+    "installer/update_note.h",
+  ]
+  public_deps = [ "//third_party/boringssl" ]
+}
+
+if (is_ios) {
+  executable("vi_install") {
+    sources = [ "installer/vi_install.c" ]
+    deps = [ ":update_note" ]
+
+    # (Without executable_config's path to a bundle's frameworks.)
+    configs -= [ "//build/config:executable_config" ]
+    configs += [ "//build/config/ios:ios_dynamic_flags" ]
+    lib_dirs = [ ios_crt_dir ]
+    ldflags = [ "-Wl,-pie" ]
   }
 }
 

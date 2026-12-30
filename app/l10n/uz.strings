@@ -1,10 +1,22 @@
 /* Venetium iOS uchun: interfeysning o‘zbekcha satrlari (kalitlar — inglizcha, en.strings’dan). */
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"%1$@ of %2$@" = "%1$@ / %2$@";
+
 /* vi_error_page.mm */
 "%@ didn’t send any data." = "%@ hech qanday ma’lumot yubormadi.";
 
+/* vi_downloads.mm */
+"%@ GB" = "%@ GB";
+
 /* vi_error_page.mm */
 "%@ is currently unable to handle this request." = "%@ hozir bu so‘rovni bajara olmaydi.";
+
+/* vi_downloads.mm */
+"%@ KB" = "%@ KB";
+
+/* vi_downloads.mm */
+"%@ MB" = "%@ MB";
 
 /* vi_error_page.mm */
 "%@ redirected you too many times." = "%@ sizni juda ko‘p marta qayta yo‘naltirdi.";
@@ -24,11 +36,29 @@
 /* vi_error_page.mm */
 "%@ took too long to respond." = "%@ juda uzoq vaqt javob bermadi.";
 
+/* vi_downloads_ui.mm */
+"%@/s" = "%@/s";
+
+/* vi_downloads_ui.mm */
+"%d h left" = "%d soat qoldi";
+
+/* vi_downloads_ui.mm */
+"%d min left" = "%d daq. qoldi";
+
+/* vi_downloads_ui.mm */
+"%d s left" = "%d son. qoldi";
+
+/* vi_files.mm */
+"A computer connected over USB sees the files in Downloads and in USB storage." = "USB orqali ulangan kompyuter «Yuklanmalar» va USB xotiradagi fayllarni ko‘radi.";
+
 /* vi_settings.mm */
 "About" = "Ilova haqida";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium haqida";
+
+/* vi_password_ui.mm */
+"Add a password" = "Parol qo‘shish";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Manzil satri pastda";
@@ -49,13 +79,19 @@
 "Allow" = "Ruxsat berish";
 
 /* vi_settings.mm */
-"Also the recent tabs" = "Shuningdek, oxirgi varaqlar";
+"Also the recent tabs and the list of downloads" = "Shuningdek, oxirgi varaqlar va yuklanmalar ro‘yxati";
 
 /* vi_error_page.mm */
 "Always trust %@ and all of its subdomains" = "Doim ishonish: %@ va uning barcha subdomenlari";
 
+/* vi_password_ui.mm */
+"Anyone who opens this file can read your passwords. Delete it when you no longer need it." = "Bu faylni ochgan har kim parollaringizni o‘qiy oladi. Kerak bo‘lmay qolganda uni o‘chiring.";
+
 /* vi_settings.mm */
 "Appearance" = "Tashqi ko‘rinish";
+
+/* vi_settings.mm */
+"Ask before downloading" = "Yuklab olishdan oldin so‘rash";
 
 /* vi_error_page.mm */
 "Attackers might be trying to steal your information from %@ (for example, passwords, messages or credit cards)." = "Firibgarlar %@ saytidan ma’lumotlaringizni (masalan, parollar, xabarlar yoki kredit kartalari) o‘g‘irlashga urinishi mumkin.";
@@ -102,11 +138,26 @@
 /* vi_settings.mm */
 "Cached images and files" = "Keshlangan rasm va fayllar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Bekor qilish";
+
+/* vi_downloads.mm */
+"Can’t write to the chosen folder, so the file goes to Downloads." = "Tanlangan jildga yozib bo‘lmaydi, shuning uchun fayl «Yuklanmalar»ga tushadi.";
+
+/* vi_downloads.mm */
+"Can’t write to the download folder. Choose another one in Settings." = "Yuklab olish jildiga yozib bo‘lmaydi. Sozlamalarda boshqasini tanlang.";
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Sertifikat istisnolari";
+
+/* vi_update_ui.mm */
+"Check for updates" = "Yangilanishlarni tekshirish";
+
+/* vi_update_ui.mm */
+"Check for updates daily" = "Har kuni yangilanishni tekshirish";
+
+/* vi_update_ui.mm */
+"Checking for updates…" = "Yangilanishlar tekshirilmoqda…";
 
 /* vi_error_page.mm */
 "Checking the connection (Wi-Fi, a VPN)" = "Ulanishni tekshirish (Wi-Fi, VPN)";
@@ -114,7 +165,10 @@
 /* vi_error_page.mm */
 "Checking the proxy, the firewall and the DNS" = "Proksi-server, xavfsizlik devori va DNS’ni tekshirish";
 
-/* vi_browser_lists.mm */
+/* vi_files.mm */
+"Choose" = "Tanlash";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm */
 "Clear" = "Tozalash";
 
 /* vi_browser_menu.mm, vi_settings.mm */
@@ -129,14 +183,20 @@
 /* vi_browser_lists.mm */
 "Clear the history?" = "Tarix tozalansinmi?";
 
+/* vi_downloads_ui.mm */
+"Clear the list of downloads" = "Yuklanmalar ro‘yxatini tozalash";
+
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Oxirgi varaqlar ro‘yxati tozalansinmi?";
 
-/* vi_browser.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Yopish";
 
 /* vi_tab_stack.mm */
 "Close all" = "Hammasini yopish";
+
+/* vi_downloads.mm */
+"Connection lost" = "Aloqa uzildi";
 
 /* vi_settings.mm */
 "Cookies and site data" = "Cookie fayllari va sayt ma’lumotlari";
@@ -144,17 +204,59 @@
 /* vi_web_contents_view_delegate.mm */
 "Copy" = "Nusxa olish";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_files.mm, vi_web_contents_view_delegate.mm */
 "Copy link" = "Havoladan nusxa olish";
 
-/* vi_browser_lists.mm, vi_new_tab_page.mm, vi_settings.mm */
+/* vi_password_ui.mm */
+"Copy password" = "Paroldan nusxa olish";
+
+/* vi_password_ui.mm */
+"Copy user name" = "Login nusxasini olish";
+
+/* vi_files.mm */
+"Couldn’t create the folder" = "Jild yaratilmadi";
+
+/* vi_update.mm */
+"Couldn’t download the update" = "Yangilanish yuklab olinmadi";
+
+/* vi_update.mm */
+"Couldn’t install the update" = "Yangilanish o‘rnatilmadi";
+
+/* vi_update.mm */
+"Couldn’t reach GitHub" = "GitHub bilan bog‘lanib bo‘lmadi";
+
+/* vi_password_ui.mm */
+"Couldn’t save the password" = "Parol saqlanmadi";
+
+/* vi_files.mm */
+"Couldn’t save to Photos" = "Suratlarga saqlanmadi";
+
+/* vi_downloads.mm, vi_password_ui.mm */
+"Couldn’t write the file" = "Faylni yozib bo‘lmadi";
+
+/* vi_files.mm */
+"Create" = "Yaratish";
+
+/* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "O‘chirish";
+
+/* vi_downloads_ui.mm, vi_password_ui.mm */
+"Delete the file" = "Faylni o‘chirish";
+
+/* vi_password_ui.mm */
+"Delete the password" = "Parolni o‘chirish";
+
+/* vi_downloads_ui.mm */
+"Deleted" = "O‘chirilgan";
 
 /* vi_browser_menu.mm */
 "Desktop site" = "Kompyuter versiyasi";
 
 /* vi_settings.mm */
 "Desktop site by default" = "Standart: kompyuter versiyasi";
+
+/* vi_files.mm */
+"Documents" = "Hujjatlar";
 
 /* vi_settings.mm */
 "Donate (within the CIS for now)" = "Xayriya (hozircha faqat MDH ichida)";
@@ -165,14 +267,50 @@
 /* vi_capture.mm */
 "Don’t allow" = "Ruxsat berilmasin";
 
+/* vi_downloads_ui.mm, vi_update_ui.mm */
+"Download" = "Yuklab olish";
+
+/* vi_web_contents_view_delegate.mm */
+"Download image" = "Rasmni yuklab olish";
+
+/* vi_web_contents_view_delegate.mm */
+"Download link" = "Havolani yuklab olish";
+
+/* vi_downloads.mm */
+"Download paused. It will continue when you open Venetium." = "Yuklab olish pauza qilindi. Venetium’ni ochganingizda davom etadi.";
+
+/* vi_update_ui.mm */
+"Download updates over Wi-Fi" = "Yangilanishni Wi-Fi orqali olish";
+
+/* vi_downloads.mm, vi_downloads_ui.mm */
+"Downloaded: %@" = "Yuklab olindi: %@";
+
+/* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
+"Downloads" = "Yuklanmalar";
+
 /* vi_settings.mm */
 "Engine" = "Dvigatel";
 
 /* vi_settings.mm */
 "Engine switches" = "Dvigatel kalitlari";
 
+/* vi_password_ui.mm */
+"Export to a file" = "Faylga eksport qilish";
+
+/* vi_downloads.mm */
+"File not found on the server" = "Fayl serverda topilmadi";
+
+/* vi_password_ui.mm */
+"Fill in passwords" = "Parollarni to‘ldirish";
+
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Sahifadan topish";
+
+/* vi_files.mm, vi_settings.mm */
+"Folder" = "Jild";
+
+/* vi_downloads_ui.mm */
+"Folder: %@" = "Jild: %@";
 
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Oldinga";
@@ -189,6 +327,9 @@
 /* vi_browser_lists.mm, vi_browser_menu.mm, vi_new_tab_page.mm */
 "History" = "Tarix";
 
+/* vi_files.mm */
+"Home folder" = "Uy jildi";
+
 /* vi_browser.mm, vi_browser_menu.mm, vi_settings.mm */
 "Home page" = "Bosh sahifa";
 
@@ -203,6 +344,12 @@
 
 /* vi_settings.mm */
 "Images" = "Rasmlar";
+
+/* vi_password_ui.mm */
+"Import from a file" = "Fayldan import qilish";
+
+/* vi_update_ui.mm */
+"Install" = "O‘rnatish";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "U ko‘chirilgan, tahrirlangan yoki o‘chirilgan bo‘lishi mumkin.";
@@ -225,11 +372,23 @@
 /* vi_settings.mm */
 "Log copied" = "Jurnaldan nusxa olindi";
 
-/* vi_browser.mm */
+/* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menyu";
 
 /* vi_new_tab_page.mm */
 "Most visited" = "Ko‘p ochilgan";
+
+/* vi_password_ui.mm */
+"Never" = "Hech qachon";
+
+/* vi_password_ui.mm */
+"Never save for" = "Quyidagilar uchun saqlanmasin";
+
+/* vi_files.mm */
+"New folder" = "Yangi jild";
+
+/* vi_password_ui.mm */
+"New password" = "Yangi parol";
 
 /* vi_browser.mm, vi_browser_menu.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "New tab" = "Yangi varaq";
@@ -237,8 +396,17 @@
 /* vi_settings.mm */
 "New tab page" = "Yangi varaq sahifasi";
 
+/* vi_files.mm */
+"No app on this device can open this file" = "Bu qurilmadagi hech bir ilova bu faylni ocha olmaydi";
+
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No bookmarks yet" = "Hozircha bukmarklar yo‘q";
+
+/* vi_downloads_ui.mm */
+"No downloads yet" = "Hozircha yuklanmalar yo‘q";
+
+/* vi_files.mm */
+"No folders here." = "Bu yerda jildlar yo‘q.";
 
 /* vi_error_page.mm */
 "No internet" = "Internet aloqasi yo‘q";
@@ -246,23 +414,53 @@
 /* vi_browser_lists.mm, vi_new_tab_page.mm */
 "No pages visited yet" = "Hozircha hech qaysi sahifa ochilmagan";
 
+/* vi_files.mm */
+"No suitable files here." = "Bu yerda mos fayllar yo‘q.";
+
 /* vi_browser_lists.mm */
 "No tabs closed lately" = "Yaqinda yopilgan varaqlar yo‘q";
+
+/* vi_password_ui.mm */
+"No user name" = "Login yo‘q";
 
 /* vi_error_page.mm */
 "No webpage was found for the web address: %@" = "Ushbu veb-manzil bo‘yicha veb-sahifa topilmadi: %@";
 
+/* vi_password_ui.mm */
+"None yet. When you sign in to a site, Venetium offers to save the password." = "Hozircha yo‘q. Saytga kirganingizda Venetium parolni saqlashni taklif qiladi.";
+
 /* vi_settings.mm */
 "None. A certificate error's page adds one: Advanced, then “Always trust”." = "Yo‘q. Ularni sertifikat xatosi sahifasida qo‘shish mumkin: «Qo‘shimcha», keyin «Doim ishonish».";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space on the device" = "Qurilmada joy yetarli emas";
+
+/* vi_downloads.mm, vi_update.mm */
+"Not enough space: %1$@ needed, %2$@ free" = "Joy yetarli emas: %1$@ kerak, %2$@ bo‘sh";
+
+/* vi_downloads.mm */
+"Not finished" = "Tugallanmagan";
+
+/* vi_password_ui.mm */
+"Nothing found" = "Hech narsa topilmadi";
+
+/* vi_password_ui.mm */
+"Offer to save passwords" = "Parollarni saqlashni taklif qilish";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Har satrga bitta kalit, masalan --enable-features=Name. Venetium ularni keyingi safar ishga tushganda o‘qiydi.";
 
-/* vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Ochish";
+
+/* vi_web_contents_view_delegate.mm */
+"Open image in new tab" = "Rasmni yangi varaqda ochish";
 
 /* vi_new_tab_page.mm, vi_web_contents_view_delegate.mm */
 "Open in new tab" = "Yangi varaqda ochish";
+
+/* vi_files.mm */
+"Open in…" = "Boshqa ilovada ochish…";
 
 /* vi_browser.mm */
 "Opened in a new tab" = "Yangi varaqda ochildi";
@@ -272,6 +470,30 @@
 
 /* vi_settings.mm */
 "Pages load slower the next time" = "Sahifalar keyingi safar sekinroq yuklanadi";
+
+/* vi_password_ui.mm */
+"Password" = "Parol";
+
+/* vi_password_ui.mm */
+"Password copied" = "Paroldan nusxa olindi";
+
+/* vi_password_ui.mm */
+"Password saved" = "Parol saqlandi";
+
+/* vi_password_ui.mm, vi_settings.mm */
+"Passwords" = "Parollar";
+
+/* vi_password_ui.mm */
+"Passwords are encrypted in the device’s keychain. You can import a CSV file exported from Chrome or another browser." = "Parollar qurilmaning kalitlar bog‘lamida shifrlangan. Chrome yoki boshqa brauzerdan eksport qilingan CSV faylni import qilish mumkin.";
+
+/* vi_password_ui.mm */
+"Passwords imported: %d" = "Import qilingan parollar: %d";
+
+/* vi_downloads_ui.mm */
+"Pause" = "Pauza";
+
+/* vi_downloads_ui.mm */
+"Paused" = "Pauzada";
 
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Qalqib chiquvchi oyna bloklandi";
@@ -300,8 +522,35 @@
 /* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
 "Reload" = "Qayta yuklash";
 
-/* vi_settings.mm */
+/* vi_downloads_ui.mm */
+"Remove from the list only" = "Faqat ro‘yxatdan olib tashlash";
+
+/* vi_downloads_ui.mm */
+"Resume" = "Davom ettirish";
+
+/* vi_downloads_ui.mm */
+"retrying…" = "qayta urinilmoqda…";
+
+/* vi_password_ui.mm, vi_settings.mm */
 "Save" = "Saqlash";
+
+/* vi_web_contents_view_delegate.mm */
+"Save image to Photos" = "Rasmni Suratlarga saqlash";
+
+/* vi_password_ui.mm */
+"Save the password for %@?" = "%@ uchun parol saqlansinmi?";
+
+/* vi_files.mm */
+"Save to Photos" = "Suratlarga saqlash";
+
+/* vi_password_ui.mm */
+"Saved passwords" = "Saqlangan parollar";
+
+/* vi_password_ui.mm */
+"Saved to %@" = "%@ ichiga saqlandi";
+
+/* vi_files.mm */
+"Saved to Photos" = "Suratlarga saqlandi";
 
 /* vi_settings.mm */
 "Search engine" = "Qidiruv tizimi";
@@ -312,14 +561,32 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Sozlamalar";
 
-/* vi_browser_menu.mm, vi_settings.mm */
+/* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Ulashish";
+
+/* vi_files.mm */
+"Show in %@" = "%@ ichida ko‘rsatish";
+
+/* vi_password_ui.mm */
+"Show password" = "Parolni ko‘rsatish";
+
+/* vi_password_ui.mm */
+"Sign in" = "Kirish";
 
 /* vi_settings.mm */
 "Signs you out of most sites" = "Ko‘pchilik saytlardan chiqasiz";
 
+/* vi_password_ui.mm */
+"Site" = "Sayt";
+
+/* vi_password_ui.mm */
+"Site or user name" = "Sayt yoki login";
+
 /* vi_settings.mm */
 "Site settings" = "Sayt sozlamalari";
+
+/* vi_password_ui.mm */
+"Strong password" = "Ishonchli parol";
 
 /* vi_browser.mm */
 "Tabs: %lu" = "Varaqlar: %lu";
@@ -345,8 +612,17 @@
 /* vi_error_page.mm */
 "The device's clock may be wrong: it says %@." = "Qurilma soati noto‘g‘ri bo‘lishi mumkin: unda %@ ko‘rsatilmoqda.";
 
+/* vi_update.mm */
+"The downloaded file is damaged" = "Yuklab olingan fayl shikastlangan";
+
+/* vi_downloads_ui.mm */
+"The downloaded files stay on the device." = "Yuklab olingan fayllar qurilmada qoladi.";
+
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Dvigatel versiyasi — Chromium versiyasi; port versiyasi — Venetium’ning o‘z versiyasi.";
+
+/* vi_downloads_ui.mm */
+"The file is no longer there" = "Fayl endi mavjud emas";
 
 /* vi_settings.mm */
 "The Home button opens it." = "Uni bosh sahifa tugmasi ochadi.";
@@ -366,8 +642,17 @@
 /* vi_browser.mm */
 "The page was closed: it needs more memory than there is" = "Sahifa yopildi: unga bor xotiradan ko‘proq kerak";
 
+/* vi_password_ui.mm */
+"The passwords are in Venetium now. Anyone who opens the file can still read them." = "Parollar endi Venetium’da. Faylni ochgan har kim ularni hali ham o‘qiy oladi.";
+
+/* vi_password_ui.mm */
+"The proxy server requires a user name and password." = "Proksi-server login va parol talab qiladi.";
+
 /* vi_error_page.mm */
 "The server IP address of %@ could not be found." = "%@ serverining IP manzili topilmadi.";
+
+/* vi_downloads.mm */
+"The server refused the download" = "Server yuklab olishni rad etdi";
 
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Tizim tili, agar u Venetium’da bo‘lsa.";
@@ -377,6 +662,9 @@
 
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Bu o‘zgarishlar Venetium qayta ishga tushganda kuchga kiradi.";
+
+/* vi_password_ui.mm */
+"This file contains no passwords" = "Bu faylda parollar yo‘q";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Bunga noto‘g‘ri sozlash yoki firibgarning ulanishingizni tutib olishi sabab bo‘lishi mumkin.";
@@ -417,6 +705,9 @@
 /* vi_error_page.mm */
 "This site can’t provide a secure connection" = "Bu sayt xavfsiz ulanishni ta’minlay olmaydi";
 
+/* vi_password_ui.mm */
+"This site requires a user name and password." = "Bu sayt login va parol talab qiladi.";
+
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Bu sayt kamera va mikrofondan foydalanmoqchi.";
 
@@ -426,17 +717,59 @@
 /* vi_capture.mm */
 "This site wants to use the microphone." = "Bu sayt mikrofondan foydalanmoqchi.";
 
+/* vi_password_ui.mm */
+"To show saved passwords" = "Saqlangan parollarni ko‘rsatish uchun";
+
+/* vi_downloads_ui.mm */
+"Try again" = "Qayta urinish";
+
 /* vi_error_page.mm */
 "Try clearing its cookies: the menu, “Clear browsing data”." = "Uning cookie fayllarini tozalab ko‘ring: menyu, «Tarixni tozalash».";
 
 /* vi_error_page.mm */
 "Try:" = "Quyidagilarni sinab ko‘ring:";
 
+/* vi_password_ui.mm, vi_update_ui.mm */
+"Update" = "Yangilash";
+
+/* vi_password_ui.mm */
+"Update the password for %@?" = "%@ uchun parol yangilansinmi?";
+
+/* vi_settings.mm, vi_update_ui.mm */
+"Updates" = "Yangilanishlar";
+
+/* vi_files.mm */
+"USB storage" = "USB xotira";
+
+/* vi_password_ui.mm */
+"User name" = "Login";
+
+/* vi_password_ui.mm */
+"User name copied" = "Logindan nusxa olindi";
+
+/* vi_update_ui.mm */
+"Venetium %@ is available" = "Venetium %@ mavjud";
+
+/* vi_update_ui.mm */
+"Venetium %@ is being downloaded" = "Venetium %@ yuklab olinmoqda";
+
+/* vi_update_ui.mm */
+"Venetium %@ is ready to install" = "Venetium %@ o‘rnatishga tayyor";
+
+/* vi_files.mm */
+"Venetium can’t write here. Choose another folder." = "Venetium bu yerga yoza olmaydi. Boshqa jildni tanlang.";
+
+/* vi_update_ui.mm */
+"Venetium checks GitHub once a day. An update is installed only with your consent and only if it is signed by the developer." = "Venetium kuniga bir marta GitHub’ni tekshiradi. Yangilanish faqat roziligingiz bilan va dasturchi imzolagan bo‘lsagina o‘rnatiladi.";
+
 /* vi_browser.mm */
 "Venetium closed unexpectedly: the page was not opened again" = "Venetium kutilmaganda yopildi: sahifa qayta ochilmadi";
 
 /* vi_settings.mm */
 "Venetium for Windows 10 Mobile on GitHub" = "GitHub’dagi Windows 10 Mobile uchun Venetium";
+
+/* vi_update_ui.mm */
+"Venetium is being updated…" = "Venetium yangilanmoqda…";
 
 /* vi_settings.mm */
 "Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, Surface 2): the whole ARM32 port of the engine is hamed7ir's work. Venetium for Windows 10 Mobile is built on it, at hamed7ir's request, and Venetium for iOS carries its name and its interface." = "Venetium — 32 bitli ARM’dagi Windows 10 uchun Chromium 150 (Surface RT, Surface 2): dvigatelning butun ARM32 porti hamed7ir mehnatidir. Windows 10 Mobile uchun Venetium hamed7ir iltimosiga ko‘ra shu asosda yaratilgan, iOS uchun Venetium esa uning nomi va interfeysini o‘zida saqlaydi.";
@@ -447,17 +780,35 @@
 /* vi_settings.mm */
 "Venetium on GitHub" = "GitHub’dagi Venetium";
 
+/* vi_update.mm */
+"Venetium was updated to %@" = "Venetium %@ versiyasiga yangilandi";
+
+/* vi_update_ui.mm */
+"Venetium will close for a minute or two and open again" = "Venetium bir-ikki daqiqaga yopilib, qayta ochiladi";
+
 /* vi_settings.mm */
 "Venetium's words, and the language websites are asked for." = "Venetium interfeysi tili va saytlardan so‘raladigan til.";
 
 /* vi_error_page.mm */
 "Venetium’s ad blocker blocked %@. The menu’s “Block ads” turns it off for a site." = "Venetium reklama blokeri %@ manzilini blokladi. Menyudagi «Reklamani bloklash» uni sayt uchun o‘chiradi.";
 
-/* vi_settings.mm */
+/* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versiya";
 
 /* vi_settings.mm */
 "Web address" = "Veb-manzil";
+
+/* vi_update_ui.mm */
+"What’s new" = "Yangiliklar";
+
+/* vi_files.mm */
+"Whole device" = "Butun qurilma";
+
+/* vi_password_ui.mm */
+"Wrong user name or password." = "Login yoki parol noto‘g‘ri.";
+
+/* vi_update_ui.mm */
+"You have the latest version" = "Sizda oxirgi versiya";
 
 /* vi_error_page.mm */
 "Your connection is not private" = "Ulanishingiz himoyalanmagan";

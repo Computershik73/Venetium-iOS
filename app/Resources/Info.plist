@@ -111,9 +111,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>150.7871.222.22</string>
+	<string>150.7871.222.23</string>
 	<key>CFBundleVersion</key>
-	<string>150.7871.222.22</string>
+	<string>150.7871.222.23</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleSupportedPlatforms</key>
@@ -132,6 +132,12 @@
 	<string>For a web page that asks for the microphone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>For a web page that asks where you are.</string>
+	<!-- Downloads go on when the app is left (vi_downloads.mm): Apple's own word
+	     for an app that may take as long as it needs, heeded in /Applications. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>unboundedTaskCompletion</string>
+	</array>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>

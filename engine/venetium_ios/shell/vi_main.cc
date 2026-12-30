@@ -633,6 +633,9 @@ void ReadHotCodeAhead(const char* executable) {
 //     spare buffers back;
 //   V8MemoryPoolReleaseOnMallocFailures: V8's spare pages go before an
 //     allocation fails, as those of 32-bit addresses do.
+//   AllowDownloadResumptionWithoutStrongValidators: a download goes on where it
+//     broke off from a server, too, that names no version of the file: its last
+//     bytes are asked for again and compared (Android's only so far).
 #define VI_ENABLED_FEATURES                                              \
   "IgnoreMemoryPressureForSslClientSessionCache,"                        \
   "IgnoreQuicCryptoConfigMemoryPressure,"                                \
@@ -648,7 +651,8 @@ void ReadHotCodeAhead(const char* executable) {
   "ProcessHtmlDataImmediately:first/true/main/true/rest/true,"           \
   "AvoidUnnecessaryForcedLayoutMeasurements,"                            \
   "ReduceSubresourceResponseStartedIPC,"                                 \
-  "Canvas2DReclaimUnusedResources,V8MemoryPoolReleaseOnMallocFailures"
+  "Canvas2DReclaimUnusedResources,V8MemoryPoolReleaseOnMallocFailures,"  \
+  "AllowDownloadResumptionWithoutStrongValidators"
 
 int main(int argc, char** argv) {
   // (Before there is another thread, and before iOS's libraries ask for more.)

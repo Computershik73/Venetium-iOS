@@ -38,6 +38,14 @@ typedef NS_ENUM(NSInteger, VIIcon) {
   VIIconGrid,
   // A page has the camera or the microphone, in kVIRecordColor.
   VIIconRecord,
+  // Files (vi_downloads_ui.mm, vi_folders.mm), passwords, a newer Venetium.
+  VIIconDownload,
+  VIIconFile,
+  VIIconFolder,
+  VIIconPause,
+  VIIconGoOn,
+  VIIconKey,
+  VIIconUpdate,
 };
 
 constexpr int kVIRecordColor = 0xd93025;
