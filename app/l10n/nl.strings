@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Maak";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Knippen";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Verwijderen";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Geïmporteerde wachtwoorden: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Plakken";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Pauzeren";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Zoek of typ een webadres";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Alles selecteren";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Instellingen";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Deze site vereist een gebruikersnaam en wachtwoord.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Deze site wil je locatie weten.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Deze site wil de camera en de microfoon gebruiken.";

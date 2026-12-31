@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "만들기";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "잘라내기";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "삭제";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "가져온 비밀번호: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "붙여넣기";
+
 /* vi_downloads_ui.mm */
 "Pause" = "일시중지";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "검색어 또는 URL 입력";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "전체 선택";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "설정";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "이 사이트에는 사용자 이름과 비밀번호가 필요합니다.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "이 사이트에서 위치 정보를 확인하려고 합니다.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "이 사이트에서 카메라와 마이크를 사용하려고 합니다.";

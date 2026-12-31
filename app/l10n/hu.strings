@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Létrehozás";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Kivágás";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Törlés";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Importált jelszavak: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Beillesztés";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Szünet";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Keressen vagy írjon be webcímet";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Összes kijelölése";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Beállítások";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Ez a webhely felhasználónevet és jelszót kér.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Ez a webhely tudni szeretné az Ön tartózkodási helyét.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Ez a webhely használni szeretné a kamerát és a mikrofont.";

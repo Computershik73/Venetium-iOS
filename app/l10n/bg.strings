@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Създаване";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Изрязване";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Изтриване";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Импортирани пароли: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Поставяне";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Пауза";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Търсете или въведете уеб адрес";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Избиране на всичко";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Настройки";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Този сайт изисква потребителско име и парола.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Този сайт иска да знае местоположението ви.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Този сайт иска да използва камерата и микрофона.";

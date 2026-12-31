@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Utwórz";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Wytnij";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Usuń";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Zaimportowane hasła: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Wklej";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Wstrzymaj";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Wyszukaj lub wpisz adres";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Zaznacz wszystko";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ustawienia";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Ta witryna wymaga nazwy użytkownika i hasła.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Ta strona chce znać Twoją lokalizację.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Ta strona chce używać aparatu i mikrofonu.";

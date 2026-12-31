@@ -25,6 +25,7 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/current_thread.h"
@@ -72,6 +73,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_conversions.h"
 #include "url/gurl.h"
 #include "url/scheme_host_port.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
@@ -548,9 +550,43 @@ class TabObserver : public content::WebContentsObserver {
       LOG(WARNING) << "vi: the page is first drawn " << SinceMs(loading_)
                    << " ms after it was asked for" << GivenWay();
     }
+    TellOfSharpness();
     if (VITab* tab = tab_) {
       [[VIBrowserController sharedController] tabIsDrawn:tab];
     }
+  }
+
+  // Once: in how many pixels a page is drawn, and shown. (On an iPad 4 with iOS 10
+  // pages were not sharp, and nothing in the log said why: issue 10.)
+  void TellOfSharpness() {
+    static bool told = false;
+    content::RenderWidgetHostView* view =
+        web_contents()->GetRenderWidgetHostView();
+    if (told || !view) {
+      return;
+    }
+    told = true;
+    UIScreen* screen = [UIScreen mainScreen];
+    UIView* outer = view->GetNativeView().Get();
+    std::string views;
+    for (UIView* one = outer; one && one != outer.window;
+         one = one.superview) {
+      const CGSize size = one.bounds.size;
+      views += base::StringPrintf(
+          " %.1fx%.1f at %.2f/%.2f%s", size.width, size.height,
+          one.contentScaleFactor, one.layer.contentsScale,
+          CGAffineTransformIsIdentity(one.transform) ? "" : " turned");
+    }
+    const CGRect inWindow = [outer convertRect:outer.bounds toView:nil];
+    LOG(WARNING) << "vi: the screen is "
+                 << gfx::Rect(screen.bounds).size().ToString() << " at "
+                 << screen.scale << ", a page is drawn at "
+                 << view->GetDeviceScaleFactor() << " in "
+                 << gfx::ScaleToCeiledSize(view->GetViewBounds().size(),
+                                           view->GetDeviceScaleFactor())
+                        .ToString()
+                 << ", from " << inWindow.origin.x << ", " << inWindow.origin.y
+                 << " of the window on; its views, outwards:" << views;
   }
 
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
@@ -3462,6 +3498,29 @@ CGFloat VIStatusBarInset(UIView* view) {
   } else if ([name isEqualToString:@"enter"]) {
     if (_editing) {
       [self textFieldShouldReturn:_address];
+    }
+  } else if ([name isEqualToString:@"keyboard"]) {
+    // (The keyboard for the page's field that has the focus: a page's script
+    // gives a field the focus, but only a finger the keyboard.)
+    content::RenderWidgetHostView* rwhv =
+        _selected.shell
+            ? _selected.shell->web_contents()->GetRenderWidgetHostView()
+            : nullptr;
+    UIView* view = rwhv ? rwhv->GetNativeView().Get() : nil;
+    [view becomeFirstResponder];
+    [view reloadInputViews];
+  } else if ([name hasPrefix:@"edit:"] && _selected.shell) {
+    // (As the menu of a long press in a field.)
+    content::WebContents* page = _selected.shell->web_contents();
+    NSString* which = [name substringFromIndex:5];
+    if ([which isEqualToString:@"cut"]) {
+      page->Cut();
+    } else if ([which isEqualToString:@"copy"]) {
+      page->Copy();
+    } else if ([which isEqualToString:@"paste"]) {
+      page->Paste();
+    } else if ([which isEqualToString:@"all"]) {
+      page->SelectAll();
     }
   } else if ([name isEqualToString:@"fullscreen"]) {
     // (The window laid out as for a page's element gone fullscreen, and

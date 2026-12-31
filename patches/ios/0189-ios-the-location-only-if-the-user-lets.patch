@@ -1,0 +1,426 @@
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 7553f882..39e21050 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -235,6 +235,8 @@ static_library("content_shell_lib") {
+     "browser/shell_content_browser_client.h",
+     "browser/shell_content_index_provider.cc",
+     "browser/shell_content_index_provider.h",
++    "browser/shell_location_access.cc",
++    "browser/shell_location_access.h",
+     "browser/shell_media_access.cc",
+     "browser/shell_media_access.h",
+     "browser/shell_without_passkeys.cc",
+diff --git a/content/shell/browser/shell_location_access.cc b/content/shell/browser/shell_location_access.cc
+new file mode 100644
+index 00000000..be42d1f7
+--- /dev/null
++++ b/content/shell/browser/shell_location_access.cc
+@@ -0,0 +1,153 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "content/shell/browser/shell_location_access.h"
++
++#include <optional>
++#include <utility>
++#include <vector>
++
++#include "base/functional/bind.h"
++#include "base/location.h"
++#include "base/task/sequenced_task_runner.h"
++#include "content/public/browser/browser_thread.h"
++#include "content/public/browser/page.h"
++#include "content/public/browser/page_user_data.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/visibility.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "content/shell/browser/shell.h"
++#include "content/shell/browser/shell_platform_delegate.h"
++
++namespace content {
++
++namespace {
++
++// The user did not let this page have it.
++class RefusedLocation : public PageUserData<RefusedLocation> {
++ public:
++  ~RefusedLocation() override = default;
++
++ private:
++  explicit RefusedLocation(Page& page) : PageUserData(page) {}
++
++  friend PageUserData;
++  PAGE_USER_DATA_KEY_DECL();
++};
++
++}  // namespace
++
++PAGE_USER_DATA_KEY_IMPL(RefusedLocation);
++
++class ShellLocationAccess::Watch : public WebContentsObserver {
++ public:
++  explicit Watch(WebContents* contents) : WebContentsObserver(contents) {}
++
++  // WebContentsObserver:
++  void OnVisibilityChanged(Visibility visibility) override {
++    if (visibility == Visibility::VISIBLE) {
++      Later();
++    }
++  }
++  void RenderFrameDeleted(RenderFrameHost* frame) override { Later(); }
++  void WebContentsDestroyed() override { Later(); }
++
++ private:
++  // (Which may be this one's end.)
++  static void Later() {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&ShellLocationAccess::Next,
++                                  Get().weak_factory_.GetWeakPtr()));
++  }
++};
++
++ShellLocationAccess::Waiting::Waiting(RenderFrameHost* frame,
++                                      base::OnceCallback<void(bool)> callback)
++    : frame(frame->GetGlobalId()),
++      callback(std::move(callback)),
++      watch(std::make_unique<Watch>(WebContents::FromRenderFrameHost(frame))) {}
++ShellLocationAccess::Waiting::~Waiting() = default;
++
++ShellLocationAccess::ShellLocationAccess() = default;
++ShellLocationAccess::~ShellLocationAccess() = default;
++
++// static
++ShellLocationAccess& ShellLocationAccess::Get() {
++  static base::NoDestructor<ShellLocationAccess> access;
++  return *access;
++}
++
++void ShellLocationAccess::Request(RenderFrameHost* frame,
++                                  base::OnceCallback<void(bool)> callback) {
++  DCHECK_CURRENTLY_ON(BrowserThread::UI);
++  waiting_.emplace_back(frame, std::move(callback));
++  Next();
++}
++
++void ShellLocationAccess::Next() {
++  // (Told at the end: what they do may come back here.)
++  std::vector<std::pair<base::OnceCallback<void(bool)>, bool>> answers;
++  for (auto it = waiting_.begin(); it != waiting_.end();) {
++    RenderFrameHost* frame = RenderFrameHost::FromID(it->frame);
++    WebContents* contents =
++        frame ? WebContents::FromRenderFrameHost(frame) : nullptr;
++    Shell* shell = contents ? Shell::FromWebContents(contents) : nullptr;
++    std::optional<bool> answer;
++    url::Origin site;
++    if (!shell) {
++      answer = false;
++    } else {
++      site = frame->GetMainFrame()->GetLastCommittedOrigin();
++      if (IsAllowedTo(site)) {
++        answer = true;
++      } else if (RefusedLocation::GetForPage(frame->GetPage())) {
++        answer = false;
++      }
++    }
++    if (answer) {
++      answers.emplace_back(std::move(it->callback), *answer);
++      it = waiting_.erase(it);
++      continue;
++    }
++    if (!asking_ && contents->GetVisibility() == Visibility::VISIBLE) {
++      asking_ = true;
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE,
++          base::BindOnce(
++              [](base::WeakPtr<WebContents> contents, url::Origin site,
++                 base::OnceCallback<void(bool)> answered) {
++                Shell* shell =
++                    contents ? Shell::FromWebContents(contents.get()) : nullptr;
++                if (!shell) {
++                  std::move(answered).Run(false);
++                  return;
++                }
++                Shell::GetPlatform()->AskForLocation(shell, site,
++                                                     std::move(answered));
++              },
++              contents->GetWeakPtr(), site,
++              base::BindOnce(&ShellLocationAccess::OnAnswered,
++                             weak_factory_.GetWeakPtr(), site, it->frame)));
++    }
++    ++it;
++  }
++  for (auto& [callback, allowed] : answers) {
++    std::move(callback).Run(allowed);
++  }
++}
++
++void ShellLocationAccess::OnAnswered(url::Origin site,
++                                     GlobalRenderFrameHostId id,
++                                     bool allowed) {
++  asking_ = false;
++  if (allowed) {
++    allowed_.insert(site);
++  } else if (RenderFrameHost* frame = RenderFrameHost::FromID(id)) {
++    RefusedLocation::GetOrCreateForPage(frame->GetPage());
++  }
++  Next();
++}
++
++}  // namespace content
+diff --git a/content/shell/browser/shell_location_access.h b/content/shell/browser/shell_location_access.h
+new file mode 100644
+index 00000000..b599180b
+--- /dev/null
++++ b/content/shell/browser/shell_location_access.h
+@@ -0,0 +1,79 @@
++// Copyright 2026 The Venetium-iOS Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CONTENT_SHELL_BROWSER_SHELL_LOCATION_ACCESS_H_
++#define CONTENT_SHELL_BROWSER_SHELL_LOCATION_ACCESS_H_
++
++#include <list>
++#include <memory>
++#include <set>
++
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "base/no_destructor.h"
++#include "content/public/browser/global_routing_id.h"
++#include "url/origin.h"
++
++namespace content {
++
++class RenderFrameHost;
++
++// Venetium: which sites may know where the device is (navigator.geolocation).
++// content_shell tells every one.
++//
++// It is as with the camera (shell_media_access.h): the user is asked, for the site
++// of the tab, one question at a time (ShellPlatformDelegate does it). A site that
++// may then may until the browser ends; one that may not is not asked for again
++// until its page is left or loaded again. Nothing is kept on the disk. A page that
++// is not shown (a tab behind) is asked for when it is. (iOS asks for the app
++// besides, the first time.)
++//
++// On the browser's UI thread.
++class ShellLocationAccess {
++ public:
++  static ShellLocationAccess& Get();
++
++  ShellLocationAccess(const ShellLocationAccess&) = delete;
++  ShellLocationAccess& operator=(const ShellLocationAccess&) = delete;
++
++  // Whether the page of |frame| may have it; |callback| is told, if need be when
++  // the user has answered.
++  void Request(RenderFrameHost* frame, base::OnceCallback<void(bool)> callback);
++
++  // |site|: a tab's.
++  bool IsAllowedTo(const url::Origin& site) const {
++    return allowed_.contains(site);
++  }
++
++ private:
++  friend class base::NoDestructor<ShellLocationAccess>;
++
++  class Watch;
++  struct Waiting {
++    Waiting(RenderFrameHost* frame, base::OnceCallback<void(bool)> callback);
++    ~Waiting();
++
++    GlobalRenderFrameHostId frame;
++    base::OnceCallback<void(bool)> callback;
++    // Until its page shows, or is gone.
++    std::unique_ptr<Watch> watch;
++  };
++
++  ShellLocationAccess();
++  ~ShellLocationAccess();
++
++  // Answers those that need no question, and asks about the first that does and
++  // shows.
++  void Next();
++  void OnAnswered(url::Origin site, GlobalRenderFrameHostId frame, bool allowed);
++
++  std::list<Waiting> waiting_;
++  bool asking_ = false;
++  std::set<url::Origin> allowed_;
++  base::WeakPtrFactory<ShellLocationAccess> weak_factory_{this};
++};
++
++}  // namespace content
++
++#endif  // CONTENT_SHELL_BROWSER_SHELL_LOCATION_ACCESS_H_
+diff --git a/content/shell/browser/shell_permission_manager.cc b/content/shell/browser/shell_permission_manager.cc
+index fed40cf3..3be5d6d5 100644
+--- a/content/shell/browser/shell_permission_manager.cc
++++ b/content/shell/browser/shell_permission_manager.cc
+@@ -5,6 +5,7 @@
+ #include "content/shell/browser/shell_permission_manager.h"
+ 
+ #include "base/command_line.h"
++#include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "components/content_settings/core/common/features.h"
+ #include "components/permissions/permission_util.h"
+@@ -12,6 +13,7 @@
+ #include "content/public/browser/permission_result.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/common/content_switches.h"
++#include "content/shell/browser/shell_location_access.h"
+ #include "content/shell/browser/shell_media_access.h"
+ #include "content/shell/common/shell_switches.h"
+ #include "media/base/media_switches.h"
+@@ -88,6 +90,43 @@ bool IsAllowlistedPermissionType(PermissionType permission) {
+ 
+ }  // namespace
+ 
++namespace {
++
++// Venetium: where the device is, exactly or about: the user is asked
++// (shell_location_access.h).
++bool IsLocation(PermissionType permission) {
++  return permission == PermissionType::GEOLOCATION ||
++         permission == PermissionType::GEOLOCATION_APPROXIMATE;
++}
++
++std::vector<PermissionResult> ResultsFor(
++    const std::vector<PermissionType>& permissions,
++    bool may_have_location) {
++  std::vector<PermissionResult> result;
++  for (PermissionType permission_type : permissions) {
++    const bool granted = IsLocation(permission_type)
++                             ? may_have_location
++                             : IsAllowlistedPermissionType(permission_type);
++    // When the `ApproximateGeolocationPermission` feature is enabled, granting
++    // geolocation requires more granular control via `GeolocationSetting`.
++    if (granted &&
++        base::FeatureList::IsEnabled(
++            content_settings::features::kApproximateGeolocationPermission) &&
++        permission_type == PermissionType::GEOLOCATION) {
++      GeolocationSetting setting = {PermissionOption::kAllowed,
++                                    PermissionOption::kAllowed};
++      result.emplace_back(blink::mojom::PermissionStatus::GRANTED,
++                          PermissionStatusSource::UNSPECIFIED, setting);
++    } else {
++      result.emplace_back(granted ? blink::mojom::PermissionStatus::GRANTED
++                                  : blink::mojom::PermissionStatus::DENIED);
++    }
++  }
++  return result;
++}
++
++}  // namespace
++
+ ShellPermissionManager::ShellPermissionManager() = default;
+ 
+ ShellPermissionManager::~ShellPermissionManager() = default;
+@@ -109,27 +148,27 @@ void ShellPermissionManager::RequestPermissionsFromCurrentDocument(
+         PermissionResult(blink::mojom::PermissionStatus::DENIED)));
+     return;
+   }
+-  std::vector<PermissionResult> result;
+-  blink::PermissionType permission_type;
++  std::vector<PermissionType> permissions;
++  bool location = false;
+   for (const auto& permission : request_description.permissions) {
+-    permission_type = blink::PermissionDescriptorToPermissionType(permission);
+-    // When the `ApproximateGeolocationPermission` feature is enabled, granting
+-    // geolocation requires more granular control via `GeolocationSetting`.
+-    if (base::FeatureList::IsEnabled(
+-            content_settings::features::kApproximateGeolocationPermission) &&
+-        permission_type == blink::PermissionType::GEOLOCATION &&
+-        IsAllowlistedPermissionType(permission_type)) {
+-      GeolocationSetting setting = {PermissionOption::kAllowed,
+-                                    PermissionOption::kAllowed};
+-      result.emplace_back(blink::mojom::PermissionStatus::GRANTED,
+-                          PermissionStatusSource::UNSPECIFIED, setting);
+-    } else {
+-      result.emplace_back(IsAllowlistedPermissionType(permission_type)
+-                              ? blink::mojom::PermissionStatus::GRANTED
+-                              : blink::mojom::PermissionStatus::DENIED);
+-    }
++    permissions.push_back(
++        blink::PermissionDescriptorToPermissionType(permission));
++    location |= IsLocation(permissions.back());
++  }
++  if (location) {
++    ShellLocationAccess::Get().Request(
++        render_frame_host,
++        base::BindOnce(&ResultsFor, std::move(permissions))
++            .Then(base::BindOnce(
++                [](base::OnceCallback<void(
++                       const std::vector<PermissionResult>&)> callback,
++                   std::vector<PermissionResult> results) {
++                  std::move(callback).Run(results);
++                },
++                std::move(callback))));
++    return;
+   }
+-  std::move(callback).Run(result);
++  std::move(callback).Run(ResultsFor(permissions, false));
+ }
+ 
+ blink::mojom::PermissionStatus ShellPermissionManager::GetPermissionStatus(
+@@ -161,6 +200,13 @@ blink::mojom::PermissionStatus ShellPermissionManager::GetPermissionStatus(
+                : blink::mojom::PermissionStatus::ASK;
+   }
+ 
++  if (IsLocation(permission_type)) {
++    return ShellLocationAccess::Get().IsAllowedTo(
++               url::Origin::Create(embedding_origin))
++               ? blink::mojom::PermissionStatus::GRANTED
++               : blink::mojom::PermissionStatus::ASK;
++  }
++
+   return IsAllowlistedPermissionType(permission_type)
+              ? blink::mojom::PermissionStatus::GRANTED
+              : blink::mojom::PermissionStatus::DENIED;
+diff --git a/content/shell/browser/shell_platform_delegate.cc b/content/shell/browser/shell_platform_delegate.cc
+index ef5a9997..26bf6989 100644
+--- a/content/shell/browser/shell_platform_delegate.cc
++++ b/content/shell/browser/shell_platform_delegate.cc
+@@ -88,6 +88,24 @@ void ShellPlatformDelegate::AskSystemForCapture(
+ 
+ void ShellPlatformDelegate::CaptureChanged(Shell* shell,
+                                            ShellCaptureKinds in_use) {}
++
++// (The same: --vi-location=allow, refuse or never.)
++void ShellPlatformDelegate::AskForLocation(
++    Shell* shell,
++    const url::Origin& site,
++    base::OnceCallback<void(bool)> answer) {
++  const std::string said =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "vi-location");
++  LOG(WARNING) << "vi: asked whether " << site << " may know the location: "
++               << said;
++  if (said == "never") {
++    return;
++  }
++  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++      FROM_HERE, base::BindOnce(std::move(answer), said == "allow"),
++      base::Milliseconds(300));
++}
+ #endif
+ 
+ }  // namespace content
+diff --git a/content/shell/browser/shell_platform_delegate.h b/content/shell/browser/shell_platform_delegate.h
+index b74b55f6..663966e9 100644
+--- a/content/shell/browser/shell_platform_delegate.h
++++ b/content/shell/browser/shell_platform_delegate.h
+@@ -135,6 +135,10 @@ class ShellPlatformDelegate {
+       base::OnceCallback<void(ShellCaptureKinds)> answer);
+   // What the pages of |shell| have now is something else than before.
+   virtual void CaptureChanged(Shell* shell, ShellCaptureKinds in_use);
++  // Whether |site| may know where the device is (shell_location_access.h).
++  virtual void AskForLocation(Shell* shell,
++                              const url::Origin& site,
++                              base::OnceCallback<void(bool)> answer);
+ 
+   // Called when a file selection is to be done.
+   // This function is responsible for calling listener->FileSelected() or

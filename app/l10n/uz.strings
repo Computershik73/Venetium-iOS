@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "Yaratish";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Kesib olish";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "O‘chirish";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Import qilingan parollar: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Joylash";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Pauza";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Qidiring yoki veb-manzil kiriting";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Hammasini tanlash";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Sozlamalar";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Bu sayt login va parol talab qiladi.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Bu sayt joylashuvingizni bilmoqchi.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Bu sayt kamera va mikrofondan foydalanmoqchi.";

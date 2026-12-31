@@ -172,7 +172,7 @@ and otherwise does the same with what iOS 5 has:
 |---|---|---|
 | `_tlv_atexit` (thread_local destructors) | 9 | a pthread key's destructor |
 | `clock_gettime` | 10 | `gettimeofday`, `mach_absolute_time`; CPU time by `thread_info`, `getrusage` |
-| `os_unfair_lock_*` | 10 | a lock of our own in the same 32 bits: a waiter looks on for some 10 microseconds, then sleeps on a semaphore; given up, it is handed to who has waited longest |
+| `os_unfair_lock_*` | 10 | a lock of our own in the same 32 bits: a waiter looks on for some 10 microseconds, then sleeps on a semaphore; given up, it is handed to who has waited longest. On iOS 10 it is the system's own, asked only for what that iOS knows: PartitionAlloc's "adaptive spin" is iOS 13's, and libplatform ends the process for an option it does not know (every start on iOS 10, up to .23) |
 | `aligned_alloc` | 13 | `posix_memalign` |
 | `CCRandomGenerateBytes` | 8 | `arc4random_buf` |
 | `pthread_set_qos_class_self_np` | 8 | the kernel's importance of a thread (`THREAD_PRECEDENCE_POLICY`); on 8 and 9 the system's, but utility for background: the lock above does not lend a thread its waiters' class |
@@ -1112,6 +1112,14 @@ the content layer) as one executable, `Venetium`:
   nothing in their place: every video was a black rectangle there up to .13.
   (RGB from VideoToolbox works too, but it is 2.7 times the memory: a video goes
   round 14 or 15 surfaces.)
+- the keyboard over a page's field. Upstream tells BrowserEngineKit (iOS 17.4)
+  what kind of field it is; before that UIKit asks the view itself, which said
+  nothing up to .23: the usual keyboard for a number or an e-mail address, a
+  capital letter at the beginning of a user name and a password, and passwords
+  learned as words. The view answers now (`UITextInputTraits`, patch 0188). It
+  offers no corrections and no suggestions: UIKit puts them in by the text and the
+  positions around the cursor, which this view does not know, so tapping one did
+  nothing. A long press in a field has Cut, Copy, Paste and Select all;
 - a `<select>` opens a context menu, as upstream, from iOS 14 (with the
   private `_presentMenuAtLocation:`); before, its options are a table
   presented modally (`VIWebMenuTableController` in web_menu_runner_ios.mm),
@@ -1142,6 +1150,13 @@ the content layer) as one executable, `Venetium`:
     VP9 is offered: a server that is offered them may choose them, and they take
     a processor several times as much;
   - the screen stays on while a page has the camera or the microphone;
+- where the device is (`navigator.geolocation`). content_shell tells every site,
+  and here each one that was told ended the app: the engine asked a location of
+  Core Location's for its ellipsoidal altitude, which it has from iOS 15 on (patch
+  0187). With that mended every site would have known silently, so the user is
+  asked, as for the camera: for the site of the tab, a question at a time, kept
+  until the browser ends, a no until the page is loaded again
+  (content's shell_location_access.h, patch 0189). iOS asks for the app besides;
 - the screen stays on while a video plays, too (and where a page asks for it,
   `navigator.wakeLock`): Chromium for iOS has only a stub for that
   (`PowerSaveBlocker`), so iOS turned it off in the middle of a film a minute or

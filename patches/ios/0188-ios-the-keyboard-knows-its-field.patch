@@ -1,0 +1,84 @@
+diff --git a/content/browser/renderer_host/ios_extended_text_input_traits.mm b/content/browser/renderer_host/ios_extended_text_input_traits.mm
+index 8ec46f22..234be6fe 100644
+--- a/content/browser/renderer_host/ios_extended_text_input_traits.mm
++++ b/content/browser/renderer_host/ios_extended_text_input_traits.mm
+@@ -124,7 +124,9 @@ UIKeyboardType KeyboardTypeForState(const ui::mojom::TextInputState& state) {
+     case ui::TextInputType::TEXT_INPUT_TYPE_EMAIL:
+       return UIKeyboardTypeEmailAddress;
+     case ui::TextInputType::TEXT_INPUT_TYPE_NUMBER:
+-      return UIKeyboardTypeNumberPad;
++      // Venetium: as Safari's. A phone's number pad has neither a minus nor a
++      // point; who wants it says so (inputmode="numeric", above).
++      return UIKeyboardTypeNumbersAndPunctuation;
+     case ui::TextInputType::TEXT_INPUT_TYPE_TELEPHONE:
+       return UIKeyboardTypePhonePad;
+     case ui::TextInputType::TEXT_INPUT_TYPE_URL:
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index eafc7a0b..d483114e 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -1452,9 +1452,49 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+   return CGRectZero;
+ }
+ 
++#pragma mark - UITextInputTraits
++
++// Venetium: before iOS 17.4 UIKit asks the view itself what kind of field it
++// types into. Without an answer each was ordinary text: the usual keyboard for a
++// number, a capital letter at the beginning of a user name and of a password, and
++// a password among the words that the keyboard learns.
++
++- (UIKeyboardType)keyboardType {
++  const UIKeyboardType type = _extendedTextInputTraits.keyboardType;
++  // (iOS 7's.)
++  return type == UIKeyboardTypeWebSearch &&
++                 kCFCoreFoundationVersionNumber < 847.2 /* iOS 7.0 */
++             ? UIKeyboardTypeDefault
++             : type;
++}
++
++- (UIReturnKeyType)returnKeyType {
++  return _extendedTextInputTraits.returnKeyType;
++}
++
++- (BOOL)isSecureTextEntry {
++  return _extendedTextInputTraits.secureTextEntry;
++}
++
++- (UITextAutocapitalizationType)autocapitalizationType {
++  return _extendedTextInputTraits.autocapitalizationType;
++}
++
++// None: the keyboard would put a word of its own in the place of the one that was
++// typed by the text and the positions around it (replaceRange:withText:), which
++// this view does not know. Its suggestions did nothing when tapped (issue 10).
++- (UITextAutocorrectionType)autocorrectionType {
++  return UITextAutocorrectionTypeNo;
++}
++
++- (UITextSpellCheckingType)spellCheckingType {
++  return UITextSpellCheckingTypeNo;
++}
++
+ - (void)onUpdateTextInputState:(const ui::mojom::TextInputState&)state
+                     withBounds:(CGRect)bounds {
+-  [_extendedTextInputTraits updateFromTextInputState:state];
++  const BOOL otherTraits =
++      [_extendedTextInputTraits updateFromTextInputState:state];
+   _previousAccessoryButton.enabled =
+       (state.flags & ui::TEXT_INPUT_FLAG_HAVE_PREVIOUS_FOCUSABLE_ELEMENT) != 0;
+   _nextAccessoryButton.enabled =
+@@ -1462,7 +1502,12 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ 
+   bool editable = state.type != ui::TextInputType::TEXT_INPUT_TYPE_NONE &&
+                   state.mode != ui::TextInputMode::TEXT_INPUT_MODE_NONE;
+-  [self setIsEditable:editable];
++  // (The keyboard reads the traits as it comes: from one field to another it is
++  // told to read them again.)
++  if (![self setIsEditable:editable] && editable && otherTraits &&
++      !text_interaction_ && self.isFirstResponder) {
++    [self reloadInputViews];
++  }
+ 
+   // Check for the visibility request and policy if VK APIs are enabled.
+   if (state.vk_policy == ui::mojom::VirtualKeyboardPolicy::MANUAL) {

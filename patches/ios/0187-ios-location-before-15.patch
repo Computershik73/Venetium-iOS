@@ -1,0 +1,38 @@
+diff --git a/services/device/public/cpp/geolocation/location_manager_delegate.mm b/services/device/public/cpp/geolocation/location_manager_delegate.mm
+index 17982a27..543ea5d8 100644
+--- a/services/device/public/cpp/geolocation/location_manager_delegate.mm
++++ b/services/device/public/cpp/geolocation/location_manager_delegate.mm
+@@ -60,7 +60,10 @@
+   position.longitude = location.coordinate.longitude;
+   position.timestamp = base::Time::FromSecondsSinceUnixEpoch(
+       location.timestamp.timeIntervalSince1970);
+-  if (base::FeatureList::IsEnabled(features::kEllipsoidalAltitude)) {
++  // Venetium: a location has an ellipsoidalAltitude from iOS 15 on. Before, each
++  // page that was given the location ended the app (issue 10).
++  if (base::FeatureList::IsEnabled(features::kEllipsoidalAltitude) &&
++      [location respondsToSelector:@selector(ellipsoidalAltitude)]) {
+     position.altitude = location.ellipsoidalAltitude;
+   } else {
+     position.altitude = location.altitude;
+@@ -79,6 +82,21 @@
+   _manager->PositionUpdated(position);
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: what iOS 5 calls, which does not know the one above. (Later ones do
++// not call this where that is there.)
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-implementations"
++- (void)locationManager:(CLLocationManager*)manager
++    didUpdateToLocation:(CLLocation*)location
++           fromLocation:(CLLocation*)before {
++  if (location) {
++    [self locationManager:manager didUpdateLocations:@[ location ]];
++  }
++}
++#pragma clang diagnostic pop
++#endif
++
+ - (void)locationManager:(CLLocationManager*)manager
+        didFailWithError:(NSError*)error {
+   base::UmaHistogramSparse("Geolocation.CoreLocationProvider.ErrorCode",

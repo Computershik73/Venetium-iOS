@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "Стварыць";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Выразаць";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Выдаліць";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Імпартавана пароляў: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Уставіць";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Паўза";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Шукайце або ўвядзіце вэб-адрас";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Выбраць усё";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Налады";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Гэты сайт патрабуе імя карыстальніка і пароль.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Гэты сайт хоча ведаць ваша месцазнаходжанне.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Гэты сайт хоча выкарыстоўваць камеру і мікрафон.";

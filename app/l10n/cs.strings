@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Vytvořit";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Vyjmout";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Smazat";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Importovaná hesla: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Vložit";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Pozastavit";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Vyhledejte nebo zadejte adresu";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Vybrat vše";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Nastavení";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Tento web vyžaduje uživatelské jméno a heslo.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Tento web chce znát vaši polohu.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Tento web chce používat kameru a mikrofon.";

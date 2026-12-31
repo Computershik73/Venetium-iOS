@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "Tạo";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Cắt";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Xóa";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Số mật khẩu đã nhập: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Dán";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Tạm dừng";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Tìm kiếm hoặc nhập địa chỉ web";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Chọn tất cả";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Cài đặt";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Trang web này yêu cầu tên người dùng và mật khẩu.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Trang web này muốn biết vị trí của bạn.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Trang web này muốn sử dụng camera và micrô.";

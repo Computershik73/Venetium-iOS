@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "Créer";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Couper";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Supprimer";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Mots de passe importés : %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Coller";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Pause";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Rechercher ou saisir une URL";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Tout sélectionner";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Paramètres";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Ce site demande un nom d’utilisateur et un mot de passe.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Ce site souhaite connaître votre position.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Ce site souhaite utiliser l’appareil photo et le micro.";

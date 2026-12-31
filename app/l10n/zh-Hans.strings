@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "创建";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "剪切";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "删除";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "已导入密码：%d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "粘贴";
+
 /* vi_downloads_ui.mm */
 "Pause" = "暂停";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "搜索或输入网址";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "全选";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "设置";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "此网站要求提供用户名和密码。";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "此网站想要获取您的位置信息。";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "此网站想要使用摄像头和麦克风。";

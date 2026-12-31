@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Creează";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Taie";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Șterge";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Parole importate: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Lipește";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Întrerupe";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Caută sau introdu adresa web";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Selectează tot";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Setări";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Acest site cere nume de utilizator și parolă.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Acest site vrea să-ți afle locația.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Acest site vrea să folosească camera și microfonul.";

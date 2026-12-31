@@ -1524,6 +1524,20 @@ void ShellPlatformDelegate::AskSystemForCapture(
                         });
 }
 
+void ShellPlatformDelegate::AskForLocation(
+    Shell* shell,
+    const url::Origin& site,
+    base::OnceCallback<void(bool)> answer) {
+  auto shared =
+      std::make_shared<base::OnceCallback<void(bool)>>(std::move(answer));
+  VIAskForLocation(
+      base::SysUTF16ToNSString(url_formatter::FormatOriginForSecurityDisplay(
+          site, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC)),
+      ^(BOOL allowed) {
+        std::move(*shared).Run(allowed);
+      });
+}
+
 void ShellPlatformDelegate::CaptureChanged(Shell* shell,
                                            ShellCaptureKinds in_use) {
   [[VIBrowserController sharedController] setCapturing:in_use.any()

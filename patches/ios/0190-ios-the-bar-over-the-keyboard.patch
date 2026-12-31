@@ -1,0 +1,42 @@
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index d483114e..856e2f0c 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -122,6 +122,10 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ }
+ @end
+ 
++// Venetium: a word of the interface in the language that was chosen for it
++// (//venetium_ios/shell/vi_strings.h; the embedder's, if it has one).
++NSString* VILocalized(NSString* text) __attribute__((weak));
++
+ @implementation RenderWidgetUIView
+ @synthesize tokenizer;
+ 
+@@ -233,10 +237,15 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+ 
+   CGSize toolbarSize = toolbar.frame.size;
+ 
++  // (The margin is for the buttons of newer ones, which lie there by themselves:
++  // under a bar the page showed through it.)
++  CGFloat margin = 0;
++  if (@available(iOS 13, *)) {
++    margin = kInputAccessoryToolbarBottomMargin;
++  }
+   _inputAccessoryContainerView = [[UIView alloc]
+       initWithFrame:CGRectMake(0, 0, toolbarSize.width,
+-                               toolbarSize.height +
+-                                   kInputAccessoryToolbarBottomMargin)];
++                               toolbarSize.height + margin)];
+   toolbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+   [_inputAccessoryContainerView addSubview:toolbar];
+ 
+@@ -246,7 +255,7 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
+                            action:nil];
+   UIBarButtonItem* doneButton =
+       [self accessoryButton:kDoneAccessoryImageName
+-                      title:@"Done"
++                      title:VILocalized ? VILocalized(@"Done") : @"Done"
+                      action:@selector(hideKeyboard)];
+   doneButton.accessibilityLabel = l10n_util::GetNSString(IDS_DONE);
+ 

@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "Oluştur";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Kes";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Sil";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "İçe aktarılan şifre: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Yapıştır";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Duraklat";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Arama yapın veya web adresi yazın";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Tümünü seç";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ayarlar";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Bu site kullanıcı adı ve şifre istiyor.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Bu site konumunuzu bilmek istiyor.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Bu site kamerayı ve mikrofonu kullanmak istiyor.";

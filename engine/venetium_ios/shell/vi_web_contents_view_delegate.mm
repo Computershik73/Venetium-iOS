@@ -24,6 +24,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "skia/ext/skia_utils_ios.h"
 #include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
+#include "third_party/blink/public/common/context_menu_data/edit_flags.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/size.h"
@@ -148,10 +149,35 @@ void ShellWebContentsViewDelegate::ShowContextMenu(
       }
     });
   }
+  // (In a field what iOS's own menu has, which does not come up over a page.)
+  const int edits = params.is_editable ? params.edit_flags : blink::kCanDoNone;
+  const base::WeakPtr<WebContents> edited = web_contents_->GetWeakPtr();
   if (!params.selection_text.empty()) {
+    if (edits & blink::kCanCut) {
+      add(L(@"Cut"), ^{
+        if (edited) {
+          edited->Cut();
+        }
+      });
+    }
     NSString* text = base::SysUTF16ToNSString(params.selection_text);
     add(L(@"Copy"), ^{
       [UIPasteboard generalPasteboard].string = text;
+    });
+  }
+  if ((edits & blink::kCanPaste) &&
+      [UIPasteboard generalPasteboard].string.length) {
+    add(L(@"Paste"), ^{
+      if (edited) {
+        edited->Paste();
+      }
+    });
+  }
+  if (edits & blink::kCanSelectAll) {
+    add(L(@"Select all"), ^{
+      if (edited) {
+        edited->SelectAll();
+      }
     });
   }
   [[VIBrowserController sharedController]

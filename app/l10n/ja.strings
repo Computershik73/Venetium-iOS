@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "作成";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "カット";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "削除";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "読み込んだパスワード: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "ペースト";
+
 /* vi_downloads_ui.mm */
 "Pause" = "一時停止";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "検索または URL を入力";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "すべてを選択";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "設定";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "このサイトにはユーザー名とパスワードが必要です。";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "このサイトが位置情報を求めています。";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "このサイトがカメラとマイクの使用を求めています。";

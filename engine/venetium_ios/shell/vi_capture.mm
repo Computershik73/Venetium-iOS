@@ -21,13 +21,17 @@
   void (^_answer)(BOOL allowed);
 }
 
-// (An alert does not hold its delegate.)
-static VICaptureQuestion* g_question;
+// (An alert does not hold its delegate; and one may come over another, for the
+// camera over the location's.)
+static NSMutableArray* g_questions;
 
 - (void)ask:(NSString*)question
         for:(NSString*)site
      answer:(void (^)(BOOL allowed))answer {
-  g_question = self;
+  if (!g_questions) {
+    g_questions = [[NSMutableArray alloc] init];
+  }
+  [g_questions addObject:self];
   _answer = [answer copy];
   _alert = [[UIAlertView alloc] initWithTitle:site
                                       message:question
@@ -51,9 +55,7 @@ static VICaptureQuestion* g_question;
   void (^answer)(BOOL) = _answer;
   _answer = nil;
   _alert.delegate = nil;
-  if (g_question == self) {
-    g_question = nil;
-  }
+  [g_questions removeObject:self];
   if (answer) {
     answer(allowed);
   }
@@ -73,6 +75,12 @@ void VIAskForCapture(NSString* site,
       : camera ? L(@"This site wants to use the camera.")
                : L(@"This site wants to use the microphone.");
   [[[VICaptureQuestion alloc] init] ask:question for:site answer:answer];
+}
+
+void VIAskForLocation(NSString* site, void (^answer)(BOOL allowed)) {
+  [[[VICaptureQuestion alloc] init] ask:L(@"This site wants to know your location.")
+                                    for:site
+                                 answer:answer];
 }
 
 void VIAskSystemForCapture(BOOL microphone,

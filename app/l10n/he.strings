@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "יצירה";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "גזירה";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "מחיקה";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "סיסמאות שיובאו: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "הדבקה";
+
 /* vi_downloads_ui.mm */
 "Pause" = "השהיה";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "חיפוש או הקלדת כתובת אינטרנט";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "בחירת הכול";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "הגדרות";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "האתר הזה דורש שם משתמש וסיסמה.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "האתר הזה רוצה לדעת את המיקום שלך.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "האתר הזה רוצה להשתמש במצלמה ובמיקרופון.";

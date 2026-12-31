@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "สร้าง";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "ตัด";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "ลบ";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "นำเข้ารหัสผ่านแล้ว: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "วาง";
+
 /* vi_downloads_ui.mm */
 "Pause" = "หยุดชั่วคราว";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "ค้นหาหรือพิมพ์ที่อยู่เว็บ";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "เลือกทั้งหมด";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "การตั้งค่า";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "เว็บไซต์นี้ต้องการชื่อผู้ใช้และรหัสผ่าน";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "เว็บไซต์นี้ต้องการทราบตำแหน่งของคุณ";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "เว็บไซต์นี้ต้องการใช้กล้องและไมโครโฟน";

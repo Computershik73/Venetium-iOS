@@ -237,6 +237,9 @@
 /* vi_files.mm */
 "Create" = "إنشاء";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "قص";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "حذف";
 
@@ -489,6 +492,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "كلمات المرور المستوردة: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "لصق";
+
 /* vi_downloads_ui.mm */
 "Pause" = "إيقاف مؤقت";
 
@@ -557,6 +563,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "ابحث أو اكتب عنوان ويب";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "تحديد الكل";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "الإعدادات";
@@ -707,6 +716,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "يتطلب هذا الموقع اسم مستخدم وكلمة مرور.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "يريد هذا الموقع معرفة موقعك الجغرافي.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "يريد هذا الموقع استخدام الكاميرا والميكروفون.";

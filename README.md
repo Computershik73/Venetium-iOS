@@ -13,7 +13,7 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.23, has run on the iPhone 4 only, for an evening of tests: how it
+> 150.7871.222.24, has run on the iPhone 4 only, for a night of tests: how it
 > does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -64,8 +64,8 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 - **Video**: H.264 on the hardware decoder (VideoToolbox, iOS 6 and later),
   FFmpeg with its ARM NEON code for the rest (H.264, AAC, MP3).
 - **Calls**: the camera and the microphone for sites that ask for them (WebRTC,
-  VP8 and Opus), each site with your consent. New with .22, and not yet tried
-  with a camera on a device.
+  VP8 and Opus), each site with your consent, as for the location. New with .22,
+  and not yet tried with a camera on a device.
 - **JavaScript JIT**: V8's compilers on a jailbroken device. Venetium checks
   at the start how the kernel runs code a process writes: anywhere (code
   pages writable and executable at once, the jailbreaks of iOS 5 to 7),
@@ -93,11 +93,11 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.23_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.24_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
-**Later versions** come by themselves (150.7871.222.23 and later): see
+**Later versions** come by themselves (150.7871.222.24 and later): see
 *Updates* above. From an older one, once more by hand or by Cydia.
 
 It is a `.deb` and not an `.ipa` for two reasons: an app's sandbox denies
@@ -112,18 +112,19 @@ As venetium-w10m's: Chromium's numbers, then Venetium's build.
 major, build and patch numbers; the minor is always 0). Venetium's own
 builds on the same Chromium change only the last number; what each one
 changes is told with its [release](https://github.com/Computershik73/Venetium-iOS/releases).
-(.2 to .9 were test builds, and .21 and .22.)
+(.2 to .9 were test builds, and .21 to .23.)
 
 ## Tested devices
 
 | Device | iOS | RAM | State |
 |---|---|---|---|
-| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another; with .23 downloads, passwords and an update of itself |
+| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another; with .24 downloads, passwords and an update of itself |
 | iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .19 YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second; with .20 nine heavy sites one after another, and half an hour of YouTube in 1080p |
 | iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
 | iPhone 4S | 7.1.2 | 512 MB | a user's, with .13: YouTube as on a tablet, 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 changes for these is not tried there yet |
 | iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
 | iPad 4 (iPad3,6) | 6.1.3 | 1 GB | a user's, with .2: sites work; a page asking for a gamepad ended it (mended in .3) |
+| iPad 4 (iPad3,4) | 10.3.3 | 1 GB | a user's, with .20 and the lock mended by that user: the new tab page and claude.ai work; up to .20 the browser closed on iOS 10 within a second (mended in .24) |
 | iPad 1 (iPad1,1) | 5.1.1 | 256 MB | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
 
 ## Known problems

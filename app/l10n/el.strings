@@ -238,6 +238,9 @@
 /* vi_files.mm */
 "Create" = "Δημιουργία";
 
+/* vi_web_contents_view_delegate.mm */
+"Cut" = "Αποκοπή";
+
 /* vi_browser_lists.mm, vi_downloads_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Delete" = "Διαγραφή";
 
@@ -490,6 +493,9 @@
 /* vi_password_ui.mm */
 "Passwords imported: %d" = "Εισήχθησαν κωδικοί: %d";
 
+/* vi_web_contents_view_delegate.mm */
+"Paste" = "Επικόλληση";
+
 /* vi_downloads_ui.mm */
 "Pause" = "Παύση";
 
@@ -558,6 +564,9 @@
 
 /* vi_browser.mm */
 "Search or type web address" = "Αναζήτηση ή εισαγωγή διεύθυνσης";
+
+/* vi_web_contents_view_delegate.mm */
+"Select all" = "Επιλογή όλων";
 
 /* vi_browser_menu.mm, vi_settings.mm */
 "Settings" = "Ρυθμίσεις";
@@ -708,6 +717,9 @@
 
 /* vi_password_ui.mm */
 "This site requires a user name and password." = "Αυτός ο ιστότοπος απαιτεί όνομα χρήστη και κωδικό πρόσβασης.";
+
+/* vi_capture.mm */
+"This site wants to know your location." = "Αυτός ο ιστότοπος θέλει να μάθει την τοποθεσία σας.";
 
 /* vi_capture.mm */
 "This site wants to use the camera and the microphone." = "Αυτός ο ιστότοπος θέλει να χρησιμοποιήσει την κάμερα και το μικρόφωνο.";

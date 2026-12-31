@@ -28,6 +28,7 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/sysctl.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -359,6 +360,15 @@ static inline void Lock(vi_unfair_lock* lock) {
   }
 }
 
+// What may be asked of the system's own lock (libplatform's lock_private.h):
+// PartitionAlloc asks for both. The second is iOS 13's (Darwin 19), and an iOS
+// that does not know an option ends the process for it ("BUG IN CLIENT OF
+// LIBPLATFORM: Invalid options") as soon as two threads want one lock: on iOS 10
+// that was within the first second of every start, up to 150.7871.222.23. (Found
+// by Arthur Fontana, issue 10.)
+enum { kDataSynchronization = 0x10000, kAdaptiveSpin = 0x40000 };
+
+static unsigned int g_unfair_options = kDataSynchronization;
 static void (*g_unfair_lock)(vi_unfair_lock*);
 static void (*g_unfair_lock_with_options)(vi_unfair_lock*, unsigned int);
 static int (*g_unfair_trylock)(vi_unfair_lock*);
@@ -380,6 +390,12 @@ __attribute__((constructor)) static void FindUnfairLock(void) {
     g_unfair_lock_with_options = lock_with_options;
     g_unfair_trylock = trylock;
     g_unfair_unlock = unlock;
+    char release[32] = "";
+    size_t size = sizeof(release) - 1;
+    if (sysctlbyname("kern.osrelease", release, &size, NULL, 0) == 0 &&
+        atoi(release) >= 19) {
+      g_unfair_options |= kAdaptiveSpin;
+    }
   }
   // (Some 10 microseconds.)
   g_looks = sysconf(_SC_NPROCESSORS_CONF) > 1 ? 1500 : 0;
@@ -396,7 +412,7 @@ VI_HIDDEN void os_unfair_lock_lock(vi_unfair_lock* lock) {
 VI_HIDDEN void os_unfair_lock_lock_with_options(vi_unfair_lock* lock,
                                                 unsigned int options) {
   if (g_unfair_lock_with_options) {
-    g_unfair_lock_with_options(lock, options);
+    g_unfair_lock_with_options(lock, options & g_unfair_options);
     return;
   }
   Lock(lock);
