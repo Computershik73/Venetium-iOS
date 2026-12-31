@@ -16,6 +16,19 @@ iOS 7.1.2), an **iPad 2** (A5: two Cortex-A9 at 1 GHz, SGX 543MP2, 512 MB, iOS 6
 now and then an iPad 1 (A4, 256 MB, iOS 5.1.1). "Linux" is the 32-bit Linux build of
 the same engine on a PC. Numbers like 0167 are patches in `patches/ios`.
 
+## The 64-bit engine, where it begins
+
+An **iPhone 6s** (A9, 2 GB, iOS 14.8), 2026-12-31, Speedometer 3.1, one run each, by
+the user's own hand:
+
+| | Score |
+|---|---|
+| Venetium for arm64, its first build: no link-time optimization, no profile, OpenGL ES | 5.75 ± 0.21 |
+| Reynard (Gecko), its package for jailbroken devices | 5.07 ± 0.19 |
+
+A VPN was on in Venetium's run and off in Reynard's (the test does not use the
+network once it is loaded). What later builds gain is measured against the 5.75.
+
 ## The largest gains
 
 | What | Before | After | Where |
