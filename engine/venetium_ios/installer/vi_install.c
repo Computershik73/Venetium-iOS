@@ -42,6 +42,12 @@
 #include "venetium_ios/installer/update_note.h"
 
 #define NAME "ru.computershik.venetium"
+// The package's: the one for iOS 11 and later is another (tools/info-plist.py).
+#if defined(__LP64__)
+#define PACKAGE NAME ".ios11"
+#else
+#define PACKAGE NAME
+#endif
 // Where the browser puts them (vi_update.mm).
 #define THEIRS "/var/mobile/Library/Venetium/update/"
 // And where nobody but root can.
@@ -320,7 +326,7 @@ int main(void) {
 
   // (An older one that was signed once may have a fault that is known by now.)
   char installed[64] = "";
-  const char* const ask[] = {"/usr/bin/dpkg-query", "-W", "-f=${Version}", NAME,
+  const char* const ask[] = {"/usr/bin/dpkg-query", "-W", "-f=${Version}", PACKAGE,
                              NULL};
   Run(ask, installed, sizeof(installed));
   Say("installed is %s", installed[0] ? installed : "(none)");

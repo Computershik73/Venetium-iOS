@@ -21,8 +21,19 @@ def main():
             text = f.read()
         text, n = re.subn(r"firmware \(>= 5\.0\), firmware \(<< 11\.0\)",
                           "firmware (>= 11.0)", text)
-        text, m = re.subn(r"iOS 5–10", "iOS 11 и новее", text)
-        if n != 1 or m != 1:
+        text, m = re.subn(r"iOS 5–10", "iOS 11 и новее (64 бита)", text)
+        # A package of its own: a source has one architecture, iphoneos-arm, for
+        # the two, and of one name would offer each device the newer of them, not
+        # its own. They are one app to iOS, so not both at a time.
+        text, k = re.subn(r"(?m)^Package: (\S+)$",
+                          r"Package: \1.ios11\nConflicts: \1\nReplaces: \1",
+                          text)
+        # (Where the system's partition lets no program become root, as iOS 14's,
+        # it only says that there is a newer one, and fetches it.)
+        text = text.replace("обновляется сам", "сообщает о новых версиях")
+        text, l = re.subn(r"(?m)^Name: Venetium$", "Name: Venetium (iOS 11+)",
+                          text)
+        if (n, m, k, l) != (1, 1, 1, 1):
             sys.exit("app/control is not as it was")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)

@@ -24,7 +24,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "engine", "venetium_ios", "installer",
                       "update_key.h")
-PACKAGE = "ru.computershik.venetium"
+# (The second: iOS 11 and later, 64 bits.)
+PACKAGES = ("ru.computershik.venetium", "ru.computershik.venetium.ios11")
 
 
 def control_of(deb):
@@ -63,8 +64,8 @@ def main():
         deb = file.read()
     control = control_of(deb)
     version = control.get("Version", "")
-    if control.get("Package") != PACKAGE or not re.fullmatch(r"[0-9.]{1,63}",
-                                                              version):
+    if control.get("Package") not in PACKAGES or not re.fullmatch(
+            r"[0-9.]{1,63}", version):
         sys.exit("not a package of Venetium's: %s %s" %
                  (control.get("Package"), version))
     note = ("venetium-update 1\nversion %s\nsize %d\nsha256 %s\n" %
