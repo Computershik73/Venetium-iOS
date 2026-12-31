@@ -90,6 +90,8 @@ after-stage::
 before-package::
 	@chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN"
 	@python3 ../tools/info-plist.py --control $(VI_ARCH) "$(THEOS_STAGING_DIR)/DEBIAN/control"
+# (The 64-bit app is larger.)
+	@[ $(VI_ARCH) != arm64 ] || sed -i 's/^NEED_KB=150000$$/NEED_KB=185000/' "$(THEOS_STAGING_DIR)/DEBIAN/preinst"
 	@for script in preinst postinst; do \
 	   [ -f "$(THEOS_STAGING_DIR)/DEBIAN/$$script" ] && \
 	     chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN/$$script"; \
