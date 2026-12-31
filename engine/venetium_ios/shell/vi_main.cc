@@ -1014,8 +1014,9 @@ int main(int argc, char** argv) {
   // What QUIC saves, a round trip for each new connection, is less than what
   // that takes these processors at a page's load; and where a network lets no
   // QUIC through, it is tried in vain. (An A6 has the time for it, but there it
-  // was never seen at work.)
-  if (!quic && base::ios::GetOldProcessor() != base::ios::OldProcessor::kNone) {
+  // was never seen at work; and so has an A9, whose first log had YouTube's
+  // QUIC noted as broken three times over.)
+  if (!quic) {
     args.push_back("--disable-quic");
   }
   if (give_way[0] > 0) {

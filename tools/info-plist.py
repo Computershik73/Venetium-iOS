@@ -37,6 +37,8 @@ def main():
         info["DTSDKName"] = "iphoneos12.4"
         info["DTPlatformVersion"] = "12.4"
         info["DTPlatformName"] = "iphoneos"
+        # (White letters: of the style iOS 6 had for them iOS 14 makes black ones.)
+        info["UIStatusBarStyle"] = "UIStatusBarStyleLightContent"
     with open(out, "wb") as f:
         plistlib.dump(info, f)
 

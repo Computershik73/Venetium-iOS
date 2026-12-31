@@ -1193,9 +1193,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   [_ntp reload];
   [_stack reload];
   [_tabStrip reload];
-  // (White on black, as the window's frame: what iOS 7 has for it is the same.)
+  // (White on black, as the window's frame. iOS 14 takes the black style of iOS 6
+  // for black letters: on black, none were to be seen.)
   [[UIApplication sharedApplication]
-      setStatusBarStyle:UIStatusBarStyleBlackOpaque];
+      setStatusBarStyle:kCFCoreFoundationVersionNumber >= 1665.15 /* iOS 13 */
+                            ? static_cast<UIStatusBarStyle>(1)
+                            : UIStatusBarStyleBlackOpaque];
   if ([self respondsToSelector:@selector(setNeedsStatusBarAppearanceUpdate)]) {
     [self setNeedsStatusBarAppearanceUpdate];
   }
