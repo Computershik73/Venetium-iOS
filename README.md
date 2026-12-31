@@ -2,7 +2,8 @@
 
 **Venetium for iOS 5 and later**: Chromium 150 (Blink and V8, not the
 system's WebKit) for jailbroken iPhones, iPads and iPod touches, from the
-iPhone 3GS and the iPad 1 on iOS 5 to iOS 10 — a browser of today on devices
+iPhone 3GS and the iPad 1 on iOS 5 to iOS 10, and since 150.7871.222.26 the
+64-bit ones on iOS 11 and later — a browser of today on devices
 whose own Safari stopped at iOS 5, 6 or 7. It is
 [Venetium](https://github.com/hamed7ir/venetium) (Chromium for old 32-bit ARM
 Windows tablets) and [venetium-w10m](https://github.com/Computershik73/venetium-w10m)
@@ -13,8 +14,8 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.25, has run on an iPad 4 with iOS 10 and an iPhone 4: how it
-> does on yours is [worth telling](#reporting-a-problem). See
+> 150.7871.222.26, has run on an iPad 4 with iOS 10 and, in its new 64-bit
+> version, on an iPhone 6s with iOS 14.8: how it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
 ## What it does
@@ -78,8 +79,13 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 
 ## Install
 
-A jailbroken device with iOS 5.0 to 10.x (the engine is 32-bit ARM, which
-iOS 11 no longer runs). About 140 MB on the disk.
+A jailbroken device. There are two versions:
+
+- **iOS 5.0 to 10.x**, on any device: **Venetium** (32 bits), about 140 MB on the
+  disk.
+- **iOS 11 and later**: **Venetium (iOS 11+)** (64 bits), about 170 MB. For
+  jailbreaks that install into `/Applications`, not for rootless ones. New, and
+  tried on an iPhone 6s with iOS 14.8 only.
 
 **Cydia, Sileo or Zebra**: add the source
 
@@ -87,18 +93,24 @@ iOS 11 no longer runs). About 140 MB on the disk.
 https://computershik73.github.io/repo/beta/
 ```
 
-and install **Venetium**.
+and install the one for your iOS.
 
 **By hand**: take the `.deb` from [Releases](https://github.com/Computershik73/Venetium-iOS/releases)
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.25_iphoneos-arm.deb
+# iOS 5 to 10
+dpkg -i ru.computershik.venetium_150.7871.222.26_iphoneos-arm.deb
 su mobile -c uicache
+# iOS 11 and later
+dpkg -i ru.computershik.venetium_150.7871.222.26_ios11-arm64.deb
+uicache --path /Applications/Venetium.app
 ```
 
 **Later versions** come by themselves (150.7871.222.25 and later): see
-*Updates* above. From an older one, once more by hand or by Cydia.
+*Updates* above. From an older one, once more by hand or by Cydia. (Where the
+jailbreak keeps the system's partition from giving a program root's rights, as on
+iOS 14 with checkra1n, the browser fetches the file and you open it in Filza.)
 
 It is a `.deb` and not an `.ipa` for two reasons: an app's sandbox denies
 VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs the
@@ -126,6 +138,7 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 | iPad 4 (iPad3,6) | 6.1.3 | 1 GB | a user's, with .2: sites work; a page asking for a gamepad ended it (mended in .3) |
 | iPad 4 (iPad3,4) | 10.3.3 | 1 GB | a user's, with .20 and the lock mended by that user: the new tab page and claude.ai work; up to .20 the browser closed on iOS 10 within a second (mended in .24) |
 | iPad 4 (iPad3,5) | 10.3.4 | 1 GB | with .25: starts, pages at the full resolution, JavaScript compiled; Habr drawn after 4 s, scrolled at 48 to 54 pictures a second |
+| iPhone 6s (iPhone8,1) | 14.8 | 2 GB | the 64-bit version, with .26: JIT, WebAssembly, YouTube, six heavy sites one after another, full screen; Speedometer 3.1 with its first, slower build: 5.75 |
 | iPad 1 (iPad1,1) | 5.1.1 | 256 MB | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
 
 ## Known problems
