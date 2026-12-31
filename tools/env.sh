@@ -53,7 +53,10 @@ case "$VI_ARCH" in
     VI_PROFILE="${VI_PROFILE:-$VI_WORK/pgo/ios-armv7.profdata}"
     VI_ORDER="${VI_ORDER:-$VI_WORK/order/ios-armv7.txt}"
     ;;
-  arm64) VI_CPU=arm64 ;;
+  arm64)
+    VI_CPU=arm64
+    VI_PROFILE="${VI_PROFILE:-$VI_WORK/pgo/ios-arm64.profdata}"
+    ;;
   *) echo "VI_ARCH must be armv7 or arm64, not $VI_ARCH" >&2; return 1 2> /dev/null || exit 1 ;;
 esac
 export VI_CPU VI_PROFILE VI_ORDER

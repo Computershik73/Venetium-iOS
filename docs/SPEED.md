@@ -29,6 +29,20 @@ the user's own hand:
 A VPN was on in Venetium's run and off in Reynard's (the test does not use the
 network once it is loaded). What later builds gain is measured against the 5.75.
 
+## iOS 10 without a compiler
+
+Symptom: the log of an iPad 4 (A6X, iOS 10.3.4) with .24: "V8 could not map, so it
+interprets", though each way to run code had passed its check. The figures of
+`fib(30)`, a sieve of 4 million, 2 million objects, 400 thousand strings: 560,
+2062, 1943, 744 ms (an iPhone 6s with its JIT: 43, 45, 17, 178).
+
+Cause: a process has one MAP_JIT region, and JavaScriptCore had it. Found by
+listing the executable memory of the running browser from outside (task_for_pid,
+vm_region_recurse_64): 16 MB with tag 64, "JavaScript JIT executable allocator".
+
+Change: the region is taken first of all, in main() (patch 0194, vi_main.cc's
+TakeJitRegion). In .25; its figures are not measured yet.
+
 ## The largest gains
 
 | What | Before | After | Where |

@@ -591,6 +591,35 @@ CodeMode KernelCodeMode(const std::string& documents,
 }
 #endif  // defined(__LP64__)
 
+// Takes the memory for V8's code before anyone else can, |mb| of it. A process is
+// given one MAP_JIT region, and from iOS 10 on WebKit's JavaScriptCore, which
+// UIKit loads, had taken it by the time V8 asked: V8 interpreted, ten to thirty
+// times slower. Where memory of any kind runs what is written to it (|anywhere|),
+// that is as good, and leaves JavaScriptCore its region.
+extern "C" {
+// (v8/src/heap/code-range.cc)
+extern void* v8_jit_region_memory;
+extern size_t v8_jit_region_memory_size;
+}
+
+void TakeJitRegion(int mb, bool anywhere) {
+  // (And room for V8 to begin at a page of its own.)
+  const size_t size = static_cast<size_t>(mb + 1) << 20;
+  void* memory = MAP_FAILED;
+  for (const int kind : {anywhere ? 0 : MAP_JIT, anywhere ? MAP_JIT : 0}) {
+    // (Tagged as V8's.)
+    memory = mmap(nullptr, size, PROT_READ | PROT_WRITE | PROT_EXEC,
+                  MAP_PRIVATE | MAP_ANON | kind, VM_MAKE_TAG(255), 0);
+    if (memory != MAP_FAILED || !anywhere) {
+      break;
+    }
+  }
+  if (memory != MAP_FAILED) {
+    v8_jit_region_memory = memory;
+    v8_jit_region_memory_size = size;
+  }
+}
+
 // The code every page runs lies together at the start of the binary's
 // __text, up to vi_hot_code_end() (the linker's order file has it there). It
 // is read in one go as the app starts, not in some two thousand page faults,
@@ -959,6 +988,7 @@ int main(int argc, char** argv) {
     js_flags = "--js-flags=--jitless";
   } else if (code_mode == CodeMode::kJitRegion) {
     js_flags = "--js-flags=--jit-region-mb=" + std::to_string(kJitRegionMB);
+    TakeJitRegion(kJitRegionMB, code_report.compare(0, 16, "mapped rwx: runs") == 0);
   } else if (code_mode == CodeMode::kTurns) {
     js_flags = "--js-flags=--jit-region-turns,--jit-region-mb=" +
                std::to_string(kJitRegionMB);

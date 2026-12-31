@@ -39,9 +39,27 @@ USED='^obj/(third_party/(ffmpeg|libvpx|dav1d|libyuv|boringssl|snappy|pffft|level
 '|third_party/blink/renderer/modules/(webaudio|webgl|mediasource|indexeddb|websockets|canvas)/'\
 '|third_party/blink/renderer/platform/(media/|platform/(webgl|audio|web_audio|canvas|video|media|hrtf|fft|vector|biquad|push_pull|sinc|iir|reverb|dynamics|delay|stereo)))'
 cd "$VI_SRC"
-[ -n "$VI_PROFILE" ] || { echo "for armv7 only" >&2; exit 1; }
 dir="$(dirname "$VI_PROFILE")"
 mkdir -p "$dir"
+
+if [ "$VI_ARCH" = arm64 ]; then
+  # Google's for Chrome on an ARM Mac is what upstream builds its own iOS port with:
+  # our revision, and names as ours are (288 MB). Only what never ran there and
+  # does here is left out (tools/pgo-forget.py).
+  name="$(cat chrome/build/mac-arm.pgo.txt)"
+  if [ ! -s "$dir/$name" ]; then
+    curl -fL --retry 3 -o "$dir/$name.part" \
+      "https://storage.googleapis.com/chromium-optimization-profiles/pgo_profiles/$name"
+    mv "$dir/$name.part" "$dir/$name"
+  fi
+  (cd "$VI_OUT" && find obj -name '*.o' | grep -E "$USED" | tr '\n' '\0' |
+    xargs -0 -n 200 "$VI_CLANG/bin/llvm-nm" --defined-only \
+      --format=just-symbols 2> /dev/null) | grep -a '^_' | cut -c2- |
+    LC_ALL=C sort -u > "$dir/used-arm64.txt"
+  python3 "$TOOLS/pgo-forget.py" "$dir/$name" "$dir/used-arm64.txt" "$VI_PROFILE.new"
+  mv "$VI_PROFILE.new" "$VI_PROFILE"
+  exit
+fi
 
 name="$(cat chrome/build/android-arm32.pgo.txt)"
 android="$dir/$name"

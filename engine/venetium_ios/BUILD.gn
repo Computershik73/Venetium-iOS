@@ -8,6 +8,7 @@
 # tree as //venetium_ios. tools/gen.sh roots the build here (--root-target),
 # so only the engine and what it needs is in the graph.
 
+import("//build/config/compiler/compiler.gni")
 import("//v8/gni/snapshot_toolchain.gni")
 
 if (is_ios) {
@@ -137,11 +138,24 @@ executable("venetium") {
   if (venetium_order_file != "") {
     ldflags += [ "-Wl,-order_file," + venetium_order_file ]
   }
+  if (is_ios && current_cpu == "arm") {
+    # Made with iOS 5.1's SDK, says the executable, not 5.0's: an app from before
+    # the first iPad with a Retina screen has UIScreen tell it of one with a point
+    # to a pixel, and pages were drawn so and enlarged.
+    ldflags += [ "-Wl,-sdk_version,5.1" ]
+  }
   if (is_ios && current_cpu == "arm64") {
     # What UIKit takes it for: an app made for iOS 12. For one of 13 and later it
     # would turn the interface dark by itself, show its lists as cards that a swipe
     # closes, and end the app for calls that were usual before.
     ldflags += [ "-Wl,-platform_version,ios,$ios_deployment_target,12.4" ]
+    if (use_thin_lto) {
+      # The files' machine code is made as it is linked: with all of the
+      # optimizer, and by as many threads as 16 GB of memory are enough for.
+      configs -= [ "//build/config/compiler:thinlto_optimize_default" ]
+      configs += [ "//build/config/compiler:thinlto_optimize_max" ]
+      ldflags += [ "-Wl,--thinlto-jobs=6" ]
+    }
   }
 }
 

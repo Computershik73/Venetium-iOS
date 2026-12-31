@@ -15,7 +15,9 @@ is_debug = false
 dcheck_always_on = false
 is_component_build = false
 is_official_build = true
-use_thin_lto = false
+# Functions inlined from one file into another, by lld itself (which for armv7 no
+# linker does: ios_thin_lto there).
+use_thin_lto = true
 # (tools/gen.sh says otherwise, below, once there is a profile.)
 chrome_pgo_phase = 0
 symbol_level = 0

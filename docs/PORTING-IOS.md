@@ -246,8 +246,12 @@ The engine's own calls of what came later, asked first (patches):
 | a page's view taking the scroll view's gesture recognizers away (the next site's view set `scrollEnabled`) | 6 (iOS 5's scroll view holds its pan recognizer without a reference) | the scroll view keeps them (patch 0068) |
 
 Linked for iOS 5, Venetium is an app of iOS 5's SDK to every later UIKit
-(`LC_VERSION_MIN_IPHONEOS`: version 5.0, sdk 5.0), which keeps such an
-app's world as it was: iOS 7 keeps its window out from under the status
+(`LC_VERSION_MIN_IPHONEOS`: version 5.0, sdk 5.1), which keeps such an
+app's world as it was: (With sdk 5.0, up to .24, an iPad's Retina screen was one
+of a point to a pixel to it, UIScreen's `scale` 1: UIKit's own parts were sharp
+all the same, and the pages drawn with a quarter of the pixels and enlarged. The
+first such iPad came with 5.1. Reported by Arthur Fontana, issue 10; seen and
+mended on an iPad 4 with iOS 10.3.4.) iOS 7 keeps its window out from under the status
 bar; iOS 8 and later keep the screen's bounds and the keyboard's frame in
 portrait's coordinates however the interface is turned. So "is this iOS
 8?", asked by a method iOS 8 brought, is the wrong question for what an
@@ -2185,7 +2189,14 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   V8 in the region on a device that does not need it (for trying it on
   one's own devices). The check's logic was run on the build machine (x86
   code in place of ARM's: as it is, without PROT_EXEC, as iOS 8's kernel,
-  and code that never returns); V8 in the region, on no device yet
+  and code that never returns)
+
+  On an iPad 4 with iOS 10.3.4 (jailbroken by Socket) V8 got no region, up to
+  .24, and interpreted: JavaScriptCore, which UIKit loads there, had taken the
+  process's one MAP_JIT region first (16 MB, tag 64 in the address space). Now the
+  region is taken at the start of main(), before UIKit, and handed to V8 (patch
+  0194); and where memory of any kind runs code, as on that iPad, it is such
+  memory, and JavaScriptCore keeps its own.
 - [x] FFmpeg (H.264, AAC, MP3) for 32-bit ARM iOS with its ARM assembly
   (NEON, VFP, ARMv6, in Thumb-2: `tools/gen-ffmpeg-config.py` puts iOS
   arm64's configuration and Linux arm-neon's together, without .arch and

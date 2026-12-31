@@ -1,0 +1,138 @@
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+index 856e2f0c..b3c8b132 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios_uiview.mm
+@@ -16,6 +16,11 @@
+ #include "ui/accessibility/platform/browser_accessibility_manager.h"
+ #include "ui/base/ime/text_input_flags.h"
+ #include "ui/base/l10n/l10n_util_mac.h"
++#include "ui/events/base_event_utils.h"
++#include "ui/events/keycodes/dom/dom_code.h"
++#include "ui/events/keycodes/dom/dom_key.h"
++#include "ui/events/keycodes/keyboard_code_conversion.h"
++#include "ui/events/keycodes/keyboard_codes.h"
+ 
+ static void* kObservingContext = &kObservingContext;
+ 
+@@ -1240,6 +1245,13 @@ NSString* VILocalized(NSString* text) __attribute__((weak));
+   if (text.length == 0) {
+     return;
+   }
++  // Venetium: a letter is a key pressed, as from a keyboard with keys: pages that
++  // listen for those (games, fields that look after what is typed) heard of none,
++  // and Enter was a line's end put into the field, not what sends its form.
++  if (text.length == 1 && _markedText.empty() &&
++      [self typeKeyOf:[text characterAtIndex:0]]) {
++    return;
++  }
+ 
+   _markedText.clear();
+   _view->ImeCommitText(base::SysNSStringToUTF16(text),
+@@ -1247,9 +1259,107 @@ NSString* VILocalized(NSString* text) __attribute__((weak));
+ }
+ 
+ - (void)deleteBackward {
++  // (In its turn behind the letters: a command would overtake them.)
++  if (_view && !_currentKeyDownEvent && _markedText.empty()) {
++    [self pressKey:ui::VKEY_BACK
++            domKey:ui::DomKey::BACKSPACE
++              text:0
++         modifiers:blink::WebInputEvent::kNoModifiers];
++    return;
++  }
+   [self handleEditCommands:{"deleteBackward"}];
+ }
+ 
++// Whether |character| is one that a key gives.
++- (BOOL)typeKeyOf:(unichar)character {
++  if (character == '\n' || character == '\r') {
++    [self pressKey:ui::VKEY_RETURN
++            domKey:ui::DomKey::ENTER
++              text:'\r'
++         modifiers:blink::WebInputEvent::kNoModifiers];
++    return YES;
++  }
++  if (character < ' ' || character == 0x7f ||
++      CFStringIsSurrogateHighCharacter(character) ||
++      CFStringIsSurrogateLowCharacter(character)) {
++    return NO;
++  }
++  // (Of a letter that a US keyboard has not, nobody can tell the key: 229, as
++  // Chrome for Android has it for all of its keyboard's.)
++  int code = ui::VKEY_PROCESSKEY;
++  int modifiers = blink::WebInputEvent::kNoModifiers;
++  if (character >= 'a' && character <= 'z') {
++    code = character - 'a' + ui::VKEY_A;
++  } else if (character >= 'A' && character <= 'Z') {
++    code = character - 'A' + ui::VKEY_A;
++    modifiers = blink::WebInputEvent::kShiftKey;
++  } else if (character >= '0' && character <= '9') {
++    code = character - '0' + ui::VKEY_0;
++  } else {
++    static constexpr struct {
++      char16_t character;
++      ui::KeyboardCode code;
++      bool shift;
++    } kOthers[] = {
++        {' ', ui::VKEY_SPACE, false},      {'!', ui::VKEY_1, true},
++        {'@', ui::VKEY_2, true},           {'#', ui::VKEY_3, true},
++        {'$', ui::VKEY_4, true},           {'%', ui::VKEY_5, true},
++        {'^', ui::VKEY_6, true},           {'&', ui::VKEY_7, true},
++        {'*', ui::VKEY_8, true},           {'(', ui::VKEY_9, true},
++        {')', ui::VKEY_0, true},           {'-', ui::VKEY_OEM_MINUS, false},
++        {'_', ui::VKEY_OEM_MINUS, true},   {'=', ui::VKEY_OEM_PLUS, false},
++        {'+', ui::VKEY_OEM_PLUS, true},    {'[', ui::VKEY_OEM_4, false},
++        {'{', ui::VKEY_OEM_4, true},       {']', ui::VKEY_OEM_6, false},
++        {'}', ui::VKEY_OEM_6, true},       {'\\', ui::VKEY_OEM_5, false},
++        {'|', ui::VKEY_OEM_5, true},       {';', ui::VKEY_OEM_1, false},
++        {':', ui::VKEY_OEM_1, true},       {'\'', ui::VKEY_OEM_7, false},
++        {'"', ui::VKEY_OEM_7, true},       {',', ui::VKEY_OEM_COMMA, false},
++        {'<', ui::VKEY_OEM_COMMA, true},   {'.', ui::VKEY_OEM_PERIOD, false},
++        {'>', ui::VKEY_OEM_PERIOD, true},  {'/', ui::VKEY_OEM_2, false},
++        {'?', ui::VKEY_OEM_2, true},       {'`', ui::VKEY_OEM_3, false},
++        {'~', ui::VKEY_OEM_3, true},
++    };
++    for (const auto& other : kOthers) {
++      if (other.character == character) {
++        code = other.code;
++        modifiers = other.shift ? blink::WebInputEvent::kShiftKey
++                                : blink::WebInputEvent::kNoModifiers;
++      }
++    }
++  }
++  [self pressKey:code
++          domKey:ui::DomKey::FromCharacter(character)
++            text:character
++       modifiers:modifiers];
++  return YES;
++}
++
++// Down and up again.
++- (void)pressKey:(int)code
++          domKey:(ui::DomKey)domKey
++            text:(char16_t)text
++       modifiers:(int)modifiers {
++  input::NativeWebKeyboardEvent event(
++      text ? blink::WebInputEvent::Type::kKeyDown
++           : blink::WebInputEvent::Type::kRawKeyDown,
++      modifiers, ui::EventTimeForNow());
++  event.windows_key_code = code;
++  event.native_key_code = 0;
++  event.dom_key = static_cast<int>(domKey);
++  event.dom_code = static_cast<int>(
++      code == ui::VKEY_PROCESSKEY
++          ? ui::DomCode::NONE
++          : ui::UsLayoutKeyboardCodeToDomCode(
++                static_cast<ui::KeyboardCode>(code)));
++  event.text[0] = text;
++  event.unmodified_text[0] = text;
++  _view->SendKeyEvent(event);
++  event.SetType(blink::WebInputEvent::Type::kKeyUp);
++  event.text[0] = 0;
++  event.unmodified_text[0] = 0;
++  _view->SendKeyEvent(event);
++}
++
+ - (void)selectAll:(nullable id)sender {
+   [self handleEditCommands:{"selectAll"}];
+ }

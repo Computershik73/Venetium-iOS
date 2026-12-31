@@ -1,0 +1,30 @@
+diff --git a/v8/src/heap/code-range.cc b/v8/src/heap/code-range.cc
+index 744f5d5f..c83c959d 100644
+--- a/v8/src/heap/code-range.cc
++++ b/v8/src/heap/code-range.cc
+@@ -33,6 +33,15 @@
+ #include "src/diagnostics/unwinding-info-win64.h"
+ #endif  // V8_OS_WIN64
+ 
++#if V8_OS_IOS
++// Memory for the region that the embedder has taken already, writable and
++// executable: a process gets MAP_JIT once, and V8 may come second.
++extern "C" {
++void* v8_jit_region_memory = nullptr;
++size_t v8_jit_region_memory_size = 0;
++}
++#endif  // V8_OS_IOS
++
+ namespace v8 {
+ namespace internal {
+ 
+@@ -269,6 +278,9 @@ bool JitRegion::Reserve(size_t size) {
+     if (!ReserveTurningPages(size + alignment, &mapped)) {
+       return false;
+     }
++  } else if (v8_jit_region_memory &&
++             v8_jit_region_memory_size >= size + alignment) {
++    mapped = v8_jit_region_memory;
+   } else {
+     mapped =
+         mmap(nullptr, size + alignment, PROT_READ | PROT_WRITE | PROT_EXEC,
