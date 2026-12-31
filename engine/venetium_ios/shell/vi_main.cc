@@ -61,9 +61,15 @@ namespace {
 // has a directory of its own (HOME), sandboxed: its Documents. One installed
 // as a .deb is in /Applications, unsandboxed (which VideoToolbox's hardware
 // decoder needs before iOS 8), and its HOME is the user's: Library/Venetium
-// there.
+// there. (Or in the folder of that name that a jailbreak's tool has moved from
+// the system's partition to the user's, with a link to it: argv[0] is where it is
+// then. An .ipa's has a number between the two names.)
+bool IsInApplications(const char* executable) {
+  return strstr(executable, "/Applications/Venetium.app/") != nullptr;
+}
+
 std::string DocumentsDirectory(const char* executable, const char* home) {
-  if (strncmp(executable, "/Applications/", strlen("/Applications/")) == 0) {
+  if (IsInApplications(executable)) {
     std::string library = std::string(home) + "/Library/Venetium";
     mkdir(library.c_str(), 0755);
     return library;
@@ -79,7 +85,7 @@ bool HasDocument(const std::string& documents, const char* name) {
 // directory, or for one in /Applications the bundle's in the user's.
 std::string CachesDirectory(const char* executable, const char* home) {
   std::string caches = std::string(home) + "/Library/Caches";
-  if (strncmp(executable, "/Applications/", strlen("/Applications/")) != 0) {
+  if (!IsInApplications(executable)) {
     return caches;
   }
   CFStringRef bundle_id = CFBundleGetIdentifier(CFBundleGetMainBundle());
@@ -134,7 +140,7 @@ void SetUpDriverShaderCache(const char* executable,
                             const std::string& caches,
                             bool keep) {
   if (caches.empty() ||
-      strncmp(executable, "/Applications/", strlen("/Applications/")) != 0) {
+      !IsInApplications(executable)) {
     return;
   }
   std::string cache = caches + "/com.apple.opengl";
@@ -854,7 +860,7 @@ int main(int argc, char** argv) {
     SetUpDriverShaderCache(argv[0], caches, keeps);
     // (Where the driver keeps nothing, nothing can be made ahead. An app that is
     // not in /Applications has its files, and the driver's, in a container.)
-    if ((keeps || strncmp(argv[0], "/Applications/", 14) != 0) &&
+    if ((keeps || !IsInApplications(argv[0])) &&
         !caches.empty() && !HasDocument(documents, "nogpu")) {
       venetium::MakeProgramsAhead(caches + "/GL Programs");
     }

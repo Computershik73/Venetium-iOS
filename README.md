@@ -13,7 +13,7 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.24, has run on the iPhone 4 only, for a night of tests: how it
+> 150.7871.222.25, has run on an iPad 4 with iOS 10 and an iPhone 4: how it
 > does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
@@ -93,11 +93,11 @@ and install **Venetium**.
 and install it over SSH:
 
 ```bash
-dpkg -i ru.computershik.venetium_150.7871.222.24_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.25_iphoneos-arm.deb
 su mobile -c uicache
 ```
 
-**Later versions** come by themselves (150.7871.222.24 and later): see
+**Later versions** come by themselves (150.7871.222.25 and later): see
 *Updates* above. From an older one, once more by hand or by Cydia.
 
 It is a `.deb` and not an `.ipa` for two reasons: an app's sandbox denies
@@ -125,6 +125,7 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 | iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
 | iPad 4 (iPad3,6) | 6.1.3 | 1 GB | a user's, with .2: sites work; a page asking for a gamepad ended it (mended in .3) |
 | iPad 4 (iPad3,4) | 10.3.3 | 1 GB | a user's, with .20 and the lock mended by that user: the new tab page and claude.ai work; up to .20 the browser closed on iOS 10 within a second (mended in .24) |
+| iPad 4 (iPad3,5) | 10.3.4 | 1 GB | with .25: starts, pages at the full resolution, JavaScript compiled; Habr drawn after 4 s, scrolled at 48 to 54 pictures a second |
 | iPad 1 (iPad1,1) | 5.1.1 | 256 MB | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
 
 ## Known problems

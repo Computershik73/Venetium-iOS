@@ -1,0 +1,97 @@
+diff --git a/third_party/blink/renderer/platform/fonts/web_font_decoder.cc b/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
+index 7e008cce..e40034b3 100644
+--- a/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
++++ b/third_party/blink/renderer/platform/fonts/web_font_decoder.cc
+@@ -33,7 +33,12 @@
+ #include <hb.h>
+ #include <stdarg.h>
+ 
++#include <algorithm>
++#include <utility>
++
+ #include "base/compiler_specific.h"
++#include "base/containers/span.h"
++#include "base/numerics/byte_conversions.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/platform/platform.h"
+@@ -47,6 +52,10 @@
+ #include "third_party/ots/src/include/ots-memory-stream.h"
+ #include "third_party/skia/include/core/SkStream.h"
+ 
++#if BUILDFLAG(IS_IOS)
++#include <CoreFoundation/CoreFoundation.h>
++#endif
++
+ namespace blink {
+ 
+ namespace {
+@@ -185,6 +194,58 @@ ots::TableAction BlinkOTSContext::GetTableAction(uint32_t tag) {
+   }
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: iOS 10's CoreGraphics looks for the name of a variable font's own
++// style among its named instances, and for that name again if it is number 2, as
++// "Regular" may be: over and over, until the stack is used up and the app ends.
++// Pages choose among the axes, not the instances. So the font has none.
++// Where the number of |font|'s instances stands, 0 if it has none.
++size_t NamedInstancesAt(base::span<const uint8_t> font) {
++  constexpr size_t kHeader = 12;
++  constexpr size_t kRecord = 16;
++  constexpr size_t kCountInTable = 12;
++  if (font.size() < kHeader) {
++    return 0;
++  }
++  const size_t tables = base::U16FromBigEndian(font.subspan<4, 2>());
++  for (size_t i = 0; i < tables; ++i) {
++    const size_t record = kHeader + i * kRecord;
++    if (record + kRecord > font.size()) {
++      return 0;
++    }
++    if (base::U32FromBigEndian(font.subspan(record).first<4>()) !=
++        OTS_TAG('f', 'v', 'a', 'r')) {
++      continue;
++    }
++    const size_t table =
++        base::U32FromBigEndian(font.subspan(record + 8).first<4>());
++    if (table > font.size() || font.size() - table < kCountInTable + 2) {
++      return 0;
++    }
++    const size_t at = table + kCountInTable;
++    return base::U16FromBigEndian(font.subspan(at).first<2>()) ? at : 0;
++  }
++  return 0;
++}
++
++sk_sp<SkData> WithoutNamedInstances(sk_sp<SkData> font) {
++  if (kCFCoreFoundationVersionNumber < 1348 /* iOS 10.0 */) {
++    return font;
++  }
++  const size_t at = NamedInstancesAt(font->byteSpan());
++  if (!at) {
++    return font;
++  }
++  sk_sp<SkData> copy = SkData::MakeWithCopy(font->data(), font->size());
++  std::ranges::fill(
++      UNSAFE_BUFFERS(base::span(
++          static_cast<uint8_t*>(copy->writable_data()), copy->size()))
++          .subspan(at, 2u),
++      0);
++  return copy;
++}
++#endif
++
+ }  // namespace
+ 
+ sk_sp<SkTypeface> WebFontDecoder::Decode(SegmentedBuffer* buffer) {
+@@ -241,6 +302,9 @@ sk_sp<SkTypeface> WebFontDecoder::Decode(SegmentedBuffer* buffer) {
+           output.release());
+     }
+   }
++#if BUILDFLAG(IS_IOS)
++  sk_data = WithoutNamedInstances(std::move(sk_data));
++#endif
+   const size_t decoded_length = sk_data->size();
+ 
+   sk_sp<SkTypeface> new_typeface;

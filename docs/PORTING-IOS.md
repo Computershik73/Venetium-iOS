@@ -2191,6 +2191,13 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   code in place of ARM's: as it is, without PROT_EXEC, as iOS 8's kernel,
   and code that never returns)
 
+  (iOS 10's CoreGraphics ends an app over a variable font one of whose named
+  instances has the name 2, as "Regular" may be: it looks for the style's name
+  among the instances and finds itself, until the stack is used up. The kernel
+  then has no room for the signal either and says SIGILL of the main thread. Found
+  on ozon.ru; `fvar`'s number of instances is set to 0 in web fonts there:
+  web_font_decoder.cc, patch 0196.)
+
   On an iPad 4 with iOS 10.3.4 (jailbroken by Socket) V8 got no region, up to
   .24, and interpreted: JavaScriptCore, which UIKit loads there, had taken the
   process's one MAP_JIT region first (16 MB, tag 64 in the address space). Now the

@@ -42,11 +42,34 @@ void VIPaintCell(UITableViewCell* cell) {
   cell.detailTextLabel.backgroundColor = [UIColor clearColor];
 }
 
+// A list's or the settings' window: it turns with the browser. (UIKit's own stays
+// upright in an app of iOS 5's SDK: it turned the screen over a browser that lay
+// on its side, and stayed so itself.)
+@interface VINavigation : UINavigationController
+@end
+
+@implementation VINavigation
+
+- (BOOL)shouldAutorotateToInterfaceOrientation:
+    (UIInterfaceOrientation)orientation {
+  return YES;
+}
+
+- (BOOL)shouldAutorotate {
+  return YES;
+}
+
+- (NSUInteger)supportedInterfaceOrientations {
+  return UIInterfaceOrientationMaskAll;
+}
+
+@end
+
 // (Before iOS 7 Chrome's own were black in either theme, as the window's
 // frame.)
 UINavigationController* VIInNavigation(UIViewController* root) {
   UINavigationController* navigation =
-      [[UINavigationController alloc] initWithRootViewController:root];
+      [[VINavigation alloc] initWithRootViewController:root];
   if ([VIPalette current].dark || !VISystemIsFlat()) {
     navigation.navigationBar.barStyle = UIBarStyleBlack;
   }
