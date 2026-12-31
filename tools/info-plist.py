@@ -5,6 +5,10 @@ arm64's (iOS 11 and later): app/Makefile's.
 
     info-plist.py ARCH Info.plist OUT      the app's description
     info-plist.py --control ARCH FILE      the package's, changed in place
+
+ARCH may be arm64-trollstore: arm64's for TrollStore, a .tipa for iOS 14 and
+later. It has a name of its own, so that iOS never takes it and a jailbreak's
+package for one app.
 """
 
 import plistlib
@@ -39,6 +43,9 @@ def main():
             f.write(text)
         return
     arch, source, out = sys.argv[1:4]
+    trollstore = arch == "arm64-trollstore"
+    if trollstore:
+        arch = "arm64"
     with open(source, "rb") as f:
         info = plistlib.load(f)
     if arch == "arm64":
@@ -50,6 +57,10 @@ def main():
         info["DTPlatformName"] = "iphoneos"
         # (White letters: of the style iOS 6 had for them iOS 14 makes black ones.)
         info["UIStatusBarStyle"] = "UIStatusBarStyleLightContent"
+    if trollstore:
+        info["MinimumOSVersion"] = "14.0"
+        info["CFBundleIdentifier"] += ".trollstore"
+        info["CFBundleURLTypes"][0]["CFBundleURLName"] += ".trollstore"
     with open(out, "wb") as f:
         plistlib.dump(info, f)
 

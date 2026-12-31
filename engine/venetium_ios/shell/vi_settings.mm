@@ -1008,9 +1008,13 @@ const std::vector<Section>& Sections() {
             stringWithFormat:@"%@ %@",
                              L(@"These take effect when Venetium starts "
                                @"again."),
-                             L(@"The JIT is unavailable: this jailbreak "
-                               @"does not let an app run the code it "
-                               @"generates.")];
+                             [[NSBundle mainBundle].bundleIdentifier
+                                 hasSuffix:@".trollstore"]
+                                 ? L(@"The JIT is off: in TrollStore, touch "
+                                     @"Venetium and choose “Open with JIT”.")
+                                 : L(@"The JIT is unavailable: this jailbreak "
+                                     @"does not let an app run the code it "
+                                     @"generates.")];
       }
       return L(@"These take effect when Venetium starts again.");
     default:

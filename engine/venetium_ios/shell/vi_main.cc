@@ -68,6 +68,13 @@ bool IsInApplications(const char* executable) {
   return strstr(executable, "/Applications/Venetium.app/") != nullptr;
 }
 
+// The build for TrollStore has a name of its own (tools/info-plist.py), so that
+// it and a jailbreak's package may be on one device.
+bool IsOfTrollStore() {
+  CFStringRef bundle_id = CFBundleGetIdentifier(CFBundleGetMainBundle());
+  return bundle_id && CFStringHasSuffix(bundle_id, CFSTR(".trollstore"));
+}
+
 std::string DocumentsDirectory(const char* executable, const char* home) {
   if (IsInApplications(executable)) {
     std::string library = std::string(home) + "/Library/Venetium";
@@ -508,10 +515,70 @@ bool KeptCodeCheck(const std::string& path,
 // their JIT): in any other the first instruction would be the end.
 #if defined(__LP64__)
 extern "C" int csops(pid_t pid, unsigned operation, void* address, size_t size);
+extern "C" int ptrace(int request, pid_t pid, char* address, int data);
+
+bool MayRunItsOwnCode() {
+  constexpr uint32_t kDebugged = 0x10000000;
+  uint32_t flags = 0;
+  return csops(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof(flags)) == 0 &&
+         (flags & kDebugged);
+}
+
+int BeTraced() {
+  return ptrace(0 /* PT_TRACE_ME */, 0, nullptr, 0) == 0 ? kCodeRuns
+                                                         : kCodeRefused;
+}
+
+// (The parent stands still from the one to the other.)
+int AttachToParent() {
+  const pid_t parent = getppid();
+  if (parent <= 1 || ptrace(14 /* PT_ATTACHEXC */, parent, nullptr, 0) != 0) {
+    return kCodeRefused;
+  }
+  usleep(100 * 1000);
+  // (It must have been stopped before it can go on.)
+  for (int tries = 0; tries < 1000; ++tries) {
+    if (ptrace(11 /* PT_DETACH */, parent, nullptr, 0) == 0) {
+      return kCodeRuns;
+    }
+    usleep(2 * 1000);
+  }
+  return kCodeWrong;
+}
+
+// An app that TrollStore installed has no jailbreak beneath it, and on an A12
+// or later with iOS 15 or later no dynamic-codesigning either. A process that
+// is debugged may run what it wrote, and the kernel says so of the debugger too:
+// so a child asks to be traced by its parent, this app, and ends. (Both must
+// be signed with get-task-allow.) If that is not enough, a child does to the app
+// what TrollStore's "Open with JIT" does: attaches to it, and lets go.
+void AskToRunItsOwnCode(std::string* report) {
+  if (MayRunItsOwnCode()) {
+    *report = "debugged already; ";
+    return;
+  }
+  CodeProbeChild traced;
+  traced.test = &BeTraced;
+  StartCodeProbe(&traced);
+  WaitForCodeProbes({&traced}, 1000);
+  *report = "a traced child: " + traced.result;
+  if (!MayRunItsOwnCode()) {
+    CodeProbeChild attached;
+    attached.test = &AttachToParent;
+    StartCodeProbe(&attached);
+    WaitForCodeProbes({&attached}, 3000);
+    *report += ", a child attached: " + attached.result;
+  }
+  *report += MayRunItsOwnCode() ? ", debugged now; " : ", not debugged; ";
+}
 
 CodeMode KernelCodeMode(const std::string& documents,
                         bool pretend,
                         std::string* report) {
+  std::string asked;
+  if (IsOfTrollStore()) {
+    AskToRunItsOwnCode(&asked);
+  }
   CodeProbeChild jit;
   jit.test = &MappedJit;
   CodeProbeChild written;
@@ -527,14 +594,22 @@ CodeMode KernelCodeMode(const std::string& documents,
     if (memory != MAP_FAILED) {
       munmap(memory, kCodeProbeSize);
     }
-    constexpr uint32_t kDebugged = 0x10000000;
-    uint32_t flags = 0;
-    csops(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof(flags));
-    written.result = flags & kDebugged
+    written.result = MayRunItsOwnCode()
                          ? CodeProbeWord(WithoutFault(&WrittenThenExecutable))
                          : "not tried, in a sandbox";
   }
-  *report = "MAP_JIT: " + jit.result +
+  if (IsOfTrollStore() && jit.result.compare(0, 4, "runs") != 0 &&
+      written.result != "runs") {
+    // ("Open with JIT" starts the app, then attaches to it.)
+    for (int waited = 0; waited < 800 && !MayRunItsOwnCode(); waited += 10) {
+      usleep(10 * 1000);
+    }
+    if (MayRunItsOwnCode()) {
+      asked += "debugged when tried again; ";
+      written.result = CodeProbeWord(WithoutFault(&WrittenThenExecutable));
+    }
+  }
+  *report = asked + "MAP_JIT: " + jit.result +
             "; written, then made executable: " + written.result;
   if (jit.result.compare(0, 4, "runs") == 0 && !pretend) {
     return CodeMode::kJitRegion;

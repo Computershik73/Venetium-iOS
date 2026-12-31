@@ -109,3 +109,21 @@ ipa:: package
 	@stem=`ls -t packages/*.deb | head -1 | xargs -n1 basename | sed 's/_iphoneos-arm.deb$$//'`; \
 	 cd $(THEOS_STAGING_DIR)-ipa && zip -qry $(CURDIR)/packages/$$stem.ipa Payload; \
 	 echo "packages/$$stem.ipa"
+
+# For TrollStore (iOS 14.0 to 16.6.1, 16.7 RC and 17.0, no jailbreak): the same
+# arm64 app under a name of its own, with rights that TrollStore can give. What
+# installs updates of a .deb is not in it. A .tipa is an .ipa by another name.
+# (Put together in a new directory each time; one that is there is not replaced.)
+tipa:: stage
+	@[ $(VI_ARCH) = arm64 ] || { echo "VI_ARCH=arm64 only"; exit 1; }
+	@version=`sed -n 's/^Version: //p' control`; \
+	 out="$(CURDIR)/packages-arm64/ru.computershik.venetium_$${version}_ios14-TrollStore.tipa"; \
+	 [ ! -e "$$out" ] || { echo "$$out is there already"; exit 1; }; \
+	 new=`mktemp -d /tmp/venetium-tipa.XXXXXX` && mkdir "$$new/Payload" && \
+	 cp -r "$(APP_DIR)" "$$new/Payload/" && app="$$new/Payload/Venetium.app" && \
+	 python3 ../tools/info-plist.py arm64-trollstore Resources/Info.plist "$$app/Info.plist" && \
+	 chmod 644 "$$app/Info.plist" && \
+	 "$(THEOS)/toolchain/linux/iphone/bin/ldid" -Cadhoc \
+	   -Iru.computershik.venetium.trollstore -Sentitlements-trollstore.plist \
+	   "$$app/Venetium" && \
+	 cd "$$new" && zip -qry "$$out" Payload && ls -la "$$out"

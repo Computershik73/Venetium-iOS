@@ -1266,6 +1266,33 @@ layer, which autofill reached; it now takes only its feature list),
 `third_party/test_fonts` (fetched from GCS, as DEPS does) and test data lists
 (stand-ins, see setup-tree.sh).
 
+### For TrollStore
+
+`make tipa VI_ARCH=arm64` (app/Makefile) makes a `.tipa` of the 64-bit engine for iOS 14.0
+to 16.6.1, 16.7 RC and 17.0 without a jailbreak. It is an `.ipa` by another name: the
+extension says what it is for and keeps nobody from anything. What differs:
+
+- Its bundle identifier ends in `.trollstore` (`tools/info-plist.py`), so that it and a
+  jailbreak's package can be on one device, each with its own data. The program asks its
+  own identifier where it must know (`IsOfTrollStore()`).
+- Its entitlements (`app/entitlements-trollstore.plist`) have no `dynamic-codesigning`: with
+  it an app does not start on an A12 or later with iOS 15 or later. They keep
+  `get-task-allow`, for which iOS 16 and later wants the developer mode.
+- V8's JIT needs a process that is debugged (`CS_DEBUGGED`). `AskToRunItsOwnCode()` in
+  `vi_main.cc` has a child be traced by the app, then attach to the app and let go of it,
+  as TrollStore's "Open with JIT" does; at last it waits 0.8 s for that one. Where none
+  helps V8 interprets, and the settings say what to do.
+- Its files are in its container's Documents. Updates are the release's
+  `_ios14-TrollStore.tipa`, handed to TrollStore by `apple-magnifier://install?url=`; the
+  `.deb`'s installer is never used, though it may be on the device.
+
+Tried on an iPhone 6s with iOS 14.8 jailbroken by checkra1n: it installs, starts, updates
+in place, draws, plays a film. **Not shown there:** the JIT without a jailbreak. That
+kernel runs written code anyway and never sets `CS_DEBUGGED`, not for TrollStore's own
+"Open with JIT" either. Nor has any chip but the A9 been tried, nor an iOS after 14.
+Without the JIT, on the same phone: fib(30) 166 ms for 28, a sieve 606 for 44, no
+WebAssembly; habr.com loads in 2.9 s.
+
 ## Speed and memory
 
 (What was slow, how the causes were found, what each change gave and what did not

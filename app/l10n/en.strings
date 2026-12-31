@@ -659,6 +659,9 @@
 "The Home button opens it." = "The Home button opens it.";
 
 /* vi_settings.mm */
+"The JIT is off: in TrollStore, touch Venetium and choose “Open with JIT”." = "The JIT is off: in TrollStore, touch Venetium and choose “Open with JIT”.";
+
+/* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "The JIT is unavailable: this jailbreak does not let an app run the code it generates.";
 
 /* vi_capture.mm */

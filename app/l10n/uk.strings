@@ -652,6 +652,9 @@
 "The Home button opens it." = "Її відкриває кнопка головної сторінки.";
 
 /* vi_settings.mm */
+"The JIT is off: in TrollStore, touch Venetium and choose “Open with JIT”." = "JIT вимкнено: у TrollStore торкніться Venetium і виберіть «Open with JIT».";
+
+/* vi_settings.mm */
 "The JIT is unavailable: this jailbreak does not let an app run the code it generates." = "JIT недоступний: цей джейлбрейк не дозволяє програмі виконувати код, який вона створює.";
 
 /* vi_capture.mm */

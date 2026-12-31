@@ -109,6 +109,12 @@ struct Release {
   std::string note;
 };
 
+// The build for TrollStore, which installs its updates (vi_main.cc has the
+// same).
+bool IsOfTrollStore() {
+  return [[NSBundle mainBundle].bundleIdentifier hasSuffix:@".trollstore"];
+}
+
 bool IsNewer(const std::string& version, NSString* than) {
   return VICompareVersions(version.c_str(), than.UTF8String) > 0;
 }
@@ -143,7 +149,8 @@ std::optional<Release> ReadRelease(const std::string& json) {
   release.page = kPages;
   // (The 64-bit one, for iOS 11 and later, is another package.)
 #if defined(__LP64__)
-  constexpr char kEnd[] = "_ios11-arm64.deb";
+  const char* const kEnd =
+      IsOfTrollStore() ? "_ios14-TrollStore.tipa" : "_ios11-arm64.deb";
 #else
   constexpr char kEnd[] = "_iphoneos-arm.deb";
 #endif
@@ -196,6 +203,10 @@ bool NoteHolds(const Release& release) {
 // The installer is there, and is root's. (On a system's partition that is mounted
 // nosuid, as iOS 14's is with checkra1n, it would run as the browser does.)
 bool HasInstaller() {
+  if (IsOfTrollStore()) {
+    // (There may be a jailbreak's package on the device too; it is not ours.)
+    return false;
+  }
   struct stat facts;
   struct statfs disk;
   return stat(kInstaller, &facts) == 0 && facts.st_uid == 0 &&
@@ -890,6 +901,16 @@ std::string RunInstaller() {
 - (void)fetch {
   if (!_release || _state != VIUpdateThere) {
     return;
+  }
+  if (IsOfTrollStore() && _release->url.SchemeIs("https")) {
+    // (TrollStore fetches it, asks the user and installs it.)
+    NSURL* link = [NSURL
+        URLWithString:base::SysUTF8ToNSString(base::StrCat(
+                          {"apple-magnifier://install?url=",
+                           _release->url.spec()}))];
+    if (link && [[UIApplication sharedApplication] openURL:link]) {
+      return;
+    }
   }
   if (!self.installs) {
     // (As any other file: the user has it installed elsewhere.)
