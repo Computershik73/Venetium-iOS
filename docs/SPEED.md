@@ -41,7 +41,14 @@ listing the executable memory of the running browser from outside (task_for_pid,
 vm_region_recurse_64): 16 MB with tag 64, "JavaScript JIT executable allocator".
 
 Change: the region is taken first of all, in main() (patch 0194, vi_main.cc's
-TakeJitRegion). In .25; its figures are not measured yet.
+TakeJitRegion). In .25, on the same iPad: 95, 188, 44 and 506 ms, 6, 11, 44 and
+1.5 times faster. habr.com/ru/articles is drawn 4.1 s after it was asked for and
+loaded after 4.9.
+
+Its pages have four times the pixels in .25 (see "Linked for iOS 5" in
+PORTING-IOS.md). Scrolled at 1500 points a second (`--vi-scrolls`): Habr 48
+pictures a second the first time, 38 % of them with parts still missing, then 53
+and 54 with none and 4 %; Wikipedia's article 59 with none.
 
 ## The largest gains
 
