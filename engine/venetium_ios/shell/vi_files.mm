@@ -2,6 +2,7 @@
 
 #import "venetium_ios/shell/vi_files.h"
 
+#import <AVFoundation/AVFoundation.h>
 #include <dlfcn.h>
 #include <unistd.h>
 
@@ -482,6 +483,22 @@ BOOL VIShowFile(NSString* path, UIViewController* controller) {
   NSURL* url = [NSURL fileURLWithPath:path];
   if (IsOneOf(path, Packed())) {
     return NO;
+  }
+  // (MediaPlayer's goes up to iOS 12: from 13 on making one ends the app.)
+  Class screen = IsOneOf(path, Films()) &&
+                         kCFCoreFoundationVersionNumber >= 1240.1 /* iOS 9.0 */
+                     ? ClassOf(@"AVPlayerViewController", @"AVKit")
+                     : nil;
+  if (screen) {
+    AVPlayer* player = [AVPlayer playerWithURL:url];
+    UIViewController* view = [[screen alloc] init];
+    [view setValue:player forKey:@"player"];
+    [controller presentViewController:view
+                             animated:YES
+                           completion:^{
+                             [player play];
+                           }];
+    return YES;
   }
   if (IsOneOf(path, Films())) {
     Class player =

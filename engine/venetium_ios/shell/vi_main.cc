@@ -42,9 +42,11 @@
 
 extern "C" int ContentAppMain(int argc, const char** argv);
 
+#if !defined(__LP64__)
 // How much less important than the page's a thread is for iOS before 8, by its
 // class (compat/libsystem.c).
 extern "C" int vi_thread_importance[4];
+#endif
 
 // The last of the code the linker's order file puts first
 // (ReadHotCodeAhead(), below).
@@ -201,14 +203,19 @@ void SetUpDriverShaderCache(const char* executable,
 enum class CodeMode {
   kAnywhere,   // In pages writable and executable at once: V8's own way.
   kJitRegion,  // Only in the one MAP_JIT region: --jit-region-mb.
+  kTurns,      // In a page that was written and then made executable, and so
+               // on: --jit-region-turns.
   kNone,       // Not at all: --jitless.
 };
 
 // The MAP_JIT region's size: room for every isolate's code (a heavy site's
-// main thread has some 10 to 20 MB), taken from the address space at once.
+// main thread has some 10 to 20 MB), taken from the address space at once. On 64
+// bits as much as a call reaches, and that again for WebAssembly's.
+#if defined(__LP64__)
+constexpr int kJitRegionMB = 256;
+#else
 constexpr int kJitRegionMB = 64;
-
-#if defined(__arm__)
+#endif
 
 #ifndef MAP_JIT
 #define MAP_JIT 0x800
@@ -231,11 +238,17 @@ void CodeProbeFault(int) {
   siglongjmp(g_code_probe_jump, 1);
 }
 
-// ARM (not Thumb), as V8's code is: mov r0, #value; bx lr.
+// ARM (not Thumb), as V8's code is: mov r0, #value; bx lr. On 64 bits: movz w0,
+// #value; ret.
 void WriteCode(void* memory, int value) {
   uint32_t* code = static_cast<uint32_t*>(memory);
+#if defined(__LP64__)
+  code[0] = 0x52800000u | static_cast<uint32_t>(value & 0xFF) << 5;
+  code[1] = 0xD65F03C0u;
+#else
   code[0] = 0xE3A00000u | static_cast<uint32_t>(value & 0xFF);
   code[1] = 0xE12FFF1Eu;
+#endif
   sys_icache_invalidate(code, 8);
 }
 
@@ -475,6 +488,54 @@ bool KeptCodeCheck(const std::string& path,
 // empty). |pretend| has it find that a page writable and executable at once
 // does not run, on a device where it does (the file nocode in Venetium's
 // documents: for trying the other ways where they are not needed).
+//
+// On 64 bits there is no "anywhere": each isolate of V8's takes one range of
+// addresses for its code there, with MAP_JIT, and the second one's is refused (a
+// worker's, a worklet's). So the region; or, where the kernel refuses MAP_JIT but
+// runs what was written and then made executable (an iPhone 6s's with iOS 14.8,
+// jailbroken by checkra1n), pages that turn (v8/src/heap/code-range.h); or
+// nothing.
+//
+// In a sandbox, which lets no child process be, only what cannot end the app is
+// tried: without the entitlement MAP_JIT is refused; and pages turn only for a
+// process that a debugger has been attached to (CS_DEBUGGED, how such apps get
+// their JIT): in any other the first instruction would be the end.
+#if defined(__LP64__)
+extern "C" int csops(pid_t pid, unsigned operation, void* address, size_t size);
+
+CodeMode KernelCodeMode(const std::string& documents,
+                        bool pretend,
+                        std::string* report) {
+  CodeProbeChild jit;
+  jit.test = &MappedJit;
+  CodeProbeChild written;
+  written.test = &WrittenThenExecutable;
+  StartCodeProbe(&jit);
+  StartCodeProbe(&written);
+  WaitForCodeProbes({&jit, &written}, 3000);
+  if (jit.result == "no child process") {
+    void* memory = mmap(nullptr, kCodeProbeSize,
+                        PROT_READ | PROT_WRITE | PROT_EXEC,
+                        MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+    jit.result = memory == MAP_FAILED ? "refused" : "runs, as it seems";
+    if (memory != MAP_FAILED) {
+      munmap(memory, kCodeProbeSize);
+    }
+    constexpr uint32_t kDebugged = 0x10000000;
+    uint32_t flags = 0;
+    csops(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof(flags));
+    written.result = flags & kDebugged
+                         ? CodeProbeWord(WithoutFault(&WrittenThenExecutable))
+                         : "not tried, in a sandbox";
+  }
+  *report = "MAP_JIT: " + jit.result +
+            "; written, then made executable: " + written.result;
+  if (jit.result.compare(0, 4, "runs") == 0 && !pretend) {
+    return CodeMode::kJitRegion;
+  }
+  return written.result == "runs" ? CodeMode::kTurns : CodeMode::kNone;
+}
+#else
 CodeMode KernelCodeMode(const std::string& documents,
                         bool pretend,
                         std::string* report) {
@@ -528,16 +589,7 @@ CodeMode KernelCodeMode(const std::string& documents,
   }
   return mode;
 }
-
-#else  // defined(__arm__)
-
-CodeMode KernelCodeMode(const std::string& documents,
-                        bool pretend,
-                        std::string* report) {
-  return CodeMode::kAnywhere;
-}
-
-#endif  // defined(__arm__)
+#endif  // defined(__LP64__)
 
 // The code every page runs lies together at the start of the binary's
 // __text, up to vi_hot_code_end() (the linker's order file has it there). It
@@ -588,7 +640,11 @@ void ReadHotCodeAhead(const char* executable) {
 // And one that tells pages of 2 GB of memory where there are less: by what
 // navigator.deviceMemory says (0.5 on an iPad 2), a page can choose what to
 // load, and Google's do.
+//   WebAssemblyTrapHandler (on 64 bits): it finds that a page reads beyond its
+//     memory by a fault, for which each memory takes 8 GB of addresses and more:
+//     an app has 7 in all.
 #define VI_DISABLED_FEATURES                            \
+  "WebAssemblyTrapHandler,"                             \
   "MemoryCacheStrongReference,NavigationPredictor,"     \
   "PartitionAllocUseDenserDistribution,"                \
   "PrivacySandboxAdsAPIsM1Override,Fledge,"             \
@@ -826,7 +882,13 @@ int main(int argc, char** argv) {
     args.push_back("--mse-video-buffer-size-limit-mb=30");
     args.push_back("--mse-audio-buffer-size-limit-mb=4");
   }
-  if (documents.empty() || !HasDocument(documents, "nolowend")) {
+  // (A 64-bit device of 2 GB and more is none of little memory.)
+#if defined(__LP64__)
+  const bool low_end = MemoryMB() < 1536;
+#else
+  const bool low_end = true;
+#endif
+  if (low_end && (documents.empty() || !HasDocument(documents, "nolowend"))) {
     for (const char* sw : kLowMemorySwitches) {
       if (little_memory &&
           strcmp(sw, "--disable-rgba-4444-textures") == 0) {
@@ -884,7 +946,8 @@ int main(int argc, char** argv) {
       &code_report);
   if (code_mode == CodeMode::kNone) {
     setenv("VI_NO_JIT", code_report.c_str(), 1);
-  } else if (code_mode == CodeMode::kJitRegion) {
+  } else if (code_mode == CodeMode::kJitRegion ||
+             code_mode == CodeMode::kTurns) {
     setenv("VI_JIT_REGION", code_report.c_str(), 1);
   } else {
     setenv("VI_JIT_ANYWHERE", code_report.c_str(), 1);
@@ -896,6 +959,9 @@ int main(int argc, char** argv) {
     js_flags = "--js-flags=--jitless";
   } else if (code_mode == CodeMode::kJitRegion) {
     js_flags = "--js-flags=--jit-region-mb=" + std::to_string(kJitRegionMB);
+  } else if (code_mode == CodeMode::kTurns) {
+    js_flags = "--js-flags=--jit-region-turns,--jit-region-mb=" +
+               std::to_string(kJitRegionMB);
   }
   if (!js_flags.empty()) {
     args.push_back(js_flags.c_str());
@@ -924,10 +990,12 @@ int main(int argc, char** argv) {
         if (sw.rfind("--", 0) == 0) {
           extra_switches.push_back(sw);
         }
+#if !defined(__LP64__)
         // (0,0,0,0: all threads equal.)
         sscanf(sw.c_str(), "--vi-thread-importance=%d,%d,%d,%d",
                &vi_thread_importance[0], &vi_thread_importance[1],
                &vi_thread_importance[2], &vi_thread_importance[3]);
+#endif
         sscanf(sw.c_str(), "--vi-give-way=%d,%d,%d", &give_way[0],
                &give_way[1], &give_way[2]);
       }

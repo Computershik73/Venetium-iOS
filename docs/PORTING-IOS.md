@@ -2219,7 +2219,46 @@ slow (work's slownet.c and slowproxy.mjs: a connection 1.2 s, each way 0.15 s).
   the first to fourth video: about 960 MB mapped, 332 MB of it files, the
   largest gap 2 to 7 MB. With them it plays all eight: at most 835 MB
   mapped, 203 MB of it files, the largest gap 16 MB or more.
-- [ ] arm64
+- [x] arm64, for iOS 11 and later (first run on 2026-12-31: an iPhone 6s, iOS
+  14.8, jailbroken by checkra1n). `args/ios-arm64.gn`, `make package
+  VI_ARCH=arm64`. It is compiled and linked by Chromium's own clang and lld,
+  against the same two SDKs, with every framework a weak link as above, and says
+  that it was made with iOS 12's SDK: UIKit takes an app of a later one's for one
+  that knows dark mode, cards and scenes. No link-time optimization and no
+  profile yet.
+
+  What iOS 14 wants of a program in /Applications that iOS 5 to 10 did not:
+  - **the GPU by name.** A platform application may open only those of the
+    kernel's drivers that its signature lists
+    (`com.apple.security.iokit-user-client-class`). Without the list there is no
+    EAGLContext and no Metal device; the system's log has "System Policy: deny
+    iokit-open AGXDeviceUserClient".
+  - **`uicache --path`.** The newer uicache registers nothing unless told what
+    (postinst).
+  - **an installer that cannot be root.** `/` is mounted nosuid there, so
+    vi_install would run as the browser does: it is not used, and an update is a
+    file to download.
+
+  **V8's code in pages that turn** (patch 0191). MAP_JIT is refused there with
+  every entitlement tried, and a page that is writable and executable at once
+  loses the latter. But a page that was written and then made executable runs,
+  and may be made writable again. So V8 has one region for its code (256 MB, half
+  of it WebAssembly's), mapped writable; a fault within it turns the page of 16
+  KB to what the access wants, and the instruction goes on. In the first tests:
+  fib(30) 43 ms, in WebAssembly 14 ms, a worker's code runs as well.
+
+  Addresses: an app has 7.4 GB of them there, 3.4 GB free in pieces of 1 to 1.7
+  GB, which is too few for PartitionAlloc's pools of 8 GB (they are halved until
+  they fit). With `com.apple.developer.kernel.extended-virtual-addressing` it has
+  59 GB.
+
+  A good part of what Venetium does its own way was written for `IS_IOS &&
+  ARCH_CPU_32_BITS`, when there was no other. What is not about short addresses,
+  slow cores or the graphics chips of A4 to A6 goes for both now (patch 0193);
+  without it the first page with a scroll ended the app.
+
+  It draws by OpenGL ES, as on the 32-bit devices; Metal is built in and untried
+  (`--use-angle=metal`)
 
 ## Without a device
 

@@ -1,0 +1,1062 @@
+diff --git a/base/metrics/statistics_recorder.cc b/base/metrics/statistics_recorder.cc
+index bdb82972..daff19c6 100644
+--- a/base/metrics/statistics_recorder.cc
++++ b/base/metrics/statistics_recorder.cc
+@@ -526,7 +526,7 @@ void StatisticsRecorder::SetRecordChecker(
+ 
+ // static
+ bool StatisticsRecorder::ShouldRecordHistogram(uint32_t histogram_hash) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Nobody reads them here: some two thousand histograms, each with its name
+   // and its counts, would only take memory a page could have.
+   constexpr bool kNobodyReadsThem = true;
+diff --git a/base/system/sys_info_ios.mm b/base/system/sys_info_ios.mm
+index 5f2bd827..b5df4692 100644
+--- a/base/system/sys_info_ios.mm
++++ b/base/system/sys_info_ios.mm
+@@ -109,7 +109,7 @@ void SysInfo::OverrideHardwareModelName(std::string name) {
+ 
+ // static
+ ByteSize SysInfo::AmountOfAvailablePhysicalMemoryImpl() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: what iOS has to give yet. (The free pages alone are few on
+   // any device that has run for a while.)
+   if (const int level = ios::AvailableMemoryPercent(); level > 0) {
+diff --git a/base/threading/platform_thread_apple.mm b/base/threading/platform_thread_apple.mm
+index ac6c517f..34dc1e40 100644
+--- a/base/threading/platform_thread_apple.mm
++++ b/base/threading/platform_thread_apple.mm
+@@ -355,7 +355,6 @@ BASE_EXPORT void SetCurrentThreadTireless() {
+       THREAD_EXTENDED_POLICY_COUNT);
+ }
+ 
+-#if defined(ARCH_CPU_32_BITS)
+ namespace {
+ 
+ std::atomic<thread_t> g_scripts_thread = THREAD_NULL;
+@@ -450,7 +449,6 @@ BASE_EXPORT void SetScrolling(bool scrolling) {
+   vm_deallocate(task, reinterpret_cast<vm_address_t>(threads),
+                 count * sizeof(thread_t));
+ }
+-#endif  // defined(ARCH_CPU_32_BITS)
+ #endif
+ 
+ namespace internal {
+@@ -519,7 +517,7 @@ ThreadType PlatformThreadBase::GetCurrentEffectiveThreadTypeForTest() {
+ }
+ 
+ size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Some forty threads of 1 MB each were 4 % of a 32-bit process's addresses,
+   // and what lies on a stack takes about half of what it does with 64 bits. 512
+   // KB is also what Chromium's threads have on 32-bit Windows. Those that run
+diff --git a/cc/input/input_handler.cc b/cc/input/input_handler.cc
+index d9e6fa9c..ae92ea3c 100644
+--- a/cc/input/input_handler.cc
++++ b/cc/input/input_handler.cc
+@@ -302,7 +302,7 @@ InputHandler::ScrollStatus InputHandler::ScrollBegin(ScrollState* scroll_state,
+ 
+   DidLatchToScroller(*scroll_state, type);
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (--vi-scrolls: the log says what moves under the finger, and what for the
+   // page's thread has to draw it.)
+   static const bool tells =
+diff --git a/cc/scheduler/scheduler.cc b/cc/scheduler/scheduler.cc
+index 39e3c854..829828e5 100644
+--- a/cc/scheduler/scheduler.cc
++++ b/cc/scheduler/scheduler.cc
+@@ -50,7 +50,7 @@ namespace cc {
+ 
+ namespace {
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ // The last picture's DrawResult, for the log.
+ std::atomic<int> g_last_draw_result = 0;
+ std::atomic<bool> g_can_draw = false;
+@@ -148,7 +148,7 @@ void Scheduler::SetShouldWarmUp() {
+ }
+ 
+ void Scheduler::SetCanDraw(bool can_draw) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   g_can_draw = can_draw;
+ #endif
+   state_machine_->SetCanDraw(can_draw);
+@@ -502,7 +502,7 @@ bool Scheduler::OnBeginFrameDerivedImpl(const viz::BeginFrameArgs& args) {
+     return false;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // With one processor the frames of a scroll take nearly all of its time, and
+   // what draws the parts that come into sight gets behind. So a frame that had
+   // some missing is followed by none: half the frames, with all there is to
+@@ -980,7 +980,7 @@ void Scheduler::DrawIfPossible() {
+   compositor_timing_history_->WillDraw();
+   state_machine_->WillDraw();
+   DrawResult result = client_->ScheduledActionDrawIfPossible();
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   g_last_draw_result = static_cast<int>(result);
+ #endif
+   state_machine_->DidDraw(result);
+diff --git a/cc/tiles/tile_manager.cc b/cc/tiles/tile_manager.cc
+index 053025af..ecc1fecc 100644
+--- a/cc/tiles/tile_manager.cc
++++ b/cc/tiles/tile_manager.cc
+@@ -352,7 +352,7 @@ gfx::ContentColorUsage GetContentColorUsageForPrioritizedTile(
+ // it: the first frame of a scroll on an iPad 2 waited 0.2 s for the 35 tiles
+ // that the page at rest had asked for ahead.
+ bool WaitsForGpuWork(TreePriority priority) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   return priority != NEW_CONTENT_TAKES_PRIORITY;
+ #else
+   return priority == SMOOTHNESS_TAKES_PRIORITY;
+diff --git a/cc/trees/image_animation_controller.cc b/cc/trees/image_animation_controller.cc
+index 722b7507..851751f8 100644
+--- a/cc/trees/image_animation_controller.cc
++++ b/cc/trees/image_animation_controller.cc
+@@ -635,7 +635,7 @@ void ImageAnimationController::InvalidationScheduler::Schedule(
+   if (!last_animation_time_.is_null()) {
+     base::TimeDelta pause = images > 2 ? base::ios::OrnamentPauseOnPageThread()
+                                        : base::ios::OrnamentPauseOnCompositor();
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     pause = base::ios::OrnamentShare::Get().Rest(pause);
+     // (Each step of an image is a new tree of all the page's layers, and a
+     // scroll wants all the time there is. Safari on iOS up to 7 stops images
+@@ -687,7 +687,7 @@ void ImageAnimationController::InvalidationScheduler::RequestBeginFrame() {
+       "ImageAnimationController::InvalidationScheduler::RequestBeginFrame");
+   DCHECK_EQ(state_, InvalidationState::kPendingRequestBeginFrame);
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (const base::TimeDelta wait = base::ios::OrnamentShare::Get().Frame();
+       !wait.is_zero()) {
+     next_animation_time_ = base::TimeTicks::Now() + wait;
+diff --git a/cc/trees/layer_tree_host.cc b/cc/trees/layer_tree_host.cc
+index ae62c921..76dcd46f 100644
+--- a/cc/trees/layer_tree_host.cc
++++ b/cc/trees/layer_tree_host.cc
+@@ -163,7 +163,7 @@ LayerTreeHost::LayerTreeHost(InitParams params, CompositorMode mode)
+       (mode == CompositorMode::THREADED);
+   pending_commit_state_->needs_full_tree_sync = true;
+   pending_commit_state_->debug_state = settings_.initial_debug_state;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (A page begins with the browser's controls shown, as Blink's
+   // BrowserControls do.)
+   pending_commit_state_->top_controls_shown_ratio = 1.f;
+diff --git a/cc/trees/layer_tree_host_impl.cc b/cc/trees/layer_tree_host_impl.cc
+index 8645078a..511f577e 100644
+--- a/cc/trees/layer_tree_host_impl.cc
++++ b/cc/trees/layer_tree_host_impl.cc
+@@ -354,7 +354,7 @@ class LayerTreeHostImpl::ImageDecodeCacheHolder {
+           worker_context_provider.get(), color_type,
+           decoded_image_working_set_budget_bytes, raster_caps.max_texture_size,
+           dark_mode_filter);
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       // Venetium for iOS: a photograph of 12 megapixels took 18 MB of an iPad
+       // 2's 512, whose screen has less than one. (Not so in canvases, which
+       // have a cache of their own: what they draw the page may want to keep.)
+@@ -620,7 +620,7 @@ LayerTreeHostImpl::LayerTreeHostImpl(
+       *this, viz::BeginFrameArgs(), new SyncedScale, new SyncedBrowserControls,
+       new SyncedBrowserControls);
+   active_tree_->property_trees()->set_is_active(true);
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (The browser's controls show at first: LayerTreeHost begins so too. Else
+   // the browser's word that they do is a change, a page that has nothing to
+   // draw yet is to be drawn anew for it, and takes each beat of the screen
+@@ -1355,7 +1355,7 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+ 
+         num_missing_tiles += append_quads_data.num_missing_tiles;
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+         // (--vi-scrolls=where: whose they are.)
+         if (append_quads_data.num_missing_tiles > 0 &&
+             base::ios::ScrollMeter::Get().on()) {
+@@ -1419,7 +1419,7 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+       has_layers_with_tracked_element_rects;
+ 
+   bool gives_up = true;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // A draw that is given up has cost as much as one that is shown, and left as
+   // little time for the tiles it is given up for. And the scheduler goes on so,
+   // at each beat, until the page's thread has come to its next frame: a page
+@@ -1519,7 +1519,7 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
+     }
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (num_missing_tiles > 0) {
+     base::ios::ScrollMeter::Get().HasBlankParts(
+         frame->checkerboarded_needs_record);
+@@ -2714,7 +2714,7 @@ RenderFrameMetadata LayerTreeHostImpl::MakeRenderFrameMetadata(
+             metadata.top_controls_height ||
+         last_draw_render_frame_metadata_->bottom_controls_height !=
+             metadata.bottom_controls_height ||
+-#if !defined(ARCH_CPU_32_BITS)
++#if !BUILDFLAG(IS_IOS)
+         // (Where the browser puts its controls beside the page in a frame of
+         // its own, which waits for the page's. Venetium moves UIKit's views,
+         // and a surface for each step of theirs is more work than the step.)
+@@ -3599,7 +3599,7 @@ bool LayerTreeHostImpl::WillBeginImplFrame(const viz::BeginFrameArgs& args) {
+   // has a new height each time the browser's toolbar has gone or come back, and
+   // its thread, busy with its scripts, may take seconds to lay it out. For so
+   // long the page did not move under the finger.
+-#if !(BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS))
++#if !BUILDFLAG(IS_IOS)
+   if (!settings_.using_synchronous_renderer_compositor) {
+     const viz::LocalSurfaceId& upcoming_lsid =
+         pending_tree() ? pending_tree()->local_surface_id_from_parent()
+@@ -4006,7 +4006,7 @@ void LayerTreeHostImpl::ActivateSyncTree() {
+             ctx, sync_tree()->trace_id(),
+             perfetto::protos::pbzero::MainFramePipeline::Step::ACTIVATE);
+       });
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Where the page stands, if its new size takes the browser's controls in or
+   // leaves them out.
+   std::optional<float> stood_at;
+@@ -4096,7 +4096,7 @@ void LayerTreeHostImpl::ActivateSyncTree() {
+         ->scroll_tree_mutable()
+         .ClampScrollToMaxScrollOffset(*OuterViewportScrollNode(),
+                                       active_tree_.get());
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // It stays there. At a page's end the page's thread moves it up for its new
+     // size, as was done here while the controls went. What it has not been told
+     // of that yet came on top, and hid the last lines of the page.
+@@ -5345,7 +5345,7 @@ base::TimeDelta LayerTreeHostImpl::DelayOfNextAnimationFrame() const {
+   }
+   base::TimeDelta delay =
+       endless ? OrnamentPause(only_painted) : base::TimeDelta();
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   delay = base::ios::OrnamentShare::Get().Rest(delay);
+ #endif
+   if (consecutive_frames_without_damage_ >=
+@@ -5396,7 +5396,7 @@ void LayerTreeHostImpl::OnDelayedAnimationFrame(base::TimeTicks time) {
+   // (Unless one was asked for that came sooner.)
+   if (time == delayed_animation_frame_time_) {
+     delayed_animation_frame_time_ = base::TimeTicks();
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     if (const base::TimeDelta wait = base::ios::OrnamentShare::Get().Frame();
+         !wait.is_zero()) {
+       delayed_animation_frame_time_ = base::TimeTicks::Now() + wait;
+diff --git a/cc/trees/layer_tree_impl.cc b/cc/trees/layer_tree_impl.cc
+index a8719e66..ea458ee9 100644
+--- a/cc/trees/layer_tree_impl.cc
++++ b/cc/trees/layer_tree_impl.cc
+@@ -527,7 +527,7 @@ void LayerTreeImpl::UpdateViewportContainerSizes() {
+   // for changes in the size (e.g. browser controls) since the last resize from
+   // Blink.
+   gfx::Vector2dF bounds_delta(0.f, delta_from_top_controls);
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // The controls move the page's view, which goes past the screen's edge by as
+   // much of them as shows, or lie over that much of it. The page is drawn there
+   // too: else what comes to light as they go is blank until the frame after.
+diff --git a/cc/trees/proxy_main.cc b/cc/trees/proxy_main.cc
+index 4eeedda5..5a1ccfe1 100644
+--- a/cc/trees/proxy_main.cc
++++ b/cc/trees/proxy_main.cc
+@@ -66,7 +66,7 @@ namespace {
+ // One that does change something ends it, and so does the user's input: nothing
+ // waits for a second after.
+ BASE_FEATURE(kHoldFramesWithoutUpdates,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/components/discardable_memory/service/discardable_shared_memory_manager.cc b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+index 16cb5a9d..82a3bb64 100644
+--- a/components/discardable_memory/service/discardable_shared_memory_manager.cc
++++ b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+@@ -177,7 +177,7 @@ uint64_t GetDefaultMaxBytes() {
+ #if BUILDFLAG(IS_ANDROID)
+   // Limits the number of FDs used to 32, assuming a 4MB allocation size.
+   uint64_t default_max_bytes = 128 * kMegabyte;
+-#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#elif BUILDFLAG(IS_IOS)
+   // As on Android (16 MB on a low-end device): decoded images above all, which
+   // the GPU has its own copies of. An iPad 2 has 512 MB in all.
+   uint64_t default_max_bytes = 128 * kMegabyte;
+diff --git a/components/viz/service/display/direct_renderer.cc b/components/viz/service/display/direct_renderer.cc
+index 3151454a..d0c7aae5 100644
+--- a/components/viz/service/display/direct_renderer.cc
++++ b/components/viz/service/display/direct_renderer.cc
+@@ -221,7 +221,7 @@ void DirectRenderer::DrawFrame(
+   auto* root_render_pass = render_passes_in_draw_order->back().get();
+   DCHECK(root_render_pass);
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (--vi-scrolls: the log says which parts of the screen are drawn into a
+   // picture of their own first, as they change.)
+   static const bool tells =
+diff --git a/components/viz/service/display_embedder/skia_output_device_gl.cc b/components/viz/service/display_embedder/skia_output_device_gl.cc
+index b983443a..4eb48b5d 100644
+--- a/components/viz/service/display_embedder/skia_output_device_gl.cc
++++ b/components/viz/service/display_embedder/skia_output_device_gl.cc
+@@ -328,7 +328,7 @@ void SkiaOutputDeviceGL::Present(const std::optional<gfx::Rect>& update_rect,
+ #endif
+ 
+   StartSwapBuffers({});
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   base::ios::ScrollMeter::Get().Shown();
+ #endif
+ 
+diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
+index 2cee4b57..b28b9c4f 100644
+--- a/content/browser/gpu/gpu_process_host.cc
++++ b/content/browser/gpu/gpu_process_host.cc
+@@ -1022,7 +1022,7 @@ bool GpuProcessHost::Init() {
+     options.message_pump_type = base::MessagePumpType::UI;
+ #endif
+     options.thread_type = base::ThreadType::kPresentation;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // (The driver's compiler of shaders runs on it.)
+     options.stack_size = 1024 * 1024;
+ #endif
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 9c954d51..486e61cf 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -1933,7 +1933,7 @@ bool RenderProcessHostImpl::Init() {
+           base::CommandLine::ForCurrentProcess())) {
+     if (auto* cache_factory = GetGpuDiskCacheFactorySingleton()) {
+       for (const gpu::GpuDiskCacheType type : gpu::kGpuDiskCacheTypes) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+         // There is no Dawn here that would fill its two.
+         if (type != gpu::GpuDiskCacheType::kGlShaders) {
+           continue;
+@@ -2019,7 +2019,7 @@ bool RenderProcessHostImpl::Init() {
+     // in-process plugins.
+     options.message_pump_type = base::MessagePumpType::DEFAULT;
+ #endif
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // (V8 lets scripts have 864 KB of it. What a script calls comes on top:
+     // with the 160 KB that 1 MB left, one that had called itself to near the
+     // end could not have a style worked out, which takes some 130.)
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios.h b/content/browser/renderer_host/render_widget_host_view_ios.h
+index 2092e8ac..d90b87fa 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios.h
++++ b/content/browser/renderer_host/render_widget_host_view_ios.h
+@@ -193,7 +193,7 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+       const cc::RenderFrameMetadata& metadata) override;
+   void OnRootScrollOffsetChanged(
+       const gfx::PointF& root_scroll_offset) override;
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   void OnRenderFrameMetadataChangedAfterActivation(
+       base::TimeTicks activation_time) override;
+ #else
+@@ -269,7 +269,7 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+   void ApplyRootScrollOffsetChanged(const gfx::PointF& root_scroll_offset,
+                                     bool force);
+   void UpdateFrameBounds();
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // The size a page is to have: the view's, less the browser's controls while
+   // they are laid out beside the page. The page is told it anew if it is not
+   // what the page has: true then.
+@@ -306,7 +306,7 @@ class CONTENT_EXPORT RenderWidgetHostViewIOS
+ 
+   std::optional<gfx::PointF> last_root_scroll_offset_;
+   bool is_scrolling_ = false;
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // The size the page was told last, and how much of the browser's controls the
+   // page's last frame has them show, from 0 to 1.
+   gfx::Size page_size_;
+diff --git a/content/browser/renderer_host/render_widget_host_view_ios.mm b/content/browser/renderer_host/render_widget_host_view_ios.mm
+index 0466d0d4..d82dcd96 100644
+--- a/content/browser/renderer_host/render_widget_host_view_ios.mm
++++ b/content/browser/renderer_host/render_widget_host_view_ios.mm
+@@ -81,7 +81,7 @@ gfx::Rect GetDefaultSizeForTesting() {
+ 
+ }  // namespace
+ 
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ namespace base {
+ // (base/threading/platform_thread_apple.mm)
+ BASE_EXPORT void SetScrolling(bool scrolling);
+@@ -144,7 +144,7 @@ RenderWidgetHostViewIOS::RenderWidgetHostViewIOS(RenderWidgetHost* widget)
+   }
+ 
+   host()->render_frame_metadata_provider()->AddObserver(this);
+-#if !defined(ARCH_CPU_32_BITS)
++#if !BUILDFLAG(IS_IOS)
+   // (Not here, where nothing goes by the offset: it is a message to the main
+   // thread for each step of a scroll. See ApplyRootScrollOffsetChanged().)
+   host()
+@@ -160,7 +160,7 @@ RenderWidgetHostViewIOS::~RenderWidgetHostViewIOS() {
+ }
+ 
+ void RenderWidgetHostViewIOS::Destroy() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (is_scrolling_) {
+     // (Nobody will say that it ends.)
+     base::ios::ScrollMeter::Get().End();
+@@ -354,7 +354,7 @@ void RenderWidgetHostViewIOS::NotifyHostAndDelegateOnWasShown(
+ }
+ 
+ void RenderWidgetHostViewIOS::Hide() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (is_scrolling_) {
+     // (Its end may not be told any more.)
+     base::ios::ScrollMeter::Get().End();
+@@ -386,7 +386,7 @@ gfx::Rect RenderWidgetHostViewIOS::GetBoundsInRootWindow() {
+ }
+ 
+ gfx::Size RenderWidgetHostViewIOS::GetRequestedRendererSize() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (See UpdatePageSize().)
+   return page_size_.IsEmpty() ? ComputePageSize() : page_size_;
+ #else
+@@ -394,7 +394,7 @@ gfx::Size RenderWidgetHostViewIOS::GetRequestedRendererSize() {
+ #endif
+ }
+ 
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ gfx::Size RenderWidgetHostViewIOS::ComputePageSize() {
+   gfx::Size size = GetViewBounds().size();
+   // (A page's: the controls stand over the view, or move it.)
+@@ -523,7 +523,7 @@ RenderWidgetHostViewIOS::CollectSurfaceIdsForEviction() {
+ }
+ 
+ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (The view's new size is the page's at once. It came to it after a frame of
+   // the new surface in the old size, for which a page in fullscreen, or on a
+   // turned device, waited.)
+@@ -546,7 +546,7 @@ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
+       view_bounds_dips.size() != browser_compositor_->GetRendererSize();
+   screen_infos_ = std::move(new_screen_infos);
+ 
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (size_changed) {
+     page_size_ = ComputePageSize();
+   }
+@@ -562,7 +562,7 @@ void RenderWidgetHostViewIOS::UpdateScreenInfo() {
+   if (size_changed || screen_info_changed) {
+     host()->NotifyScreenInfoChanged();
+   }
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (!UpdatePageSize() && !size_changed && !screen_info_changed) {
+     // (The controls may have come, or gone, all the same.)
+     host()->SynchronizeVisualProperties();
+@@ -984,7 +984,7 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+         host()->delegate()->SetTopControlsGestureScrollInProgress(true);
+       }
+       [[scrollView delegate] scrollViewWillBeginDragging:scrollView];
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       {
+         // (For trying: --vi-scrolls=threads and =beats do only that of the two,
+         // =plain neither.)
+@@ -1003,14 +1003,14 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+       // has also been eliminated for now. We should address the
+       // GestureScrollUpdate event after examining how the bug implements
+       // GestureEventAck.
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       if (ack_result == blink::mojom::InputEventResultState::kConsumed) {
+         base::ios::ScrollMeter::Get().Moved(event.TimeStamp());
+       }
+ #endif
+       break;
+     case blink::WebInputEvent::Type::kGestureScrollEnd: {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       base::SetScrolling(false);
+       // (With --vi-scrolls each is told, else a bad one. One that went on as
+       // the page was hidden has ended there.)
+@@ -1042,7 +1042,7 @@ void RenderWidgetHostViewIOS::GestureEventAck(
+                                    targetContentOffset:&targetOffset];
+       [[scrollView delegate] scrollViewDidEndDragging:scrollView
+                                        willDecelerate:NO];
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       if (UpdatePageSize()) {
+         break;
+       }
+@@ -1069,7 +1069,7 @@ void RenderWidgetHostViewIOS::OnUnconfirmedTapConvertedToTap() {
+ }
+ 
+ void RenderWidgetHostViewIOS::UpdateFrameBounds() {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (See ApplyRootScrollOffsetChanged().)
+   const gfx::PointF scrollOffset;
+ #else
+@@ -1097,7 +1097,7 @@ void RenderWidgetHostViewIOS::ApplyRootScrollOffsetChanged(
+   if (last_root_scroll_offset_ != root_scroll_offset || force) {
+     last_root_scroll_offset_ = root_scroll_offset;
+     UpdateFrameBounds();
+-#if !defined(ARCH_CPU_32_BITS)
++#if !BUILDFLAG(IS_IOS)
+     // (Here both stay. The scroll view moved by the page's offset, and this
+     // view within it back to where it was, come to nothing on the screen, but
+     // to a transaction of Core Animation's for each step of a scroll: the main
+@@ -1123,7 +1123,7 @@ void RenderWidgetHostViewIOS::OnRenderFrameMetadataChangedBeforeActivation(
+   }
+ }
+ 
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ // The browser's controls slide with the page: by its compositor, which knows of
+ // the finger first, and this is where the browser is told how far, once the
+ // page's frame is there which has them so.
+@@ -1292,7 +1292,7 @@ void RenderWidgetHostViewIOS::ComputeDisplayFeature() {
+   }
+ 
+   display_feature_ = std::nullopt;
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium: none of these devices folds. What follows takes the view itself
+   // for the fold, from the view's top on, and so the screen for one of two
+   // parts, the upper of which has no height. That is the height which the style
+diff --git a/content/browser/web_contents/web_contents_view_ios.mm b/content/browser/web_contents/web_contents_view_ios.mm
+index d552dfde..92a3dedb 100644
+--- a/content/browser/web_contents/web_contents_view_ios.mm
++++ b/content/browser/web_contents/web_contents_view_ios.mm
+@@ -262,7 +262,7 @@ void WebContentsViewIOS::RenderViewHostChanged(RenderViewHost* old_host,
+           gfx::NativeView());
+     }
+   }
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (A page begins with the browser's controls shown: BrowserControls.)
+   constexpr auto kAtFirst = cc::BrowserControlsState::kShown;
+ #else
+diff --git a/content/renderer/in_process_renderer_thread.cc b/content/renderer/in_process_renderer_thread.cc
+index 8a903221..4b75665f 100644
+--- a/content/renderer/in_process_renderer_thread.cc
++++ b/content/renderer/in_process_renderer_thread.cc
+@@ -23,7 +23,7 @@
+ namespace base {
+ // Venetium: base/threading/platform_thread_apple.mm.
+ BASE_EXPORT void SetCurrentThreadLessUrgentBy(int steps);
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ BASE_EXPORT void SetCurrentThreadRunsScripts();
+ #endif
+ }  // namespace base
+@@ -80,7 +80,7 @@ void InProcessRendererThread::ThreadDelegate::BindToCurrentThread() {
+ #if BUILDFLAG(IS_IOS)
+   // Venetium: scripts wait for frames, not frames for scripts.
+   base::SetCurrentThreadLessUrgentBy(4);
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   base::SetCurrentThreadRunsScripts();
+ #endif
+ #endif
+diff --git a/content/renderer/render_frame_impl.cc b/content/renderer/render_frame_impl.cc
+index 25d45d64..b78430dc 100644
+--- a/content/renderer/render_frame_impl.cc
++++ b/content/renderer/render_frame_impl.cc
+@@ -2496,7 +2496,7 @@ void RenderFrameImpl::NotifyResourceLoadCompleted(
+     blink::mojom::ResourceLoadInfoPtr resource_load_info,
+     const network::URLLoaderCompletionStatus& status) {
+   DidCompleteResponse(resource_load_info->request_id, status);
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: those who want to know of every file a page has loaded
+   // are parts of Chrome's (its metrics, its predictor, its password manager).
+   return;
+diff --git a/device/bluetooth/bluetooth_adapter_factory.cc b/device/bluetooth/bluetooth_adapter_factory.cc
+index 5f962f95..a8b42eae 100644
+--- a/device/bluetooth/bluetooth_adapter_factory.cc
++++ b/device/bluetooth/bluetooth_adapter_factory.cc
+@@ -40,7 +40,7 @@ BluetoothAdapterFactory* BluetoothAdapterFactory::Get() {
+ }
+ 
+ static constexpr bool kBluetoothSupportedByPlatform =
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // Venetium: a page that wants a passkey, or only asks what kinds of them the
+     // browser knows, would have it switched on, for a phone nearby that may have
+     // one. The engine's code for it is for iOS 13 and later; an iPad 2 and an
+diff --git a/gpu/command_buffer/service/shared_context_state.cc b/gpu/command_buffer/service/shared_context_state.cc
+index e6ca65e8..d5a5453f 100644
+--- a/gpu/command_buffer/service/shared_context_state.cc
++++ b/gpu/command_buffer/service/shared_context_state.cc
+@@ -93,7 +93,7 @@ size_t MaxNumSkSurface() {
+   } else {
+     return kNormalMaxNumSkSurface;
+   }
+-#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#elif BUILDFLAG(IS_IOS)
+   // As many as a page has tiles: a surface is little beside its texture, and
+   // an old driver takes 5 to 20 ms for a framebuffer that it has not seen.
+   return 64;
+diff --git a/ipc/ipc_mojo_bootstrap.cc b/ipc/ipc_mojo_bootstrap.cc
+index b3042828..1790439f 100644
+--- a/ipc/ipc_mojo_bootstrap.cc
++++ b/ipc/ipc_mojo_bootstrap.cc
+@@ -164,7 +164,7 @@ class ScopedUrgentMessageNotification {
+   raw_ptr<UrgentMessageObserver> observer_;
+ };
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ // Venetium for iOS: the pages of all tabs and sites share one thread, with one
+ // or two slow cores, and a busy page has seconds of tasks in its queue. Behind
+ // them waited the page's new size (so that fullscreen, or a turned device, came
+@@ -1123,7 +1123,7 @@ class ChannelAssociatedGroupController
+ 
+       ScopedUrgentMessageNotification scoped_urgent_message_notification(
+           message->has_flag(mojo::Message::kFlagIsUrgent)
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+                   || (client && IsUrgentInterface(client->interface_name()))
+ #endif
+               ? urgent_message_observer_
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc b/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
+index 0735983b..3a0f4cdd 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_gc_for_context_dispose.cc
+@@ -84,7 +84,7 @@ void V8GCForContextDispose::NotifyContextDisposed(
+ 
+     force_page_navigation_gc_ = false;
+   }
+-#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#elif BUILDFLAG(IS_IOS)
+   // One process has every page here, on a device of 512 MB or 1 GB: the page
+   // left goes at once, before the next one needs its memory. (V8 would get to
+   // it some seconds later, in the middle of the next page's loading.)
+diff --git a/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc
+index 2a86b693..386c6068 100644
+--- a/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc
++++ b/third_party/blink/renderer/bindings/core/v8/v8_late_code_cache.cc
+@@ -34,7 +34,7 @@ namespace blink {
+ namespace {
+ 
+ BASE_FEATURE(kV8LateCodeCache,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/third_party/blink/renderer/controller/memory_saver_controller.cc b/third_party/blink/renderer/controller/memory_saver_controller.cc
+index ad78bf2a..5be3beb3 100644
+--- a/third_party/blink/renderer/controller/memory_saver_controller.cc
++++ b/third_party/blink/renderer/controller/memory_saver_controller.cc
+@@ -21,7 +21,7 @@
+ 
+ namespace blink {
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ namespace {
+ 
+ // Venetium for iOS: V8 saves memory, not time, as long as the device has less
+@@ -52,7 +52,7 @@ MemorySaverController::MemorySaverController() {
+       Thread::MainThread()->Scheduler()->ToMainThreadScheduler();
+   DCHECK(scheduler);
+   sample_timer_.SetTaskRunner(scheduler->NonWakingTaskRunner());
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   sample_timer_.Start(FROM_HERE, kSampleInterval, this,
+                       &MemorySaverController::Sample);
+ #else
+@@ -67,7 +67,7 @@ MemorySaverController::MemorySaverController() {
+ }
+ 
+ void MemorySaverController::Sample() {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   const bool memory_is_low = IsMemoryLow(memory_saver_enabled_);
+ #else
+   const base::ByteSize available_ram =
+diff --git a/third_party/blink/renderer/core/animation/document_timeline.cc b/third_party/blink/renderer/core/animation/document_timeline.cc
+index 353d7bb0..18b5b55b 100644
+--- a/third_party/blink/renderer/core/animation/document_timeline.cc
++++ b/third_party/blink/renderer/core/animation/document_timeline.cc
+@@ -177,7 +177,7 @@ void DocumentTimeline::ScheduleNextService() {
+     // The next frame would be for ornaments alone. (Other frames of the page
+     // take them along.)
+     base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     base::ios::OrnamentShare::OfPage().Frame();
+     pause = base::ios::OrnamentShare::OfPage().Rest(pause);
+ #endif
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+index 47edc0ec..353652eb 100644
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -2552,7 +2552,7 @@ void Document::UpdateStyleAndLayoutTree() {
+ }
+ 
+ void Document::UpdateStyleAndLayoutTree(LayoutUpgrade& upgrade) {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
+ #endif
+   DCHECK(IsMainThread());
+@@ -3062,7 +3062,7 @@ void Document::UpdateStyleAndLayout(DocumentUpdateReason reason) {
+     return;
+   }
+   TRACE_EVENT("blink", "Document::UpdateStyleAndLayout");
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
+ #endif
+   LocalFrameView* frame_view = View();
+diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
+index dd30b57b..0a6869b5 100644
+--- a/third_party/blink/renderer/core/exported/web_view_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
+@@ -3781,7 +3781,7 @@ void WebViewImpl::DidCommitLoad(bool is_new_navigation,
+     if (is_new_navigation)
+       GetPageScaleConstraintsSet().SetNeedsReset(true);
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // (The next page of the same site has this one's BrowserControls, and shows
+     // the toolbar at first all the same.)
+     GetBrowserControls().SetShownRatio(1, 1);
+diff --git a/third_party/blink/renderer/core/frame/browser_controls.cc b/third_party/blink/renderer/core/frame/browser_controls.cc
+index e1f5ea4c..3e1ba549 100644
+--- a/third_party/blink/renderer/core/frame/browser_controls.cc
++++ b/third_party/blink/renderer/core/frame/browser_controls.cc
+@@ -18,7 +18,7 @@ namespace {
+ 
+ // Venetium's toolbar shows over a page until the page is scrolled. (Chromium's
+ // browsers tell each page so, once it is there to be told.)
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+ constexpr float kShownAtFirst = 1;
+ #else
+ constexpr float kShownAtFirst = 0;
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
+index 67851641..946cf701 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
+@@ -2268,7 +2268,7 @@ bool LocalFrameView::UpdateLifecyclePhases(
+     return false;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   base::ios::TaskShares::Scope share(base::ios::TaskShares::kDrawing);
+ #endif
+ 
+diff --git a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+index 0ac6a100..cfce6666 100644
+--- a/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
++++ b/third_party/blink/renderer/core/svg/animation/smil_time_container.cc
+@@ -395,7 +395,7 @@ void SMILTimeContainer::ScheduleAnimationFrame(base::TimeDelta delay_time,
+     // (SVG's own animations are most often a spinner's.)
+     if (base::TimeDelta pause = base::ios::OrnamentPauseOnPageThread();
+         !pause.is_zero()) {
+-#if defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       base::ios::OrnamentShare::OfPage().Frame();
+       pause = base::ios::OrnamentShare::OfPage().Rest(pause);
+ #endif
+diff --git a/third_party/blink/renderer/core/svg/graphics/svg_image.cc b/third_party/blink/renderer/core/svg/graphics/svg_image.cc
+index 586afd60..26dc5766 100644
+--- a/third_party/blink/renderer/core/svg/graphics/svg_image.cc
++++ b/third_party/blink/renderer/core/svg/graphics/svg_image.cc
+@@ -81,7 +81,7 @@ namespace {
+ 
+ // Lets the documents of images go that do not change, see svg_image.h.
+ BASE_FEATURE(kSvgImagesRest,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/third_party/blink/renderer/platform/bindings/parkable_string.cc b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+index ea5dcf53..105347a5 100644
+--- a/third_party/blink/renderer/platform/bindings/parkable_string.cc
++++ b/third_party/blink/renderer/platform/bindings/parkable_string.cc
+@@ -674,7 +674,7 @@ void ParkableStringImpl::Unpark() {
+ 
+ String ParkableStringImpl::UnparkInternal() {
+   DCHECK(is_parked_no_lock() || is_on_disk_no_lock());
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   std::optional<base::ios::TaskShares::Scope> share;
+   if (IsMainThread()) {
+     share.emplace(base::ios::TaskShares::kUnpacking);
+diff --git a/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc b/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
+index 944d5c2e..81a8e3c0 100644
+--- a/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
++++ b/third_party/blink/renderer/platform/bindings/parkable_string_manager.cc
+@@ -562,7 +562,7 @@ bool ParkableStringManager::IsPaused() const {
+     return false;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // One process shows every page here, and it goes to the background when iOS
+   // is about to suspend it: the megabytes of a page's scripts would stay in
+   // memory for as long as it is open, on devices of 256 MB to 1 GB.
+diff --git a/third_party/blink/renderer/platform/fonts/font_global_context.cc b/third_party/blink/renderer/platform/fonts/font_global_context.cc
+index 9b462723..5e2e923c 100644
+--- a/third_party/blink/renderer/platform/fonts/font_global_context.cc
++++ b/third_party/blink/renderer/platform/fonts/font_global_context.cc
+@@ -64,7 +64,7 @@ void FontGlobalContext::Init() {
+ void FontGlobalContext::OnUpdateMemoryLimit() {}
+ 
+ void FontGlobalContext::OnReleaseMemory() {
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // To invalidate the font cache is to have every page make its styles and its
+   // layout anew: a second and more of an old processor's time, for new objects
+   // that take memory before the old ones give theirs back. Memory is low there
+diff --git a/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc b/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
+index bfd791a2..45f12b96 100644
+--- a/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
++++ b/third_party/blink/renderer/platform/graphics/parkable_image_manager.cc
+@@ -27,7 +27,7 @@ namespace {
+ // Where the images in memory are many, those that wait to be drawn are parked
+ // after kShortParkingDelay.
+ BASE_FEATURE(kParkWaitingImagesSooner,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/third_party/blink/renderer/platform/heap/thread_state.cc b/third_party/blink/renderer/platform/heap/thread_state.cc
+index ea95cfb4..25f668ad 100644
+--- a/third_party/blink/renderer/platform/heap/thread_state.cc
++++ b/third_party/blink/renderer/platform/heap/thread_state.cc
+@@ -341,7 +341,7 @@ void ThreadState::GcPrologue(v8::Isolate* isolate,
+   auto* thread_state = ThreadState::Current();
+   CHECK_EQ(thread_state->isolate_, isolate);
+   thread_state->gc_callback_depth_++;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (thread_state->IsMainThread()) {
+     base::ios::TaskShares::Get().Begin(base::ios::TaskShares::kCollecting);
+   }
+@@ -381,7 +381,7 @@ void ThreadState::GcEpilogue(v8::Isolate* isolate,
+   auto* thread_state = ThreadState::Current();
+   CHECK_EQ(thread_state->isolate_, isolate);
+   thread_state->gc_callback_depth_--;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (thread_state->IsMainThread()) {
+     base::ios::TaskShares::Get().End();
+   }
+diff --git a/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc b/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
+index 78fd7606..9e9ebf57 100644
+--- a/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
++++ b/third_party/blink/renderer/platform/instrumentation/memory_coordinator/memory_consumer_registration.cc
+@@ -16,7 +16,7 @@ namespace blink {
+ // (memory_cache.cc).
+ BASE_DECLARE_FEATURE(kOneMemoryConsumerForResources);
+ BASE_FEATURE(kOneMemoryConsumerForResources,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+index 03335693..aaca80b2 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc
+@@ -575,7 +575,7 @@ QueueTraits FrameSchedulerImpl::CreateQueueTraitsForTaskType(TaskType type) {
+     case TaskType::kMediaElementEvent:
+     case TaskType::kInternalMedia:
+     case TaskType::kInternalMediaRealTime:
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+       return PausableTaskQueueTraits().SetPrioritisationType(
+           QueueTraits::PrioritisationType::kMedia);
+ #else
+@@ -1157,7 +1157,7 @@ TaskPriority FrameSchedulerImpl::ComputePriority(
+       break;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: the pages of all tabs share this thread, on one or two
+   // slow cores. What a page behind the one shown still has to do (not one that
+   // plays sound) waits for what that one has.
+@@ -1197,7 +1197,7 @@ TaskPriority FrameSchedulerImpl::ComputePriority(
+     return TaskPriority::kHighPriority;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: a video starts, and goes on, by many small steps (a piece
+   // of it taken in, an event that the player's script answers with the next
+   // request), of which each stood behind all that a page still being made had
+diff --git a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+index 2d755e1e..9ace7a64 100644
+--- a/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/main_thread/main_thread_scheduler_impl.cc
+@@ -110,7 +110,7 @@ constexpr base::TimeDelta kPrioritizeLoadingFor = base::Seconds(10);
+ base::TimeTicks g_no_rest_until;
+ base::TimeTicks g_prioritize_loading_until;
+ BASE_FEATURE(kRestAfterLongFrames,
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+@@ -125,7 +125,7 @@ BASE_FEATURE(kRestAfterLongFrames,
+ // (And 32-bit iOS, whose processors have two cores, or one.)
+ // TODO(crbug.com/503682317): Evaluate on desktop as well.
+ BASE_FEATURE(kLowerPriorityForCompositorGestures,
+-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS))
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+@@ -1647,7 +1647,7 @@ void MainThreadSchedulerImpl::UpdatePolicyLocked(UpdateType update_type) {
+   new_policy.should_prioritize_ipc_tasks =
+       num_pending_urgent_ipc_messages_.load(std::memory_order_relaxed) > 0;
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   new_policy.should_prioritize_loading = now < g_prioritize_loading_until;
+ #endif
+ 
+@@ -2623,7 +2623,7 @@ void MainThreadSchedulerImpl::OnTaskCompleted(
+          main_thread_only().running_queues.top().get() == queue.get());
+   if (task_timing->has_wall_time() && queue && queue->GetFrameScheduler())
+     queue->GetFrameScheduler()->AddTaskTime(task_timing->wall_duration());
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: for a log sent from a device, on which a page did not
+   // answer for a while: what its thread was busy with.
+   base::ios::TaskShares& shares = base::ios::TaskShares::Get();
+@@ -2866,7 +2866,7 @@ void MainThreadSchedulerImpl::MaybeUpdatePolicyOnTaskCompleted(
+     needs_policy_update = true;
+   }
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: what the network brings after a tap or a key is what the
+   // user waits for (FrameSchedulerImpl::ComputePriority).
+   if (main_thread_only().is_current_task_discrete_input) {
+diff --git a/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc b/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
+index 91ac7aa4..e31a98cc 100644
+--- a/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
++++ b/third_party/blink/renderer/platform/scheduler/worker/non_main_thread_impl.cc
+@@ -52,7 +52,7 @@ NonMainThreadImpl::NonMainThreadImpl(const ThreadCreationParams& params)
+       supports_gc_(params.supports_gc) {
+   base::SimpleThread::Options options;
+   options.thread_type = params.base_thread_type;
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (A worker's scripts may have 500 KB of it: kWorkerMaxStackSize.)
+   if (params.supports_gc) {
+     options.stack_size = 1024 * 1024;
+diff --git a/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc b/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
+index f1a641f3..c06a07d9 100644
+--- a/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
++++ b/third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.cc
+@@ -249,7 +249,7 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
+   // Re-rasterization of checker-imaged content with software raster can be too
+   // costly on Android.
+   settings.only_checker_images_with_gpu_raster = true;
+-#elif BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#elif BUILDFLAG(IS_IOS)
+   // As on Android: an iPad 2 decodes some 10 megapixels a second.
+   settings.min_image_bytes_to_checker = 512 * 1024;  // 512kB
+ #endif
+@@ -479,7 +479,7 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
+ #else   // BUILDFLAG(IS_ANDROID)
+   const bool use_synchronous_compositor = false;
+   const bool using_low_memory_policy = base::SysInfo::IsLowEndDevice();
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   if (using_low_memory_policy) {
+     // As on a low-end Android device: a third of the tiles' memory is for what
+     // is on the screen only, not for what may be scrolled to.
+diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+index fd799c17..33784374 100644
+--- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
++++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.cc
+@@ -1611,7 +1611,7 @@ InputHandlerProxy::EventDisposition InputHandlerProxy::HandleTouchMove(
+                touch_result_.has_value() ? touch_result_.value() : -1,
+                "is_start_or_first",
+                touch_event.touch_start_or_first_touch_move);
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // (A finger's move is the scrollbars' business while one of them is dragged.
+   // Else it is the page's layers gone through, at each move of a scroll, for
+   // what a mouse does over a scrollbar.)
+diff --git a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+index bcac525e..d60c32cd 100644
+--- a/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
++++ b/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc
+@@ -92,7 +92,7 @@ base::TimeDelta MostWaitOfTouch() {
+             &milliseconds)) {
+       return base::Milliseconds(milliseconds);
+     }
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     return base::Milliseconds(200);
+ #else
+     return base::TimeDelta();
+@@ -789,7 +789,7 @@ void MainThreadEventQueue::UnblockTouchesOfBusyPage(
+   GetCompositorThreadOnly().last_touch_start_forced_nonblocking_due_to_fling =
+       true;
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   LOG(WARNING) << "vi: a touch goes on without the page, whose thread is busy"
+                << (at_last ? " with it" : "");
+ #endif
+diff --git a/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc b/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
+index 1705d8d1..3ad7c3d8 100644
+--- a/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
++++ b/third_party/blink/renderer/platform/widget/input/widget_base_input_handler.cc
+@@ -305,7 +305,7 @@ void WidgetBaseInputHandler::HandleInputEvent(
+       weak_ptr_factory_.GetWeakPtr();
+   HandlingState handling_state(weak_self, IsTouchStartOrMove(input_event));
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+   // Venetium for iOS: for a log sent from a device: a touch that the page got
+   // late, as its thread was busy.
+   if (input_event.GetType() == WebInputEvent::Type::kTouchStart ||
+diff --git a/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc b/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
+index 03f0fd83..dd2795a7 100644
+--- a/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
++++ b/third_party/blink/renderer/platform/widget/input/widget_input_handler_manager.cc
+@@ -1073,7 +1073,7 @@ void WidgetInputHandlerManager::DidHandleInputEventSentToCompositor(
+         &WidgetInputHandlerManager::FindScrollTargetReply, this,
+         std::move(event), std::move(metrics), std::move(callback));
+ 
+-#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++#if BUILDFLAG(IS_IOS)
+     // A page's thread that is busy for seconds, as on these devices, must not
+     // hold the page under the finger for as long. What answers first is taken,
+     // the page or, after a moment, the compositor's own guess: it may be wrong

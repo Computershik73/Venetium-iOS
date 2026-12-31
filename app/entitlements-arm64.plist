@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>ru.computershik.venetium</string>
+	<key>get-task-allow</key>
+	<true/>
+	<!-- V8's JIT: one region that is writable and executable (MAP_JIT). -->
+	<key>dynamic-codesigning</key>
+	<true/>
+	<!-- More than the 7 to 15 GB of addresses an app has otherwise, and more of the
+	     device's memory (iOS 14 and 15; others do not know them). -->
+	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+	<true/>
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+	<!-- In /Applications, as on iOS 5 to 10: no sandbox (the downloads' folder, the
+	     installer of updates). -->
+	<key>platform-application</key>
+	<true/>
+	<key>com.apple.private.security.no-sandbox</key>
+	<true/>
+	<!-- What of the kernel a platform application may open: the GPU, the surfaces
+	     its pictures are in, the decoder of JPEGs. ("System Policy: deny iokit-open"
+	     in the system's log names what is missing.) -->
+	<key>com.apple.security.iokit-user-client-class</key>
+	<array>
+		<string>AGXCommandQueue</string>
+		<string>AGXDevice</string>
+		<string>AGXDeviceUserClient</string>
+		<string>AGXSharedUserClient</string>
+		<string>AppleJPEGDriverUserClient</string>
+		<string>IOAccelContext</string>
+		<string>IOAccelDevice</string>
+		<string>IOAccelSharedUserClient</string>
+		<string>IOAccelSubmitter2</string>
+		<string>IOMobileFramebufferUserClient</string>
+		<string>IOSurfaceAcceleratorClient</string>
+		<string>IOSurfaceRootUserClient</string>
+		<string>IOSurfaceSendRight</string>
+	</array>
+</dict>
+</plist>

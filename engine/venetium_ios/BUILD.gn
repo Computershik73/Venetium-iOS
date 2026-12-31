@@ -70,6 +70,16 @@ source_set("compat") {
     "compat/objc_subscripting.m",
     "compat/tlv_atexit.c",
   ]
+
+  # (64-bit programs are linked for iOS 11, which has all of it.)
+  if (current_cpu == "arm64") {
+    sources = []
+    sources = [
+      "compat/compat.h",
+      "compat/giving_way.c",
+      "compat/giving_way.h",
+    ]
+  }
   frameworks = [
     "CoreFoundation.framework",
     "CoreGraphics.framework",
@@ -78,7 +88,9 @@ source_set("compat") {
     "Security.framework",
     "UIKit.framework",
   ]
-  deps = [ ":compat_mrr" ]
+  if (current_cpu != "arm64") {
+    deps = [ ":compat_mrr" ]
+  }
 }
 
 # The methods of Foundation and UIKit classes iOS 5 lacks: without ARC, which
@@ -121,8 +133,15 @@ executable("venetium") {
 
   # (Packaged with it: app/Makefile.)
   data_deps = [ ":vi_install(//venetium_ios/installer:anywhere)" ]
+  ldflags = []
   if (venetium_order_file != "") {
-    ldflags = [ "-Wl,-order_file," + venetium_order_file ]
+    ldflags += [ "-Wl,-order_file," + venetium_order_file ]
+  }
+  if (is_ios && current_cpu == "arm64") {
+    # What UIKit takes it for: an app made for iOS 12. For one of 13 and later it
+    # would turn the interface dark by itself, show its lists as cards that a swipe
+    # closes, and end the app for calls that were usual before.
+    ldflags += [ "-Wl,-platform_version,ios,$ios_deployment_target,12.4" ]
   }
 }
 
@@ -145,7 +164,9 @@ if (is_ios) {
     # (Without executable_config's path to a bundle's frameworks.)
     configs -= [ "//build/config:executable_config" ]
     configs += [ "//build/config/ios:ios_dynamic_flags" ]
-    lib_dirs = [ ios_crt_dir ]
+    if (ios_crt_dir != "") {
+      lib_dirs = [ ios_crt_dir ]
+    }
     ldflags = [ "-Wl,-pie" ]
   }
 }

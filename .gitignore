@@ -1,6 +1,7 @@
 # theos' build output and packages
 .theos/
 packages/
+packages-arm64/
 *.dSYM/
 .DS_Store
 __pycache__/

@@ -8,16 +8,30 @@ export THEOS ?= $(HOME)/theos
 #     make package ipa                 the armv7 engine of ~/vi/src/out/armv7
 #     make package ipa VI_OUT=...      another build directory
 #
+#     make package ipa VI_ARCH=arm64   the arm64 engine, for iOS 11 and later
+#
 # 9.3 is the SDK theos packages with (as Troubadour's); the oldest iOS is
-# 5.0, which the engine is linked for.
+# 5.0, which the engine is linked for (11.0 for arm64).
+VI_ARCH ?= armv7
+ifeq ($(VI_ARCH),arm64)
+TARGET := iphone:16.5:11.0
+else
 TARGET := iphone:9.3:5.0
-ARCHS := armv7
+endif
+ARCHS := $(VI_ARCH)
 
 # dpkg-deb refuses a tree with mode 777, which WSL gives everything on the
 # Windows disk; the package is put together on the Linux disk (Troubadour).
 export THEOS_STAGING_DIR ?= /tmp/theos-venetium/_
 
-VI_OUT ?= $(HOME)/vi/src/out/armv7
+VI_OUT ?= $(HOME)/vi/src/out/$(VI_ARCH)
+# (What a jailbreak of iOS 11 and later wants to know of an app: one without a
+# sandbox. See entitlements-arm64.plist.)
+ifeq ($(VI_ARCH),arm64)
+ENTITLEMENTS = entitlements-arm64.plist
+else
+ENTITLEMENTS = entitlements.plist
+endif
 
 include $(THEOS)/makefiles/common.mk
 include $(THEOS_MAKE_PATH)/null.mk
@@ -39,7 +53,7 @@ after-stage::
 	@for f in snapshot_blob.bin; do \
 	   [ -f "$(VI_OUT)/$$f" ] && cp "$(VI_OUT)/$$f" "$(APP_DIR)/"; true; \
 	 done
-	@cp Resources/Info.plist "$(APP_DIR)/"
+	@python3 ../tools/info-plist.py $(VI_ARCH) Resources/Info.plist "$(APP_DIR)/Info.plist"
 # The interface's translations (l10n, vi_strings.h): <language>.lproj.
 	@python3 ../tools/build-l10n.py compile l10n "$(APP_DIR)"
 # The ad blocker's lists (tools/build-filters.sh), when they were built.
@@ -51,10 +65,10 @@ after-stage::
 	 else echo "no ad blocker lists: tools/build-filters.sh"; fi
 	@cp Resources/*.png "$(APP_DIR)/" 2>/dev/null || true
 # The GL programs that pages are drawn with (tools/gl-programs.py).
-	@cp Resources/programs-*.bin "$(APP_DIR)/" 2>/dev/null || true
+	@[ $(VI_ARCH) = arm64 ] || cp Resources/programs-*.bin "$(APP_DIR)/" 2>/dev/null || true
 # iOS 5 and 6 show an icon from /Applications as its file is: round corners and
 # the shadow are in it (tools/make-icons.py).
-	@cp Icons-rounded/*.png "$(APP_DIR)/"
+	@[ $(VI_ARCH) = arm64 ] || cp Icons-rounded/*.png "$(APP_DIR)/"
 # Rights: WSL gives everything 777, which LaunchServices refuses to register
 # from iOS 7 on, silently (Troubadour's Makefile has the whole story).
 	@find "$(THEOS_STAGING_DIR)" -type d -exec chmod 755 {} +
@@ -70,11 +84,12 @@ after-stage::
 # ad hoc one under the bundle's own name, with the entitlements a jailbroken
 # device's JIT needs (dynamic-codesigning).
 	@"$(THEOS)/toolchain/linux/iphone/bin/ldid" -Cadhoc -Iru.computershik.venetium \
-	   -Sentitlements.plist "$(APP_DIR)/Venetium"
+	   -S$(ENTITLEMENTS) "$(APP_DIR)/Venetium"
 	@echo "Venetium.app: $$(du -sh "$(APP_DIR)" | cut -f1)"
 
 before-package::
 	@chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN"
+	@python3 ../tools/info-plist.py --control $(VI_ARCH) "$(THEOS_STAGING_DIR)/DEBIAN/control"
 	@for script in preinst postinst; do \
 	   [ -f "$(THEOS_STAGING_DIR)/DEBIAN/$$script" ] && \
 	     chmod 755 "$(THEOS_STAGING_DIR)/DEBIAN/$$script"; \

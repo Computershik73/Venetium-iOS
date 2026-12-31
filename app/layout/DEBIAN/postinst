@@ -21,7 +21,11 @@ if [ -f "$HELPER" ]; then
 	chmod 4755 "$HELPER" 2>/dev/null || true
 fi
 
-if command -v uicache >/dev/null 2>&1; then
+if command -v uicache >/dev/null 2>&1 &&
+   uicache --help 2>&1 | grep -q -e --path; then
+	# (Those of iOS 11 and later do nothing unless told what to register.)
+	uicache --path "$APP" 2>/dev/null || true
+elif command -v uicache >/dev/null 2>&1; then
 	# (As the user whose home screen it is: on iOS 6 root's uicache does not
 	# reach SpringBoard's, which then neither shows the app nor opens its
 	# venetium:// URLs. dpkg runs this as root; iOS 5's jailbreaks may have

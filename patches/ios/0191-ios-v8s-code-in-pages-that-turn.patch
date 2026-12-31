@@ -1,0 +1,333 @@
+diff --git a/v8/src/flags/flag-definitions.h b/v8/src/flags/flag-definitions.h
+index c544cadf..e11f3c3f 100644
+--- a/v8/src/flags/flag-definitions.h
++++ b/v8/src/flags/flag-definitions.h
+@@ -991,11 +991,14 @@ DEFINE_BOOL(jitless, V8_LITE_MODE_BOOL,
+             "Disable runtime allocation of executable memory.")
+ #endif  // V8_JITLESS
+ 
+-// 32-bit iOS on a kernel that makes no page writable and executable at once
++// iOS on a kernel that makes no page writable and executable at once
+ // but for the one region a process may map with MAP_JIT (code-range.h).
+ DEFINE_SIZE_T(jit_region_mb, 0,
+-              "32-bit iOS: put all the process's generated code in one "
++              "iOS: put all the process's generated code in one "
+               "MAP_JIT region of this many MB (0: none)")
++DEFINE_BOOL(jit_region_turns, false,
++            "iOS: the region is no MAP_JIT one: its pages turn from writable "
++            "to executable and back as they are used")
+ 
+ // Jitless V8 has a few implications:
+ // Field type tracking is only used by TurboFan.
+diff --git a/v8/src/heap/code-range.cc b/v8/src/heap/code-range.cc
+index 87b6d15a..744f5d5f 100644
+--- a/v8/src/heap/code-range.cc
++++ b/v8/src/heap/code-range.cc
+@@ -18,9 +18,13 @@
+ #include "src/heap/heap-inl.h"
+ #include "src/utils/allocation.h"
+ 
+-#if V8_OS_IOS && V8_HOST_ARCH_32_BIT
++#if V8_OS_IOS
++#include <errno.h>
+ #include <mach/vm_statistics.h>
++#include <signal.h>
+ #include <sys/mman.h>
++#include <sys/ucontext.h>
++#include <unistd.h>
+ 
+ #include "src/base/bounded-page-allocator.h"
+ #include "src/base/page-allocator.h"
+@@ -146,7 +150,7 @@ void CodeRangeAddressHint::NotifyFreedCodeRange(Address code_range_start,
+   recently_freed_[code_range_size].push_back(code_range_start);
+ }
+ 
+-#if V8_OS_IOS && V8_HOST_ARCH_32_BIT
++#if V8_OS_IOS
+ namespace {
+ 
+ #ifndef MAP_JIT
+@@ -165,12 +169,89 @@ class JitRegionPageAllocator final : public base::PageAllocator {
+     return true;
+   }
+ 
++  bool RecommitPages(void* address, size_t size, Permission access) override {
++    return true;
++  }
++
+   bool DecommitPages(void* address, size_t size) override {
+     return DiscardSystemPages(address, size);
+   }
+ };
+ 
+ base::BoundedPageAllocator* g_jit_region_allocator = nullptr;
++base::BoundedPageAllocator* g_jit_region_wasm_allocator = nullptr;
++
++// --- The pages that turn (--jit-region-turns) ---
++
++uintptr_t g_turning_begin = 0;
++uintptr_t g_turning_size = 0;
++uintptr_t g_os_page_size = 0;
++struct sigaction g_before_bus;
++struct sigaction g_before_segv;
++// The same fault again and again: the page does not turn after all.
++std::atomic<uintptr_t> g_last_fault{0};
++std::atomic<int> g_same_faults{0};
++
++void TurnPage(int number, siginfo_t* info, void* context) {
++  const auto* state =
++      static_cast<const ucontext_t*>(context)->uc_mcontext;
++  const uintptr_t address = state->__es.__far;
++  if (address - g_turning_begin < g_turning_size) {
++#if V8_HOST_ARCH_ARM64
++    const uint32_t kind = state->__es.__esr >> 26;  // The exception's class.
++    const bool fetches = kind == 0x20;
++    const bool writes = kind == 0x24 && (state->__es.__esr & (1 << 6));
++#else
++    const bool fetches = state->__es.__exception == 3;  // T_PREFETCH_ABT
++    const bool writes = !fetches && (state->__es.__fsr & (1 << 11));
++#endif
++    const uintptr_t fault = address ^ (fetches ? 1 : 0);
++    if (g_last_fault.exchange(fault, std::memory_order_relaxed) != fault) {
++      g_same_faults.store(0, std::memory_order_relaxed);
++    }
++    constexpr int kTooOften = 10000;
++    if ((fetches || writes) &&
++        g_same_faults.fetch_add(1, std::memory_order_relaxed) < kTooOften) {
++      const int error = errno;
++      const int turned = mprotect(
++          reinterpret_cast<void*>(address & ~(g_os_page_size - 1)),
++          g_os_page_size, fetches ? PROT_READ | PROT_EXEC
++                                  : PROT_READ | PROT_WRITE);
++      errno = error;
++      if (turned == 0) {
++        return;
++      }
++    }
++  }
++  // (None of ours: as if this were not here.)
++  const struct sigaction& before =
++      number == SIGBUS ? g_before_bus : g_before_segv;
++  if (before.sa_flags & SA_SIGINFO) {
++    before.sa_sigaction(number, info, context);
++  } else if (before.sa_handler == SIG_DFL) {
++    signal(number, SIG_DFL);
++  } else if (before.sa_handler != SIG_IGN) {
++    before.sa_handler(number);
++  }
++}
++
++bool ReserveTurningPages(size_t size, void** mapped) {
++  *mapped = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON,
++                 VM_MAKE_TAG(255), 0);
++  if (*mapped == MAP_FAILED) {
++    return false;
++  }
++  g_os_page_size = static_cast<uintptr_t>(getpagesize());
++  g_turning_begin = reinterpret_cast<uintptr_t>(*mapped);
++  g_turning_size = size;
++  struct sigaction action = {};
++  action.sa_sigaction = &TurnPage;
++  action.sa_flags = SA_SIGINFO | SA_ONSTACK;
++  sigemptyset(&action.sa_mask);
++  // (A kernel says it with either.)
++  return sigaction(SIGBUS, &action, &g_before_bus) == 0 &&
++         sigaction(SIGSEGV, &action, &g_before_segv) == 0;
++}
+ 
+ }  // namespace
+ 
+@@ -183,17 +264,35 @@ bool JitRegion::Reserve(size_t size) {
+   // (Writable and executable now, as the kernel maps such a region only
+   // so; not at a fixed address, which MAP_JIT refuses; tagged as V8's
+   // other pages are.)
+-  void* mapped =
+-      mmap(nullptr, size + alignment, PROT_READ | PROT_WRITE | PROT_EXEC,
+-           MAP_PRIVATE | MAP_ANON | MAP_JIT, VM_MAKE_TAG(255), 0);
+-  if (mapped == MAP_FAILED) {
+-    return false;
++  void* mapped = nullptr;
++  if (v8_flags.jit_region_turns) {
++    if (!ReserveTurningPages(size + alignment, &mapped)) {
++      return false;
++    }
++  } else {
++    mapped =
++        mmap(nullptr, size + alignment, PROT_READ | PROT_WRITE | PROT_EXEC,
++             MAP_PRIVATE | MAP_ANON | MAP_JIT, VM_MAKE_TAG(255), 0);
++    if (mapped == MAP_FAILED) {
++      return false;
++    }
+   }
+   // (The region's aligned part; the rest of it stays mapped, unused.)
+   const Address begin =
+       RoundUp(reinterpret_cast<Address>(mapped), alignment);
++  size_t for_code_pages = size;
++#if V8_HOST_ARCH_64_BIT
++  // (Half of it for WebAssembly's; of the code pages' part each call reaches
++  // every other.)
++  for_code_pages = std::min(RoundUp(size / 2, alignment), kMaximalCodeRangeSize);
++  g_jit_region_wasm_allocator = new base::BoundedPageAllocator(
++      new JitRegionPageAllocator(), begin + for_code_pages,
++      size - for_code_pages, CommitPageSize(),
++      base::PageInitializationMode::kRecommitOnly,
++      base::PageFreeingMode::kDiscard);
++#endif
+   g_jit_region_allocator = new base::BoundedPageAllocator(
+-      new JitRegionPageAllocator(), begin, size, alignment,
++      new JitRegionPageAllocator(), begin, for_code_pages, alignment,
+       base::PageInitializationMode::kRecommitOnly,
+       base::PageFreeingMode::kDiscard);
+   return true;
+@@ -203,7 +302,18 @@ bool JitRegion::Reserve(size_t size) {
+ v8::PageAllocator* JitRegion::page_allocator() {
+   return g_jit_region_allocator;
+ }
+-#endif  // V8_OS_IOS && V8_HOST_ARCH_32_BIT
++
++// static
++base::AddressRegion JitRegion::code_pages() {
++  return base::AddressRegion(g_jit_region_allocator->begin(),
++                             g_jit_region_allocator->size());
++}
++
++// static
++v8::PageAllocator* JitRegion::wasm_page_allocator() {
++  return g_jit_region_wasm_allocator;
++}
++#endif  // V8_OS_IOS
+ 
+ CodeRange::~CodeRange() { Free(); }
+ 
+diff --git a/v8/src/heap/code-range.h b/v8/src/heap/code-range.h
+index f737e11c..be4dcad1 100644
+--- a/v8/src/heap/code-range.h
++++ b/v8/src/heap/code-range.h
+@@ -182,20 +182,28 @@ class CodeRange final : public VirtualMemoryCage {
+ #endif
+ };
+ 
+-#if V8_OS_IOS && V8_HOST_ARCH_32_BIT
+-// 32-bit iOS on a kernel that keeps every page writable or executable, not
++#if V8_OS_IOS
++// iOS on a kernel that keeps every page writable or executable, not
+ // both, as Apple's does (the jailbreaks of iOS 8 and later patch it so far
+ // for their own code only), but for one region a process with the
+ // dynamic-codesigning entitlement maps with MAP_JIT, once: V8's code pages,
+ // writable and executable, mapped anywhere, fault at their first
+ // instruction there. With --jit-region-mb every isolate's code pages are
+ // this one region's (32-bit V8 has no code range: each code page is a
+-// mapping of its own, and each isolate would have a range of its own).
++// mapping of its own; on 64 bits each isolate would have a range of its own,
++// and the second one's would be refused).
+ // Its pages are writable and executable from the start and stay so: a
+ // change of their protection, and a decommit (a new mapping in their
+ // place), would make them a plain mapping's. Pages given back are
+ // discarded only. WebAssembly, whose code has reservations of its own, is
+-// not offered then.
++// not offered then on 32 bits. On 64 the region has a second part, for them.
++//
++// Other kernels (iOS 14's, jailbroken by checkra1n; a process that a debugger has
++// been attached to) refuse MAP_JIT, but run a page that was written and then made
++// executable, as often as one likes. With --jit-region-turns the region's pages are
++// that: the one that a write faults on becomes writable, the one that a fetch
++// faults on executable, and the instruction is run again. V8 knows nothing of it.
++// (Some 10 microseconds a turn; most pages of code are written once.)
+ class V8_EXPORT_PRIVATE JitRegion final : public AllStatic {
+  public:
+   // Maps the region (V8::Initialize, before any isolate): false where it
+@@ -203,8 +211,12 @@ class V8_EXPORT_PRIVATE JitRegion final : public AllStatic {
+   static bool Reserve(size_t size);
+   // The code pages' allocator, or nullptr without a region.
+   static v8::PageAllocator* page_allocator();
++  // The part that the code pages are in.
++  static base::AddressRegion code_pages();
++  // WebAssembly's code's, or nullptr.
++  static v8::PageAllocator* wasm_page_allocator();
+ };
+-#endif  // V8_OS_IOS && V8_HOST_ARCH_32_BIT
++#endif  // V8_OS_IOS
+ 
+ }  // namespace internal
+ }  // namespace v8
+diff --git a/v8/src/heap/heap.cc b/v8/src/heap/heap.cc
+index 0d04480b..a0dd4c86 100644
+--- a/v8/src/heap/heap.cc
++++ b/v8/src/heap/heap.cc
+@@ -5767,7 +5767,20 @@ void Heap::SetUp(LocalHeap* main_thread_local_heap) {
+       ~kMmapRegionMask;
+ 
+   v8::PageAllocator* code_page_allocator;
+-  if (isolate_->RequiresCodeRange() || code_range_size_ != 0) {
++#if V8_OS_IOS
++  // (Every isolate's code in the process's one MAP_JIT region, where it has
++  // one: code-range.h.)
++  v8::PageAllocator* const jit_region = JitRegion::page_allocator();
++#else
++  v8::PageAllocator* const jit_region = nullptr;
++#endif
++  if (jit_region) {
++    code_page_allocator = jit_region;
++#if V8_OS_IOS && V8_HOST_ARCH_64_BIT
++    isolate_->AddCodeRange(JitRegion::code_pages().begin(),
++                           JitRegion::code_pages().size());
++#endif
++  } else if (isolate_->RequiresCodeRange() || code_range_size_ != 0) {
+     const size_t requested_size =
+         code_range_size_ == 0 ? kMaximalCodeRangeSize : code_range_size_;
+     // When a target requires the code range feature, we put all code objects in
+@@ -5797,13 +5810,6 @@ void Heap::SetUp(LocalHeap* main_thread_local_heap) {
+     code_page_allocator = code_range_->page_allocator();
+   } else {
+     code_page_allocator = isolate_->page_allocator();
+-#if V8_OS_IOS && V8_HOST_ARCH_32_BIT
+-    // (Every isolate's code in the process's one MAP_JIT region, where it
+-    // has one: code-range.h.)
+-    if (v8::PageAllocator* jit_region = JitRegion::page_allocator()) {
+-      code_page_allocator = jit_region;
+-    }
+-#endif
+   }
+ 
+   v8::PageAllocator* trusted_page_allocator;
+diff --git a/v8/src/init/v8.cc b/v8/src/init/v8.cc
+index fd87d1a9..8d1e61b0 100644
+--- a/v8/src/init/v8.cc
++++ b/v8/src/init/v8.cc
+@@ -180,7 +180,7 @@ void V8::Initialize() {
+   // it can apply to flag contradictions.
+   base::g_abort_mode = ChooseAbortMode();
+ 
+-#if V8_OS_IOS && V8_HOST_ARCH_32_BIT
++#if V8_OS_IOS
+   // All code in one MAP_JIT region where asked for (code-range.h); where
+   // it cannot be mapped, no code at all (before the implications, which
+   // --jitless has many of).
+@@ -188,6 +188,10 @@ void V8::Initialize() {
+       !JitRegion::Reserve(v8_flags.jit_region_mb * MB)) {
+     v8_flags.jitless = true;
+   }
++  // (That is a copy of the builtins in an isolate's own code range.)
++  if (JitRegion::page_allocator()) {
++    v8_flags.short_builtin_calls = false;
++  }
+ #endif
+ 
+   FlagList::EnforceFlagImplications();
+diff --git a/v8/src/wasm/wasm-code-manager.cc b/v8/src/wasm/wasm-code-manager.cc
+index 58edcf07..ee272d34 100644
+--- a/v8/src/wasm/wasm-code-manager.cc
++++ b/v8/src/wasm/wasm-code-manager.cc
+@@ -2164,6 +2164,12 @@ NativeModule::~NativeModule() {
+ 
+ namespace {
+ v8::PageAllocator* GetPageAllocator() {
++#if V8_OS_IOS
++  // (In the process's one MAP_JIT region, where it has one: code-range.h.)
++  if (v8::PageAllocator* jit_region = JitRegion::wasm_page_allocator()) {
++    return jit_region;
++  }
++#endif
+ #ifdef V8_OS_IOS
+   // On iOS, MAP_JIT can only be used once per process, and the CodeRange
+   // already uses it. Therefore, Wasm code must be allocated from the

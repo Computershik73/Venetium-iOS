@@ -50,8 +50,13 @@ extern "C" void (*vi_program_drawn)(const char* vertex,
                                     uint32_t way);
 
 // The thread that comes after all others, which whoever waits for a lock lends
-// its place (compat/libsystem.c).
+// its place (compat/libsystem.c). (On iOS 11 and later its class says so, and the
+// system's own locks lend theirs.)
+#if defined(__LP64__)
+static void vi_set_last_thread(thread_t, int) {}
+#else
 extern "C" void vi_set_last_thread(thread_t thread, int importance);
+#endif
 
 namespace venetium {
 namespace {

@@ -5,6 +5,8 @@
 #include <fcntl.h>
 #include <spawn.h>
 #include <string.h>
+#include <sys/mount.h>
+#include <sys/param.h>
 #include <sys/select.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -139,8 +141,14 @@ std::optional<Release> ReadRelease(const std::string& json) {
     return std::nullopt;
   }
   release.page = kPages;
-  const std::string name = base::StrCat(
-      {"ru.computershik.venetium_", release.version, "_iphoneos-arm.deb"});
+  // (The 64-bit one, for iOS 11 and later, is another package.)
+#if defined(__LP64__)
+  constexpr char kEnd[] = "_ios11-arm64.deb";
+#else
+  constexpr char kEnd[] = "_iphoneos-arm.deb";
+#endif
+  const std::string name =
+      base::StrCat({"ru.computershik.venetium_", release.version, kEnd});
   for (const base::Value& value : *assets) {
     const base::DictValue* asset = value.GetIfDict();
     const std::string* called = asset ? asset->FindString("name") : nullptr;
@@ -185,11 +193,14 @@ bool NoteHolds(const Release& release) {
          base::ToLowerASCII(base::HexEncode(note.sha256)) == release.sha256;
 }
 
-// The installer is there, and is root's.
+// The installer is there, and is root's. (On a system's partition that is mounted
+// nosuid, as iOS 14's is with checkra1n, it would run as the browser does.)
 bool HasInstaller() {
   struct stat facts;
+  struct statfs disk;
   return stat(kInstaller, &facts) == 0 && facts.st_uid == 0 &&
-         (facts.st_mode & S_ISUID) && (facts.st_mode & S_IXOTH);
+         (facts.st_mode & S_ISUID) && (facts.st_mode & S_IXOTH) &&
+         statfs(kInstaller, &disk) == 0 && !(disk.f_flags & MNT_NOSUID);
 }
 
 NSString* Folder() {

@@ -415,6 +415,32 @@ void LogThreads(const char* why, bool with_memory = true) {
       }
       thread_resume(threads[i]);
     }
+#elif defined(__arm64__)
+    if (threads[i] != self && thread_suspend(threads[i]) == KERN_SUCCESS) {
+      arm_thread_state64_t state;
+      mach_msg_type_number_t state_count = ARM_THREAD_STATE64_COUNT;
+      if (thread_get_state(threads[i], ARM_THREAD_STATE64,
+                           reinterpret_cast<thread_state_t>(&state),
+                           &state_count) == KERN_SUCCESS) {
+        frames[frame_count++] = state.__pc;
+        frames[frame_count++] = state.__lr;
+        // x29: {the previous one, the return address}.
+        uintptr_t fp = state.__fp;
+        while (frame_count < kMaxFrames && fp && !(fp & 7)) {
+          const uintptr_t next = ReadWord(fp);
+          const uintptr_t ret = ReadWord(fp + 8);
+          if (!ret) {
+            break;
+          }
+          frames[frame_count++] = ret;
+          if (next <= fp) {
+            break;
+          }
+          fp = next;
+        }
+      }
+      thread_resume(threads[i]);
+    }
 #endif
     char name[64] = "";
     if (pthread_t thread = pthread_from_mach_thread_np(threads[i])) {
@@ -644,6 +670,7 @@ uint64_t JitRegionMB(vm_address_t* at) {
   uint64_t largest = 0;
   vm_address_t run_start = 0;
   vm_address_t run_end = 0;
+  bool runs = false;
   vm_address_t address = 0;
   for (;;) {
     vm_size_t size = 0;
@@ -655,12 +682,27 @@ uint64_t JitRegionMB(vm_address_t* at) {
                              &count) != KERN_SUCCESS) {
       break;
     }
-    if (info.user_tag == 255 && info.protection == VM_PROT_ALL) {
+#if defined(__LP64__)
+    // (Of pages that turn, v8/src/heap/code-range.h, each is writable or
+    // executable at a time; a run of V8's with one of the latter is the region.)
+    constexpr vm_prot_t kWritten = VM_PROT_READ | VM_PROT_WRITE;
+    constexpr vm_prot_t kRun = VM_PROT_READ | VM_PROT_EXECUTE;
+    const bool is_code = info.protection == VM_PROT_ALL ||
+                         info.protection == kWritten || info.protection == kRun;
+#else
+    const bool is_code = info.protection == VM_PROT_ALL;
+#endif
+    if (info.user_tag == 255 && is_code) {
       if (address != run_end) {
         run_start = address;
+        runs = false;
       }
       run_end = address + size;
-      if (run_end - run_start > largest) {
+      // (None is executable before the first script. Nothing else of V8's is as
+      // large.)
+      runs |= (info.protection & VM_PROT_EXECUTE) != 0 ||
+              run_end - run_start >= (uint64_t{200} << 20);
+      if (runs && run_end - run_start > largest) {
         largest = run_end - run_start;
         *at = run_start;
       }
@@ -1044,13 +1086,13 @@ void WatchAddressSpace() {
         const uint64_t mb = JitRegionMB(&at);
         if (mb >= 16) {
           LOG(WARNING) << "vi: the kernel runs code the process writes "
-                          "only in one MAP_JIT region: V8 compiles into one "
+                          "only in one region: V8 compiles into one "
                           "of "
                        << mb << " MB at 0x" << std::hex << at << std::dec
                        << " (" << region << ")";
         } else {
           LOG(WARNING) << "vi: the kernel runs code the process writes "
-                          "only in one MAP_JIT region, which V8 could not "
+                          "only in one region, which V8 could not "
                           "map, so it interprets ("
                        << region << ")";
         }

@@ -1,0 +1,221 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
+index 36806640..109451f2 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
+@@ -27,10 +27,6 @@
+ #include "partition_alloc/partition_alloc_constants.h"
+ #include "partition_alloc/thread_isolation/thread_isolation.h"
+ 
+-#if PA_BUILDFLAG(IS_IOS)
+-#include <mach-o/dyld.h>
+-#endif
+-
+ #if PA_BUILDFLAG(IS_WIN)
+ #include <windows.h>
+ #endif  // PA_BUILDFLAG(IS_WIN)
+@@ -122,40 +118,8 @@ size_t PartitionAddressSpace::metadata_region_size_ = 0;
+ #if !PA_BUILDFLAG(IS_IOS)
+ #error Dynamic pool size is only supported on iOS.
+ #endif
+-bool PartitionAddressSpace::is_core_pool_size_reduced_ = false;
+-
+-bool PartitionAddressSpace::IsIOSTestProcess() {
+-  // On iOS, only applications with the extended virtual addressing entitlement
+-  // can use a large address space. Since Earl Grey test runner apps cannot get
+-  // entitlements, they must use a much smaller pool size. Similarly,
+-  // integration tests for ChromeWebView end up with two PartitionRoots since
+-  // both the integration tests and ChromeWebView have a copy of base/. Even
+-  // with the entitlement, there is insufficient address space for two
+-  // PartitionRoots, so a smaller pool size is needed.
+-
+-  // Use a fixed buffer size to avoid allocation inside the allocator.
+-  constexpr size_t path_buffer_size = 8192;
+-  char executable_path[path_buffer_size];
+-
+-  uint32_t executable_length = path_buffer_size;
+-  int rv = _NSGetExecutablePath(executable_path, &executable_length);
+-  PA_CHECK(!rv);
+-  size_t executable_path_length =
+-      std::char_traits<char>::length(executable_path);
+-
+-  auto has_suffix = [&](const char* suffix) -> bool {
+-    size_t suffix_length = std::char_traits<char>::length(suffix);
+-    if (executable_path_length < suffix_length) {
+-      return false;
+-    }
+-    return std::char_traits<char>::compare(
+-               PA_UNSAFE_TODO(executable_path +
+-                              (executable_path_length - suffix_length)),
+-               suffix, suffix_length) == 0;
+-  };
+-
+-  return has_suffix("Runner") || has_suffix("ios_web_view_inttests");
+-}
++size_t PartitionAddressSpace::core_pool_size_ =
++    PartitionAddressSpace::kCorePoolSize;
+ #endif  // PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+ 
+ void PartitionAddressSpace::Init() {
+@@ -183,21 +147,14 @@ void PartitionAddressSpace::Init() {
+   setup_.regular_pool_base_address_ = map_base_pages(glued_pool_sizes);
+ 
+ #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+-  // On iOS we attempt to decrease the pool size, so we can collect metrics on
+-  // frequency and to "gracefully" handle such a situation, since we have
+-  // evidence it sometimes occurs.
+-  if (!setup_.regular_pool_base_address_) {
+-    // We shouldn't ever fail to map on test processes.
+-    PA_CHECK(!IsIOSTestProcess());
+-    // As long as this isn't a test process we should be reducing the size here.
+-    PA_CHECK(core_pool_size > kCorePoolSizeForIOSReducedPoolSize);
+-    is_core_pool_size_reduced_ = true;
+-    core_pool_size = CorePoolSize();
+-    PA_CHECK(core_pool_size == kCorePoolSizeForIOSReducedPoolSize);
++  // (iOS: see kCorePoolMinSizeForIOS.)
++  while (!setup_.regular_pool_base_address_ &&
++         core_pool_size > kCorePoolMinSizeForIOS) {
++    core_pool_size /= 2;
+     glued_pool_sizes = core_pool_size * 2;
+     setup_.regular_pool_base_address_ = map_base_pages(glued_pool_sizes);
+-    // Nothing to free since we failed originally.
+   }
++  core_pool_size_ = core_pool_size;
+ #endif
+ 
+ #if PA_BUILDFLAG(IS_ANDROID)
+@@ -413,7 +370,7 @@ void PartitionAddressSpace::UninitForTesting() {
+   metadata_region_start_ = kUninitializedPoolBaseAddress;
+ #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+   metadata_region_size_ = 0;
+-  is_core_pool_size_reduced_ = false;
++  core_pool_size_ = kCorePoolSize;
+ #endif  // PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+   for (size_t i = 0; i < kMaxPoolHandle; ++i) {
+     offsets_to_metadata_[i] = SystemPageSize();
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.h b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.h
+index 6a474075..26e5410b 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.h
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.h
+@@ -140,7 +140,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
+ 
+ #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+   PA_ALWAYS_INLINE static bool IsCorePoolSizeReduced() {
+-    return is_core_pool_size_reduced_;
++    return core_pool_size_ < kCorePoolSize;
+   }
+ #endif
+ 
+@@ -262,19 +262,11 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
+ 
+ #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+  private:
+-  static bool IsIOSTestProcess();
+-  static bool is_core_pool_size_reduced_;
++  static size_t core_pool_size_;
+ 
+  public:
+-  PA_ALWAYS_INLINE static size_t CorePoolSize() {
+-    if (IsIOSTestProcess()) {
+-      return kCorePoolSizeForIOSTestProcess;
+-    }
+-    if (is_core_pool_size_reduced_) {
+-      return kCorePoolSizeForIOSReducedPoolSize;
+-    }
+-    return kCorePoolSize;
+-  }
++  // Venetium: what there was room for, from Init() on.
++  PA_ALWAYS_INLINE static size_t CorePoolSize() { return core_pool_size_; }
+ #else
+   // The pool sizes should be as large as maximum whenever possible.
+   PA_ALWAYS_INLINE static constexpr size_t CorePoolSize() {
+@@ -335,16 +327,12 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
+ #if !PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+ #error iOS is only supported with a dynamically sized GigaCase.
+ #endif
+-  // We can't afford pool sizes as large as kPoolMaxSize in iOS EarlGrey tests,
+-  // since the test process cannot use an extended virtual address space (see
+-  // crbug.com/1250788).
+-  static constexpr size_t kCorePoolSizeForIOSTestProcess = kGiB / 4;
+-  static_assert(kCorePoolSizeForIOSTestProcess < kCorePoolSize);
+-  static_assert(base::bits::HasSingleBit(kCorePoolSizeForIOSTestProcess));
+-  static constexpr size_t kCorePoolSizeForIOSReducedPoolSize =
+-      kCorePoolSize / 2;
+-  static_assert(kCorePoolSizeForIOSReducedPoolSize < kCorePoolSize);
+-  static_assert(base::bits::HasSingleBit(kCorePoolSizeForIOSReducedPoolSize));
++  // Venetium: without the entitlement to more, an app has 7 to 15 GB of
++  // addresses, by the device's memory, with the system's libraries' 4 GB in the
++  // middle: the pools are halved until they find room, down to these.
++  static constexpr size_t kCorePoolMinSizeForIOS = kGiB / 4;
++  static_assert(kCorePoolMinSizeForIOS < kCorePoolSize);
++  static_assert(base::bits::HasSingleBit(kCorePoolMinSizeForIOS));
+ #endif  // PA_BUILDFLAG(IS_IOS)
+ 
+ #if !PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+diff --git a/build/config/ios/BUILD.gn b/build/config/ios/BUILD.gn
+index b9cd53cb..c7613afa 100644
+--- a/build/config/ios/BUILD.gn
++++ b/build/config/ios/BUILD.gn
+@@ -201,9 +201,11 @@ config("runtime_library") {
+   # later is NULL instead of a refusal (the engine is compiled for iOS 9, so
+   # iOS 6 to 9's symbols would otherwise be plain references). What the
+   # engine uses of those it asks for first, or venetium_ios/compat defines;
+-  # tools/check-imports.py --sdk lists them.
++  # tools/check-imports.py --sdk lists them. (For arm64 likewise: linked for iOS
++  # 11, compiled against 26's SDK.)
+   if (ios_link_deployment_target == "5.0" ||
+-      ios_link_deployment_target == "5.1") {
++      ios_link_deployment_target == "5.1" ||
++      ios_link_deployment_target == "11.0") {
+     _link_flags += [ "-Wcrl,weak_frameworks_except," ]
+   }
+ 
+@@ -324,6 +326,13 @@ config("ios_dynamic_flags") {
+         "$_swift_compatibility_libs_suffix",
+   ]
+ 
++  # (Venetium: a toolchain without Swift has no such directory, and lld takes a
++  # search path that is not there for an error.)
++  if (use_lld && swift_toolchain_path == "") {
++    lib_dirs = []
++    lib_dirs = [ "$ios_sdk_path/usr/lib/swift" ]
++  }
++
+   # When building for catalyst, some Swift support libraries are in a
+   # different directory which needs to be added to the search path.
+   if (target_environment == "catalyst") {
+diff --git a/media/capture/video/ios/camera_before_ios_14.mm b/media/capture/video/ios/camera_before_ios_14.mm
+index 7d1a86ab..96af596f 100644
+--- a/media/capture/video/ios/camera_before_ios_14.mm
++++ b/media/capture/video/ios/camera_before_ios_14.mm
+@@ -145,8 +145,10 @@ libyuv::RotationMode RotationFor(UIInterfaceOrientation orientation,
+ 
+ - (void)dealloc {
+   [[NSNotificationCenter defaultCenter] removeObserver:self];
++#if !OS_OBJECT_USE_OBJC
+   // (Not ARC's: before iOS 6 a queue is not an Objective-C object.)
+   dispatch_release(_queue);
++#endif
+ }
+ 
+ - (BOOL)startWithPreset:(NSString*)preset
+diff --git a/ui/gl/init/gl_factory_ios.mm b/ui/gl/init/gl_factory_ios.mm
+index 0162035e..e7f94bd2 100644
+--- a/ui/gl/init/gl_factory_ios.mm
++++ b/ui/gl/init/gl_factory_ios.mm
+@@ -39,11 +39,15 @@ bool HasMetal() {
+ 
+ std::vector<GLImplementationParts> GetAllowedGLImplementations() {
+   std::vector<GLImplementationParts> impls;
+-  // Without Metal, ANGLE on the device's OpenGL ES (its EAGL back end).
++  // Without Metal, ANGLE on the device's OpenGL ES (its EAGL back end). With it,
++  // either, whichever --use-angle asks for: Metal when it asks for none.
+   if (!HasMetal()) {
+     impls.emplace_back(gl::ANGLEImplementation::kOpenGLES);
+   }
+   impls.emplace_back(gl::ANGLEImplementation::kMetal);
++  if (HasMetal()) {
++    impls.emplace_back(gl::ANGLEImplementation::kOpenGLES);
++  }
+   return impls;
+ }
+ 
