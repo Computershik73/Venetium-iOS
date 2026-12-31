@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/apple/bundle_locations.h"
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
@@ -303,7 +304,9 @@ void AdBlock::Load() {
 }
 
 void AdBlock::Loaded(scoped_refptr<MemoryMappedRuleset> ruleset) {
-  if (!ruleset) {
+  // (--vi-no-ad-block: is it the ad block that breaks a site?)
+  if (!ruleset ||
+      base::CommandLine::ForCurrentProcess()->HasSwitch("vi-no-ad-block")) {
     return;
   }
   base::AutoLock hold(lock_);
