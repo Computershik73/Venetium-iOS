@@ -1,0 +1,93 @@
+diff --git a/third_party/angle/src/compiler/translator/msl/EmitMetal.cpp b/third_party/angle/src/compiler/translator/msl/EmitMetal.cpp
+index 0cdc1bae..d099d4c4 100644
+--- a/third_party/angle/src/compiler/translator/msl/EmitMetal.cpp
++++ b/third_party/angle/src/compiler/translator/msl/EmitMetal.cpp
+@@ -289,6 +289,11 @@ static const char *GetOperatorString(TOperator op,
+         case TOperator::EOpMulAssign:
+             return "*=";
+         case TOperator::EOpDivAssign:
++            // (Older Metal, iOS 14's for one, divides no matrix by a number.)
++            if (argType0->isMatrix() && argType1->isScalar())
++            {
++                return "ANGLE_divMatrixScalarAssign";
++            }
+             return "/=";
+         case TOperator::EOpIModAssign:
+             return "%=";
+@@ -309,6 +314,10 @@ static const char *GetOperatorString(TOperator op,
+         case TOperator::EOpMul:
+             return "*";
+         case TOperator::EOpDiv:
++            if (argType0->isMatrix() && argType1->isScalar())
++            {
++                return "ANGLE_divMatrixScalar";
++            }
+             return "/";
+         case TOperator::EOpIMod:
+             return "%";
+diff --git a/third_party/angle/src/compiler/translator/msl/ProgramPrelude.cpp b/third_party/angle/src/compiler/translator/msl/ProgramPrelude.cpp
+index 652acfbd..7e053cf1 100644
+--- a/third_party/angle/src/compiler/translator/msl/ProgramPrelude.cpp
++++ b/third_party/angle/src/compiler/translator/msl/ProgramPrelude.cpp
+@@ -133,6 +133,8 @@ class ProgramPrelude : public TIntermTraverser
+     void divScalarMatrix();
+     void componentWiseDivide();
+     void componentWiseDivideAssign();
++    void divMatrixScalar();
++    void divMatrixScalarAssign();
+     void componentWiseMultiply();
+     void outerProduct();
+     void inverse2();
+@@ -606,6 +608,30 @@ ANGLE_ALWAYS_INLINE metal::matrix<T, Cols, Rows> operator/(T x, metal::matrix<T,
+ }
+ )")
+ 
++PROGRAM_PRELUDE_DECLARE(divMatrixScalar,
++                        R"(
++template <typename T, int Cols, int Rows>
++ANGLE_ALWAYS_INLINE metal::matrix<T, Cols, Rows> ANGLE_divMatrixScalar(metal::matrix<T, Cols, Rows> m, T x)
++{
++    for (size_t col = 0; col < Cols; ++col)
++    {
++        m[col] = m[col] / x;
++    }
++    return m;
++}
++)")
++
++PROGRAM_PRELUDE_DECLARE(divMatrixScalarAssign,
++                        R"(
++template <typename T, int Cols, int Rows>
++ANGLE_ALWAYS_INLINE thread metal::matrix<T, Cols, Rows> &ANGLE_divMatrixScalarAssign(thread metal::matrix<T, Cols, Rows> &m, T x)
++{
++    m = ANGLE_divMatrixScalar(m, x);
++    return m;
++}
++)",
++                        divMatrixScalar())
++
+ PROGRAM_PRELUDE_DECLARE(componentWiseDivide, R"(
+ template <typename T, int Cols, int Rows>
+ ANGLE_ALWAYS_INLINE metal::matrix<T, Cols, Rows> operator/(metal::matrix<T, Cols, Rows> a, metal::matrix<T, Cols, Rows> b)
+@@ -3465,6 +3491,10 @@ void ProgramPrelude::visitOperator(TOperator op,
+                     divScalarMatrix();
+                 }
+             }
++            else if (argType0->isMatrix() && argType1->isScalar())
++            {
++                divMatrixScalar();
++            }
+             break;
+ 
+         case TOperator::EOpDivAssign:
+@@ -3472,6 +3502,10 @@ void ProgramPrelude::visitOperator(TOperator op,
+             {
+                 componentWiseDivideAssign();
+             }
++            else if (argType0->isMatrix() && argType1->isScalar())
++            {
++                divMatrixScalarAssign();
++            }
+             break;
+ 
+         case TOperator::EOpMatrixCompMult:

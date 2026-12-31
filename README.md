@@ -100,10 +100,10 @@ and install it over SSH:
 
 ```bash
 # iOS 5 to 10
-dpkg -i ru.computershik.venetium_150.7871.222.26_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.27_iphoneos-arm.deb
 su mobile -c uicache
 # iOS 11 and later
-dpkg -i ru.computershik.venetium_150.7871.222.26_ios11-arm64.deb
+dpkg -i ru.computershik.venetium_150.7871.222.27_ios11-arm64.deb
 uicache --path /Applications/Venetium.app
 ```
 

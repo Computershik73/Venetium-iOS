@@ -247,6 +247,12 @@ thread has no run loop, so its Core Animation changes must be sent by `[CATransa
 flush]` after every frame. Without it YouTube stayed white, though its picture was drawn;
 other pages looked right, so a page of one's own proves nothing here.
 
+iOS 14's Metal divides no matrix by a number, and ANGLE wrote such a division as it was. Skia
+does it in the program that fills shapes of many points, so these were not drawn at all,
+and every frame tried to compile it again: 91 errors in a walk over five sites, none with
+0198. After any change to the graphics grep the log for "shader compilation error":
+the pictures looked right to the eye.
+
 ## Loading a page
 
 - **Script code kept on the disk** when the page has come to rest, with all the
