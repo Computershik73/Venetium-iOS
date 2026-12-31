@@ -29,6 +29,20 @@ the user's own hand:
 A VPN was on in Venetium's run and off in Reynard's (the test does not use the
 network once it is loaded). What later builds gain is measured against the 5.75.
 
+With link-time optimization and Google's profile (.26): 5.72 by the user's hand an
+hour after midnight, with the battery at 76 %, then 6.09 over three rounds started
+by command, with a sampler beside it. So no more than a few percent, if that; the
+two builds were never run side by side under the same conditions, which a phone
+with an old battery would need.
+
+Where the time goes (250 looks a second for 20 s of it, `work/arm64/p64.c`): the
+page's thread is busy for 60 % of the time and waits for the next frame in the
+rest. Of what it does 89 % is the engine's own C++ and V8's builtins, flat: no
+function has 2 %. Style and layout are 21 %, code that V8 compiled is some 6 %.
+**The pages that turn are not what holds it back**: the kernel and the signals are
+1.4 % together. (It was my guess, and mapping the code twice would have been the
+cure. Measured first, it was not worth doing.)
+
 ## iOS 10 without a compiler
 
 Symptom: the log of an iPad 4 (A6X, iOS 10.3.4) with .24: "V8 could not map, so it
