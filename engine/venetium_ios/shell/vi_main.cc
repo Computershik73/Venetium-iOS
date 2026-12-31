@@ -942,6 +942,14 @@ int main(int argc, char** argv) {
       args.push_back(sw);
     }
     // (The last of a switch wins.)
+#if defined(ARCH_CPU_64_BITS)
+    // Metal beneath ANGLE: the same pictures for a third less of the
+    // processor's time where there are many layers (docs/SPEED.md). Seen on
+    // iOS 14; iOS 11 and 12, which nobody has tried, keep OpenGL ES.
+    if (kCFCoreFoundationVersionNumber >= 1665.15) {  // iOS 13.0
+      args.push_back("--use-angle=metal");
+    }
+#endif
     //
     // A device of 1 GB may have a screen of four times an iPad 2's pixels
     // (an iPad 3's and 4's 2048x1536, 12.5 MB a layer's worth of tiles;

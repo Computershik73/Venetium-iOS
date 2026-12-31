@@ -1,0 +1,88 @@
+diff --git a/gpu/ipc/service/image_transport_surface_overlay_mac.h b/gpu/ipc/service/image_transport_surface_overlay_mac.h
+index ef51c39e..7536c768 100644
+--- a/gpu/ipc/service/image_transport_surface_overlay_mac.h
++++ b/gpu/ipc/service/image_transport_surface_overlay_mac.h
+@@ -121,6 +121,9 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter,
+ 
+ #if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
+   BELayerHierarchy* __strong layer_hierarchy_;
++  // (Without BrowserEngineKit: what is in the page's view.)
++  CALayer* __strong root_layer_;
++  SurfaceHandle surface_handle_ = kNullSurfaceHandle;
+ #endif
+ 
+   int cap_max_pending_swaps_ = 1;
+diff --git a/gpu/ipc/service/image_transport_surface_overlay_mac.mm b/gpu/ipc/service/image_transport_surface_overlay_mac.mm
+index 43596588..5bae9ae9 100644
+--- a/gpu/ipc/service/image_transport_surface_overlay_mac.mm
++++ b/gpu/ipc/service/image_transport_surface_overlay_mac.mm
+@@ -24,6 +24,7 @@
+ #include "gpu/config/gpu_finch_features.h"
+ #include "gpu/ipc/service/gpu_channel_manager.h"
+ #include "gpu/ipc/service/gpu_channel_manager_delegate.h"
++#include "ui/accelerated_widget_mac/ca_layer_frame_sink_provider.h"
+ #include "ui/accelerated_widget_mac/ca_layer_tree_coordinator.h"
+ #include "ui/accelerated_widget_mac/ca_renderer_layer_tree.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+@@ -36,6 +37,7 @@
+ #endif
+ 
+ #if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
++#include "base/ios/scroll_meter.h"
+ #include "gpu/ipc/common/ios/be_layer_hierarchy_transport.h"
+ #endif
+ 
+@@ -151,7 +153,12 @@ ImageTransportSurfaceOverlayMacEGL::ImageTransportSurfaceOverlayMacEGL(
+       std::move(gl_make_current_callback), GetMTLDevice(context_state),
+       no_post_task_for_callback);
+ 
+-#if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
++#if BUILDFLAG(IS_IOS) && !BUILDFLAG(IOS_USE_BROWSER_ENGINE_KIT)
++  // Venetium: BELayerHierarchy is iOS 17.4's, for another process than the
++  // browser's. This is the browser's: the layers go into the page's view, once
++  // there are any (CommitPresentedFrameToCA()).
++  surface_handle_ = surface_handle;
++#elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
+   // The BELayerHierarchy needs to be created on a thread that supports
+   // libdispatch, so we proxy over to the main dispatch queue to do that.
+   CALayer* root_ca_layer = ca_layer_tree_coordinator_->root_ca_layer();
+@@ -195,7 +202,12 @@ ImageTransportSurfaceOverlayMacEGL::~ImageTransportSurfaceOverlayMacEGL() {
+   }
+ #endif
+ 
+-#if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
++#if BUILDFLAG(IS_IOS) && !BUILDFLAG(IOS_USE_BROWSER_ENGINE_KIT)
++  CALayer* root_ca_layer = std::exchange(root_layer_, nil);
++  dispatch_async(dispatch_get_main_queue(), ^{
++    [root_ca_layer removeFromSuperlayer];
++  });
++#elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
+   // Capture and retain the BELayerHierarchy in a local __block var before
+   // dropping the member var ref. Do this before dispatch_async() to avoid a
+   // dealloc race between the block and the member var releasing the last ref.
+@@ -286,6 +298,25 @@ void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
+                  (display_time - base::TimeTicks::Now()).InMicroseconds());
+     ca_layer_tree_coordinator_->CommitPresentedFrameToCA(frame_interval,
+                                                          display_time);
++#if BUILDFLAG(IS_IOS)
++    CALayer* root_ca_layer = ca_layer_tree_coordinator_->root_ca_layer();
++    if (root_ca_layer != root_layer_) {
++      root_layer_ = root_ca_layer;
++      const SurfaceHandle handle = surface_handle_;
++      dispatch_async(dispatch_get_main_queue(), ^{
++        CALayer* page = [CALayerFrameSinkProvider layerForHandle:handle];
++        [CATransaction begin];
++        [CATransaction setDisableActions:YES];
++        [page addSublayer:root_ca_layer];
++        [CATransaction commit];
++      });
++    }
++    base::ios::ScrollMeter::Get().Shown();
++    // The display compositor's thread has no run loop to send what is changed
++    // outside a transaction of its own.
++    // (Without this an iPhone 6s showed white pages, their pictures drawn.)
++    [CATransaction flush];
++#endif
+   }
+ }
+ 

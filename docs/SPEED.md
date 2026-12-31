@@ -223,6 +223,30 @@ shows *while it loads* takes the time it would load in.
 - Two or three full layers over each other, or rounded corners, are **not** what is
   dear: 55 pictures a second with either (chip at 55 to 75 %).
 
+### Metal instead of OpenGL ES (64 bits, iOS 13 and later)
+
+ANGLE can draw with Metal. It is the default of the 64-bit build from iOS 13 on
+(`vi_main.cc`; `--use-angle=gles` in the `flags` file goes back). iOS 11 and 12 keep OpenGL
+ES, untried with Metal. Measured on an iPhone 6s (A9, iOS 14.8) with pages of my own, by
+`proc_pid_rusage`; "processor" is the whole app's:
+
+| | OpenGL ES | Metal |
+|---|---|---|
+| 300 moving layers and a canvas, 10 s (two runs each) | 15.5, 17.1 s; 58 pictures a second | 10.6, 11.0 s; 60 |
+| a long page scrolled twice (two runs each) | 4.5, 5.2 s | 4.8, 5.0 s |
+| a film, 1280x720 at 60, 8 s (one run) | 3.4 s | 3.2 s |
+| WebGL, 6 s (one run) | 3.1 s | 2.3 s |
+| five heavy sites, one after another (one run, live sites) | 26.3 s, 561 MB | 22.5 s, 546 MB |
+
+So it is worth it where there are many layers and draw calls; plain scrolling is the same.
+Memory is no larger. Neither has WebGL 2 on this chip.
+
+What it took (0197): Chromium hands its layers to another process by `BELayerHierarchy`,
+which is iOS 17.4's; here they go straight into the page's view. The display compositor's
+thread has no run loop, so its Core Animation changes must be sent by `[CATransaction
+flush]` after every frame. Without it YouTube stayed white, though its picture was drawn;
+other pages looked right, so a page of one's own proves nothing here.
+
 ## Loading a page
 
 - **Script code kept on the disk** when the page has come to rest, with all the
