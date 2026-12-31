@@ -124,8 +124,14 @@
 - (NSArray*)history;
 - (void)removeFromHistory:(NSString*)url;
 - (void)clearHistory;
-// The pages visited most (the new tab page's tiles), one a site; and one that is
-// to be among them no more, with every page of its site.
+// The sites that the user put on the new tab page, in the order they came. (They
+// stay when the history is cleared, as bookmarks do.)
+- (NSArray*)pinnedSites;
+- (BOOL)isPinned:(NSString*)url;
+- (void)pinSite:(NSString*)url title:(NSString*)title;
+- (void)unpinSite:(NSString*)url;
+// The new tab page's tiles: those sites, then the pages visited most, one a site;
+// and one that is to be among the latter no more, with every page of its site.
 - (NSArray*)mostVisited:(NSUInteger)limit;
 - (void)hideFromMostVisited:(NSString*)url;
 

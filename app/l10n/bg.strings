@@ -58,8 +58,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Всичко за Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Добавяне";
+
 /* vi_password_ui.mm */
 "Add a password" = "Добавяне на парола";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Добавяне на сайт";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Адресна лента долу";
@@ -139,7 +145,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Кеширани изображения и файлове";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Отказ";
 
 /* vi_downloads.mm */
@@ -502,6 +508,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "На пауза";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Закачване";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Изскачащият прозорец е блокиран";
 
@@ -664,6 +673,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Сървърът отказа изтеглянето";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Тук ще се появят сайтовете, които посещавате най-често. Докоснете +, за да добавите сайт сами.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Езикът на системата, ако Venetium го поддържа.";
 
@@ -675,6 +687,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Този файл не съдържа пароли";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Това не е уеб адрес.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Това може да се дължи на неправилна конфигурация или на извършител на атака, който прихваща връзката ви.";
@@ -742,6 +757,9 @@
 /* vi_error_page.mm */
 "Try:" = "Опитайте:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Откачване";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Актуализиране";
 
@@ -808,7 +826,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Версия";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Уеб адрес";
 
 /* vi_update_ui.mm */

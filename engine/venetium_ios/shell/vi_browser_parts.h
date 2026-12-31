@@ -50,6 +50,10 @@
 - (void)giveBack;
 // 0: the sites visited most, 1: the bookmarks, 2: the history.
 - (void)showPanel:(int)panel;
+// Asks for the address of a site to put on it (|wrong|: what was typed before
+// that is none), and puts one there.
+- (void)askForSite:(NSString*)wrong;
+- (void)pinText:(NSString*)text;
 @end
 
 // The tabs over the toolbar of a window wide enough for them (vi_tab_strip.mm):

@@ -29,6 +29,7 @@ NSString* const kJavaScriptOffKey = @"VIJavaScriptOff";
 NSString* const kImagesOffKey = @"VIImagesOff";
 NSString* const kPopupsAllowedKey = @"VIPopupsAllowed";
 NSString* const kHiddenTilesKey = @"VIHiddenTiles";
+NSString* const kPinnedSitesKey = @"VIPinnedSites";
 NSString* const kDownloadFolderKey = @"VIDownloadFolder";
 NSString* const kDownloadsNotAskedKey = @"VIDownloadsNotAsked";
 NSString* const kPasswordsNotOfferedKey = @"VIPasswordsNotOffered";
@@ -657,7 +658,69 @@ NSString* HostOf(NSString* url) {
   }
 }
 
+- (NSArray*)pinnedSites {
+  NSMutableArray* pages = [NSMutableArray array];
+  for (NSDictionary* item in
+       [[NSUserDefaults standardUserDefaults] arrayForKey:kPinnedSitesKey]) {
+    if (![item isKindOfClass:[NSDictionary class]] ||
+        ![[item objectForKey:@"url"] isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    VIPage* page = [[VIPage alloc] init];
+    page.url = [item objectForKey:@"url"];
+    page.title = [item objectForKey:@"title"] ?: @"";
+    if (!page.title.length) {
+      // (Added by its address: its name is known once it was visited.)
+      page.title = [self historyPageFor:page.url].title;
+    }
+    if (!page.title.length) {
+      page.title = HostOf(page.url) ?: page.url;
+    }
+    [pages addObject:page];
+  }
+  return pages;
+}
+
+- (BOOL)isPinned:(NSString*)url {
+  for (VIPage* page in [self pinnedSites]) {
+    if ([page.url isEqualToString:url]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)pinSite:(NSString*)url title:(NSString*)title {
+  if (!url.length || [self isPinned:url]) {
+    return;
+  }
+  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableArray* sites = [[defaults arrayForKey:kPinnedSitesKey] mutableCopy]
+                              ?: [NSMutableArray array];
+  [sites addObject:@{@"url" : url, @"title" : title ?: @""}];
+  [defaults setObject:sites forKey:kPinnedSitesKey];
+}
+
+- (void)unpinSite:(NSString*)url {
+  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableArray* sites = [NSMutableArray array];
+  for (NSDictionary* item in [defaults arrayForKey:kPinnedSitesKey]) {
+    if (![item isKindOfClass:[NSDictionary class]] ||
+        ![[item objectForKey:@"url"] isEqual:url]) {
+      [sites addObject:item];
+    }
+  }
+  [defaults setObject:sites forKey:kPinnedSitesKey];
+}
+
 - (NSArray*)mostVisited:(NSUInteger)limit {
+  NSArray* pinned = [self pinnedSites];
+  NSMutableSet* pinnedHosts = [NSMutableSet set];
+  for (VIPage* page in pinned) {
+    if (NSString* host = HostOf(page.url)) {
+      [pinnedHosts addObject:host];
+    }
+  }
   NSArray* hidden =
       [[NSUserDefaults standardUserDefaults] arrayForKey:kHiddenTilesKey];
   NSMutableDictionary* bySite = [NSMutableDictionary dictionary];
@@ -666,7 +729,8 @@ NSString* HostOf(NSString* url) {
       continue;
     }
     NSString* host = HostOf(page.url);
-    if (!host.length || [hidden containsObject:host]) {
+    if (!host.length || [hidden containsObject:host] ||
+        [pinnedHosts containsObject:host]) {
       continue;
     }
     VIPage* best = [bySite objectForKey:host];
@@ -681,7 +745,8 @@ NSString* HostOf(NSString* url) {
         }
         return a.time > b.time ? NSOrderedAscending : NSOrderedDescending;
       }];
-  return [sorted subarrayWithRange:NSMakeRange(0, MIN(limit, sorted.count))];
+  NSArray* all = [pinned arrayByAddingObjectsFromArray:sorted];
+  return [all subarrayWithRange:NSMakeRange(0, MIN(limit, all.count))];
 }
 
 // --- Bookmarks --------------------------------------------------------------

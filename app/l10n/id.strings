@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Tentang Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Tambahkan";
+
 /* vi_password_ui.mm */
 "Add a password" = "Tambahkan sandi";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Tambahkan situs";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Bilah alamat di bawah";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gambar dan file dalam cache";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Batal";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Dijeda";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Sematkan";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Pop-up diblokir";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Server menolak download";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Situs yang paling sering Anda kunjungi akan muncul di sini. Ketuk + untuk menambahkan sendiri.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Bahasa sistem, jika tersedia di Venetium.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "File ini tidak berisi sandi";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Ini bukan alamat web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Hal ini mungkin disebabkan oleh kesalahan konfigurasi atau penyerang yang menyadap koneksi Anda.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Coba:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Lepas sematan";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Update";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versi";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Alamat web";
 
 /* vi_update_ui.mm */

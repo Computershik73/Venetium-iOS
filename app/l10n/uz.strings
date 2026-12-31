@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium haqida";
 
+/* vi_new_tab_page.mm */
+"Add" = "Qo‘shish";
+
 /* vi_password_ui.mm */
 "Add a password" = "Parol qo‘shish";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Sayt qo‘shish";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Manzil satri pastda";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Keshlangan rasm va fayllar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Bekor qilish";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Pauzada";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Mahkamlash";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Qalqib chiquvchi oyna bloklandi";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Server yuklab olishni rad etdi";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Eng ko‘p ochadigan saytlaringiz shu yerda ko‘rinadi. O‘zingiz sayt qo‘shish uchun + belgisini bosing.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Tizim tili, agar u Venetium’da bo‘lsa.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Bu faylda parollar yo‘q";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Bu veb-manzil emas.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Bunga noto‘g‘ri sozlash yoki firibgarning ulanishingizni tutib olishi sabab bo‘lishi mumkin.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Quyidagilarni sinab ko‘ring:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Mahkamlashni bekor qilish";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Yangilash";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versiya";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Veb-manzil";
 
 /* vi_update_ui.mm */

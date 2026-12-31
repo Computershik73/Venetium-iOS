@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium туралы";
 
+/* vi_new_tab_page.mm */
+"Add" = "Қосу";
+
 /* vi_password_ui.mm */
 "Add a password" = "Құпия сөз қосу";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Сайт қосу";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Мекенжай жолағы төменде";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Кэштелген суреттер мен файлдар";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Бас тарту";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Кідіртілген";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Бекіту";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Қалқымалы терезе бөгелді";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Сервер жүктеп алудан бас тартты";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Мұнда ең жиі ашатын сайттарыңыз пайда болады. Сайтты өзіңіз қосу үшін + түймесін түртіңіз.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Жүйе тілі, егер ол Venetium-да бар болса.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Бұл файлда құпия сөздер жоқ";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Бұл веб-мекенжай емес.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Бұған қате конфигурация немесе байланысыңызды шабуылдаушының ұстап алуы себеп болуы мүмкін.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Мыналарды байқап көріңіз:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Бекітуді алып тастау";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Жаңарту";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Нұсқа";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Веб-мекенжай";
 
 /* vi_update_ui.mm */

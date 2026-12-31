@@ -17,6 +17,7 @@ typedef NS_ENUM(NSInteger, VIIcon) {
   VIIconClose,
   VIIconHome,
   VIIconPlus,
+  VIIconPin,
   VIIconMenu,
   VIIconLock,
   VIIconInfo,

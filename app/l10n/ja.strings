@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium について";
 
+/* vi_new_tab_page.mm */
+"Add" = "追加";
+
 /* vi_password_ui.mm */
 "Add a password" = "パスワードを追加";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "サイトを追加";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "アドレスバーを下に表示";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "キャッシュされた画像とファイル";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "キャンセル";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "一時停止中";
 
+/* vi_new_tab_page.mm */
+"Pin" = "固定";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "ポップアップをブロックしました";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "サーバーがダウンロードを拒否しました";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "よくアクセスするサイトがここに表示されます。+ をタップすると自分で追加できます。";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "システムの言語（Venetium が対応している場合）。";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "このファイルにパスワードはありません";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "ウェブアドレスではありません。";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "これは、設定が間違っているか、悪意のあるユーザーによって接続が妨害されていることが原因であると考えられます。";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "次をお試しください:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "固定を解除";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "更新";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "バージョン";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "ウェブアドレス";
 
 /* vi_update_ui.mm */

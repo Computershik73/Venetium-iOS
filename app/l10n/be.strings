@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Пра Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Дадаць";
+
 /* vi_password_ui.mm */
 "Add a password" = "Дадаць пароль";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Дадаць сайт";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Адрасны радок унізе";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Відарысы і файлы ў кэшы";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Скасаваць";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Прыпынена";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Замацаваць";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Усплывальнае акно заблакавана";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Сервер адхіліў спампоўванне";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Тут з’явяцца сайты, якія вы адкрываеце часцей за ўсё. Націсніце +, каб дадаць сайт самастойна.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Мова сістэмы, калі Venetium яе падтрымлівае.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "У гэтым файле няма пароляў";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Гэта не вэб-адрас.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Прычынай можа быць няправільная канфігурацыя або перахоп вашага падключэння зламыснікам.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Паспрабуйце:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Адмацаваць";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Абнавіць";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Версія";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Вэб-адрас";
 
 /* vi_update_ui.mm */

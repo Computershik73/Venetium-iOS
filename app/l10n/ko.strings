@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium 정보";
 
+/* vi_new_tab_page.mm */
+"Add" = "추가";
+
 /* vi_password_ui.mm */
 "Add a password" = "비밀번호 추가";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "사이트 추가";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "주소창을 하단에 표시";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "캐시된 이미지 및 파일";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "취소";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "일시중지됨";
 
+/* vi_new_tab_page.mm */
+"Pin" = "고정";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "팝업 차단됨";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "서버에서 다운로드를 거부함";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "자주 방문하는 사이트가 여기에 표시됩니다. 직접 추가하려면 +를 탭하세요.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "시스템 언어(Venetium에서 지원하는 경우).";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "이 파일에는 비밀번호가 없습니다";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "웹 주소가 아닙니다.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "이 문제는 잘못된 구성이나 공격자의 연결 가로채기로 인해 발생할 수 있습니다.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "다음 방법을 시도해 보세요.";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "고정 해제";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "업데이트";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "버전";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "웹 주소";
 
 /* vi_update_ui.mm */

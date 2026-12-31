@@ -138,6 +138,8 @@ class Shell;
 - (void)goHome;
 // Text from the address bar or a list: an address, else a search.
 - (void)navigateToText:(NSString*)text;
+// The web address that |text| is, typed by the user; nil if it is none.
+- (NSString*)addressFromText:(NSString*)text;
 - (void)toggleBookmark;
 - (BOOL)isBookmarked;
 - (void)toggleDesktopSite;

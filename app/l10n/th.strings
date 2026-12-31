@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "เกี่ยวกับ Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "เพิ่ม";
+
 /* vi_password_ui.mm */
 "Add a password" = "เพิ่มรหัสผ่าน";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "เพิ่มเว็บไซต์";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "แถบที่อยู่ด้านล่าง";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "รูปภาพและไฟล์ที่แคชไว้";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ยกเลิก";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "หยุดชั่วคราวแล้ว";
 
+/* vi_new_tab_page.mm */
+"Pin" = "ปักหมุด";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "บล็อกป๊อปอัปแล้ว";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "เซิร์ฟเวอร์ปฏิเสธการดาวน์โหลด";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "เว็บไซต์ที่คุณเข้าชมบ่อยที่สุดจะปรากฏที่นี่ แตะ + เพื่อเพิ่มเว็บไซต์ด้วยตัวเอง";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "ภาษาของระบบ หาก Venetium มีภาษานั้น";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "ไฟล์นี้ไม่มีรหัสผ่าน";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "นี่ไม่ใช่ที่อยู่เว็บ";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ปัญหานี้อาจเกิดจากการกำหนดค่าที่ไม่ถูกต้อง หรือมีผู้โจมตีกำลังดักรับการเชื่อมต่อของคุณ";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "ลอง:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "เลิกปักหมุด";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "อัปเดต";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "เวอร์ชัน";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "ที่อยู่เว็บ";
 
 /* vi_update_ui.mm */

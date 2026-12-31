@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "關於 Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "加入";
+
 /* vi_password_ui.mm */
 "Add a password" = "新增密碼";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "加入網站";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "網址列置於底部";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "快取圖片和檔案";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "取消";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "已暫停";
 
+/* vi_new_tab_page.mm */
+"Pin" = "固定";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "已封鎖彈出式視窗";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "伺服器拒絕下載要求";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "您最常造訪的網站會顯示在這裡。點一下 + 即可自行加入網站。";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "系統語言 (如果 Venetium 支援該語言)。";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "這個檔案不含任何密碼";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "這不是網址。";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "這可能是因為設定錯誤，或是有攻擊者攔截了你的連線。";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "請嘗試以下方法：";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "取消固定";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "更新";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "版本";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "網址";
 
 /* vi_update_ui.mm */

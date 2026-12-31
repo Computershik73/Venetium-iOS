@@ -58,8 +58,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Despre Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Adăugați";
+
 /* vi_password_ui.mm */
 "Add a password" = "Adaugă o parolă";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Adăugați un site";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Bara de adrese jos";
@@ -139,7 +145,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Imagini și fișiere din cache";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Anulează";
 
 /* vi_downloads.mm */
@@ -502,6 +508,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Întreruptă";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Fixați";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Fereastră pop-up blocată";
 
@@ -664,6 +673,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Serverul a refuzat descărcarea";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Aici vor apărea site-urile pe care le vizitați cel mai des. Atingeți + pentru a adăuga unul.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Limba sistemului, dacă Venetium o are.";
 
@@ -675,6 +687,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Acest fișier nu conține parole";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Aceasta nu este o adresă web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Cauza poate fi o configurare greșită sau un atacator care îți interceptează conexiunea.";
@@ -742,6 +757,9 @@
 /* vi_error_page.mm */
 "Try:" = "Încearcă:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Anulați fixarea";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Actualizează";
 
@@ -808,7 +826,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versiune";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Adresă web";
 
 /* vi_update_ui.mm */

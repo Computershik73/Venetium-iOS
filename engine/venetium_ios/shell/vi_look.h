@@ -39,8 +39,8 @@ UIImage* VIPressedImage();
 // A button with words, 32 points high: the one that is most likely wanted (blue),
 // or another.
 UIImage* VIButtonImage(BOOL wanted, BOOL pressed);
-// A tile of the new tab page: a site's, or a place for one.
-UIImage* VITileImage(BOOL empty);
+// A tile of the new tab page: a site's, or the one that adds one.
+UIImage* VITileImage();
 // The head of a card of a list on the new tab page.
 UIImage* VICardHeadImage();
 // The tab switcher's: its ground; a tab's card and the piece of its frame that

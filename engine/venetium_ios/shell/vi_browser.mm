@@ -1924,7 +1924,9 @@ CGFloat VIStatusBarInset(UIView* view) {
 // Whether the site of |url| is one of those with a tile.
 - (BOOL)hasTile:(NSString*)url {
   const GURL page(base::SysNSStringToUTF8(url));
-  for (VIPage* tile in [[VIStore sharedStore] mostVisited:kTiles]) {
+  VIStore* store = [VIStore sharedStore];
+  const NSUInteger tiles = MAX(kTiles, [store pinnedSites].count);
+  for (VIPage* tile in [store mostVisited:tiles]) {
     if (net::registry_controlled_domains::SameDomainOrHost(
             page, GURL(base::SysNSStringToUTF8(tile.url)),
             net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
@@ -2498,6 +2500,16 @@ CGFloat VIStatusBarInset(UIView* view) {
     [self makeShellForTab:tab url:url];
   }
   [self showSelected];
+}
+
+- (NSString*)addressFromText:(NSString*)text {
+  if (!LooksLikeAddress(text)) {
+    return nil;
+  }
+  const GURL url = URLForText(text);
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS()
+             ? base::SysUTF8ToNSString(url.spec())
+             : nil;
 }
 
 - (void)navigateToText:(NSString*)text {
@@ -3562,6 +3574,13 @@ CGFloat VIStatusBarInset(UIView* view) {
              [name isEqualToString:@"light"]) {
     [VIStore sharedStore].darkTheme = [name isEqualToString:@"dark"];
     [self applyTheme];
+  } else if ([name isEqualToString:@"addsite"]) {
+    [_ntp askForSite:nil];
+  } else if ([name hasPrefix:@"pin:"]) {
+    [_ntp pinText:[name substringFromIndex:4]];
+  } else if ([name hasPrefix:@"unpin:"]) {
+    [[VIStore sharedStore] unpinSite:[name substringFromIndex:6]];
+    [_ntp reload];
   } else if ([name hasPrefix:@"panel:"]) {
     [_ntp showPanel:[[name substringFromIndex:6] intValue]];
   } else if ([name hasPrefix:@"language:"]) {

@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium के बारे में";
 
+/* vi_new_tab_page.mm */
+"Add" = "जोड़ें";
+
 /* vi_password_ui.mm */
 "Add a password" = "पासवर्ड जोड़ें";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "साइट जोड़ें";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "पता बार सबसे नीचे";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "कैश की गई इमेज और फ़ाइलें";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "रद्द करें";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "रुका हुआ";
 
+/* vi_new_tab_page.mm */
+"Pin" = "पिन करें";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "पॉप-अप ब्लॉक किया गया";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "सर्वर ने डाउनलोड करने से मना कर दिया";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "जिन साइटों को आप सबसे ज़्यादा खोलते हैं, वे यहाँ दिखेंगी। खुद कोई साइट जोड़ने के लिए + पर टैप करें।";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "सिस्टम की भाषा, अगर वह Venetium में उपलब्ध हो.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "इस फ़ाइल में कोई पासवर्ड नहीं है";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "यह वेब पता नहीं है।";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ऐसा गलत कॉन्फ़िगरेशन की वजह से या किसी हमलावर के आपके कनेक्शन में दखल देने की वजह से हो सकता है.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "ये तरीके आज़माएं:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "अनपिन करें";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "अपडेट करें";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "वर्शन";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "वेब पता";
 
 /* vi_update_ui.mm */

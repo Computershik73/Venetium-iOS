@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "حول Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "إضافة";
+
 /* vi_password_ui.mm */
 "Add a password" = "إضافة كلمة مرور";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "إضافة موقع";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "شريط العناوين في الأسفل";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "الصور والملفات المخزّنة مؤقتًا";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "إلغاء";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "متوقف مؤقتًا";
 
+/* vi_new_tab_page.mm */
+"Pin" = "تثبيت";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "تم حظر نافذة منبثقة";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "رفض الخادم التنزيل";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "ستظهر هنا المواقع التي تزورها كثيرًا. اضغط على + لإضافة موقع بنفسك.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "لغة النظام، إذا كانت متوفرة في Venetium.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "لا يحتوي هذا الملف على أي كلمات مرور";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "هذا ليس عنوان ويب.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "قد يكون السبب إعدادًا خاطئًا أو مهاجمًا يعترض اتصالك.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "جرّب ما يلي:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "إلغاء التثبيت";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "تحديث";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "الإصدار";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "عنوان الويب";
 
 /* vi_update_ui.mm */

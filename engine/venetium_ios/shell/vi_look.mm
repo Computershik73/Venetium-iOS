@@ -315,18 +315,16 @@ UIImage* VIButtonImage(BOOL wanted, BOOL pressed) {
       });
 }
 
-UIImage* VITileImage(BOOL empty) {
+UIImage* VITileImage() {
   // (It stretches in both ways: the gradient is that of a tile 60 points high
   // or higher, its middle one line of it.)
-  return Drawn(empty ? @"no tile" : @"tile", CGSizeMake(3, 60),
+  return Drawn(@"tile", CGSizeMake(3, 60),
                UIEdgeInsetsMake(30, 1, 29, 1),
                ^(CGContextRef context, VIPalette* palette) {
                  const CGFloat line = VIHairline();
                  const CGRect all = CGRectMake(0, 0, 3, 60);
                  FillGradient(context, all, palette.tile, palette.tileBottom);
-                 UIColor* edge =
-                     empty ? [palette.tileEdge colorWithAlphaComponent:0.55]
-                           : palette.tileEdge;
+                 UIColor* edge = palette.tileEdge;
                  Fill(edge, CGRectMake(0, 0, 3, line));
                  Fill(edge, CGRectMake(0, 60 - line, 3, line));
                  Fill(edge, CGRectMake(0, line, line, 60 - 2 * line));

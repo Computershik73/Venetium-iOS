@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Giới thiệu về Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Thêm";
+
 /* vi_password_ui.mm */
 "Add a password" = "Thêm mật khẩu";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Thêm trang web";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Thanh địa chỉ ở dưới cùng";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Tệp và hình ảnh được lưu trong bộ nhớ đệm";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Hủy";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Đã tạm dừng";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Ghim";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Đã chặn cửa sổ bật lên";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Máy chủ đã từ chối yêu cầu tải xuống";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Các trang web bạn truy cập nhiều nhất sẽ xuất hiện ở đây. Chạm vào + để tự thêm trang web.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Ngôn ngữ của hệ thống, nếu Venetium có hỗ trợ.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Tệp này không có mật khẩu nào";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Đây không phải là địa chỉ web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Điều này có thể do cấu hình sai hoặc do kẻ tấn công đang chặn kết nối của bạn.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Hãy thử:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Bỏ ghim";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Cập nhật";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Phiên bản";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Địa chỉ web";
 
 /* vi_update_ui.mm */

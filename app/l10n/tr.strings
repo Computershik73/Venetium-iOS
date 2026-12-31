@@ -57,8 +57,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "Venetium hakkında";
 
+/* vi_new_tab_page.mm */
+"Add" = "Ekle";
+
 /* vi_password_ui.mm */
 "Add a password" = "Şifre ekle";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Site ekle";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Adres çubuğu altta";
@@ -138,7 +144,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Önbelleğe alınan resimler ve dosyalar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "İptal";
 
 /* vi_downloads.mm */
@@ -501,6 +507,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Duraklatıldı";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Sabitle";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Pop-up engellendi";
 
@@ -663,6 +672,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Sunucu indirmeyi reddetti";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "En çok ziyaret ettiğiniz siteler burada görünür. Kendiniz site eklemek için + simgesine dokunun.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Venetium'da varsa sistemin dili.";
 
@@ -674,6 +686,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Bu dosyada şifre yok";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "Bu bir web adresi değil.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Buna yanlış bir yapılandırma veya bağlantınıza müdahale eden bir saldırgan neden olabilir.";
@@ -741,6 +756,9 @@
 /* vi_error_page.mm */
 "Try:" = "Şunları deneyin:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Sabitlemeyi kaldır";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Güncelle";
 
@@ -807,7 +825,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Sürüm";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Web adresi";
 
 /* vi_update_ui.mm */

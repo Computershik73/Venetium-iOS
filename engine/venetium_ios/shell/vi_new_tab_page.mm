@@ -55,7 +55,6 @@ struct Tiles {
     return CGRectMake(margin + (i % columns) * across,
                       top + (i / columns) * down, tile_width, down);
   }
-  CGFloat Bottom() const { return top + rows * down; }
 
   int columns;
   int rows;
@@ -95,10 +94,12 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
 // --- A tile -----------------------------------------------------------------
 
 // A site: the picture of its page, or its icon in large, or its letter, on a
-// box; under it its icon and its name. Without a site it is an empty box.
+// box; under it its icon and its name. Without a site it is the one that adds
+// one.
 @interface VITile : UIButton
 @property(nonatomic, strong) VIPage* page;
 @property(nonatomic, assign) CGFloat faceHeight;
+- (instancetype)initWithPage:(VIPage*)page pinned:(BOOL)pinned wide:(BOOL)wide;
 @end
 
 @implementation VITile {
@@ -107,16 +108,26 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
   UILabel* _letter;
   UIImageView* _icon;
   UILabel* _name;
+  UIImageView* _pin;
 }
 
-- (instancetype)initWithPage:(VIPage*)page wide:(BOOL)wide {
+- (instancetype)initWithPage:(VIPage*)page pinned:(BOOL)pinned wide:(BOOL)wide {
   if ((self = [super initWithFrame:CGRectZero])) {
     _page = page;
     VIPalette* palette = [VIPalette current];
-    _face = [[UIImageView alloc] initWithImage:VITileImage(page == nil)];
+    _face = [[UIImageView alloc] initWithImage:VITileImage()];
     [self addSubview:_face];
+    _name =
+        Label(wide ? 14 : 13, palette.dark ? palette.text : VIRGB(0x555555));
+    [self addSubview:_name];
     if (!page) {
-      self.userInteractionEnabled = NO;
+      _picture = [[UIImageView alloc]
+          initWithImage:VIIconImage(VIIconPlus, wide ? 34 : 26,
+                                    palette.fieldIcon)];
+      _picture.contentMode = UIViewContentModeCenter;
+      [self addSubview:_picture];
+      _name.text = L(@"Add a site");
+      self.accessibilityLabel = _name.text;
       return self;
     }
     VISiteIcons* icons = [VISiteIcons sharedIcons];
@@ -148,11 +159,17 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
     _icon = [[UIImageView alloc] initWithImage:[icons iconOf:page.url
                                                         size:kIcon]];
     [self addSubview:_icon];
-    _name =
-        Label(wide ? 14 : 13, palette.dark ? palette.text : VIRGB(0x555555));
     _name.text = [page displayTitle];
-    [self addSubview:_name];
     self.accessibilityLabel = _name.text;
+    if (pinned) {
+      // (On a disc: the picture under it may be of any colour.)
+      _pin = [[UIImageView alloc]
+          initWithImage:VIIconImage(VIIconPin, 12, palette.icon)];
+      _pin.contentMode = UIViewContentModeCenter;
+      _pin.backgroundColor = [palette.page colorWithAlphaComponent:0.85];
+      _pin.layer.cornerRadius = 10;
+      [self addSubview:_pin];
+    }
   }
   return self;
 }
@@ -170,12 +187,14 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
   _picture.frame = CGRectInset(_face.frame, line, line);
   _letter.frame = _face.frame;
   // (The icon and the name together in the middle.)
-  const CGFloat most = width - kIcon - 5;
+  const CGFloat icon = _icon ? kIcon + 5 : 0;
+  const CGFloat most = width - icon;
   const CGFloat text = MIN(most, WidthOf(_name.text, _name.font));
-  const CGFloat left = floor((width - text - kIcon - 5) / 2);
+  const CGFloat left = floor((width - text - icon) / 2);
   const CGFloat y = _faceHeight + 8;
   _icon.frame = CGRectMake(left, y + 1, kIcon, kIcon);
-  _name.frame = CGRectMake(left + kIcon + 5, y, text, 18);
+  _name.frame = CGRectMake(left + icon, y, text, 18);
+  _pin.frame = CGRectMake(width - 24, 4, 20, 20);
 }
 
 @end
@@ -225,7 +244,13 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
 
 // --- The page ---------------------------------------------------------------
 
-@interface VINewTabPage () <UITableViewDataSource, UITableViewDelegate>
+// (UIAlertView is on every iOS from 5 on; what took its place is iOS 8's.)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+@interface VINewTabPage () <UITableViewDataSource,
+                            UITableViewDelegate,
+                            UIAlertViewDelegate>
 @end
 
 @implementation VINewTabPage {
@@ -234,6 +259,8 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
 
   UIScrollView* _most;
   NSMutableArray* _tiles;
+  // What the page is for, as long as it has no site to show.
+  UILabel* _hint;
   UILabel* _closedTitle;
   UIImageView* _closedBox;
   NSMutableArray* _closed;
@@ -402,13 +429,20 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
   [_closed removeAllObjects];
   const BOOL wide = IsWide(width);
   const Tiles tiles(width);
-  const int count = tiles.columns * tiles.rows;
-  NSArray* pages = [[VIStore sharedStore] mostVisited:count];
+  // As many as the screen has places for, or more if the user put more there;
+  // and after them the one that adds a site.
+  VIStore* store = [VIStore sharedStore];
+  const NSUInteger pinned = [store pinnedSites].count;
+  const NSUInteger places = tiles.columns * tiles.rows;
+  NSArray* pages = [store mostVisited:MAX(places, pinned)];
+  const int count = static_cast<int>(pages.count) + 1;
   NSMutableArray* urls = [NSMutableArray array];
   for (int i = 0; i < count; ++i) {
-    VIPage* page =
-        i < static_cast<int>(pages.count) ? [pages objectAtIndex:i] : nil;
-    VITile* tile = [[VITile alloc] initWithPage:page wide:wide];
+    VIPage* page = i < count - 1 ? [pages objectAtIndex:i] : nil;
+    VITile* tile =
+        [[VITile alloc] initWithPage:page
+                              pinned:static_cast<NSUInteger>(i) < pinned
+                                wide:wide];
     tile.faceHeight = tiles.tile_height;
     tile.frame = tiles.At(i);
     if (page) {
@@ -419,12 +453,38 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
       [tile addGestureRecognizer:[[UILongPressGestureRecognizer alloc]
                                      initWithTarget:self
                                              action:@selector(tileHeld:)]];
+    } else {
+      [tile addTarget:self
+                    action:@selector(addTapped)
+          forControlEvents:UIControlEventTouchUpInside];
     }
     [_most addSubview:tile];
     [_tiles addObject:tile];
   }
 
-  NSArray* closed = [[VIStore sharedStore] recentlyClosed];
+  const int rows = (count + tiles.columns - 1) / tiles.columns;
+  CGFloat y = tiles.top + rows * tiles.down;
+  if (!_hint) {
+    _hint = Label(15, palette.secondaryText);
+    _hint.numberOfLines = 0;
+    _hint.textAlignment = NSTextAlignmentCenter;
+    [_most addSubview:_hint];
+  }
+  _hint.hidden = pages.count > 0;
+  if (!pages.count) {
+    _hint.textColor = palette.secondaryText;
+    _hint.text = L(@"The sites you visit most will appear here. Tap + to add "
+                   @"one yourself.");
+    const CGFloat room = MIN(width - 2 * tiles.margin, 420);
+    const CGFloat height =
+        ceil([_hint.text sizeWithFont:_hint.font
+                    constrainedToSize:CGSizeMake(room, 400)]
+                 .height);
+    _hint.frame = CGRectMake(floor((width - room) / 2), y + 4, room, height);
+    y += height + 24;
+  }
+
+  NSArray* closed = [store recentlyClosed];
   if (!_closedTitle) {
     _closedTitle = Label(15, palette.secondaryText);
     _closedTitle.font = [UIFont boldSystemFontOfSize:15];
@@ -434,9 +494,9 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
   }
   _closedTitle.text = L(@"Recently closed");
   _closedTitle.textColor = palette.secondaryText;
-  _closedBox.image = VITileImage(NO);
+  _closedBox.image = VITileImage();
   _closedTitle.hidden = _closedBox.hidden = !closed.count;
-  CGFloat y = tiles.Bottom() + (wide ? 0 : 6);
+  y += wide ? 0 : 6;
   if (closed.count) {
     _closedTitle.frame =
         CGRectMake(tiles.margin, y, width - 2 * tiles.margin, 20);
@@ -490,21 +550,78 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
   }
   VITile* tile = static_cast<VITile*>(press.view);
   NSString* url = tile.page.url;
+  NSString* name = tile.page.title;
+  const BOOL pinned = [[VIStore sharedStore] isPinned:url];
   VIBrowserController* browser = _browser;
   __weak VINewTabPage* weakSelf = self;
   [browser
       showContextMenuAt:[press locationInView:tile]
                  ofView:tile
                   title:HostOf(url)
-               commands:@[ L(@"Open in new tab"), L(@"Delete") ]
+               commands:@[
+                 L(@"Open in new tab"), pinned ? L(@"Unpin") : L(@"Pin"),
+                 L(@"Delete")
+               ]
                  chosen:^(NSUInteger index) {
+                   VIStore* store = [VIStore sharedStore];
                    if (index == 0) {
                      [browser openInNewTab:GURL(base::SysNSStringToUTF8(url))];
-                   } else {
-                     [[VIStore sharedStore] hideFromMostVisited:url];
-                     [weakSelf reload];
+                     return;
                    }
+                   if (index == 1 && !pinned) {
+                     [store pinSite:url title:name];
+                   } else {
+                     [store unpinSite:url];
+                   }
+                   if (index == 2) {
+                     [store hideFromMostVisited:url];
+                   }
+                   [weakSelf reload];
                  }];
+}
+
+// --- A site added by its address --------------------------------------------
+
+- (void)addTapped {
+  [self askForSite:nil];
+}
+
+// |wrong| is what was typed before, if that was no address.
+- (void)askForSite:(NSString*)wrong {
+  UIAlertView* alert = [[UIAlertView alloc]
+          initWithTitle:L(@"Add a site")
+                message:wrong ? L(@"This is not a web address.") : nil
+               delegate:self
+      cancelButtonTitle:L(@"Cancel")
+      otherButtonTitles:L(@"Add"), nil];
+  alert.alertViewStyle = UIAlertViewStylePlainTextInput;
+  UITextField* field = [alert textFieldAtIndex:0];
+  field.placeholder = L(@"Web address");
+  field.text = wrong;
+  field.keyboardType = UIKeyboardTypeURL;
+  field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+  field.autocorrectionType = UITextAutocorrectionTypeNo;
+  [alert show];
+}
+
+- (void)alertView:(UIAlertView*)alert
+    didDismissWithButtonIndex:(NSInteger)button {
+  if (button != alert.cancelButtonIndex) {
+    [self pinText:[alert textFieldAtIndex:0].text];
+  }
+}
+
+- (void)pinText:(NSString*)text {
+  if (!text.length) {
+    return;
+  }
+  NSString* url = [_browser addressFromText:text];
+  if (!url) {
+    [self askForSite:text];
+    return;
+  }
+  [[VIStore sharedStore] pinSite:url title:nil];
+  [self reload];
 }
 
 // --- The bookmarks and the history ------------------------------------------
@@ -663,3 +780,5 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
 }
 
 @end
+
+#pragma clang diagnostic pop

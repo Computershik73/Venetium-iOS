@@ -114,6 +114,13 @@ void Draw(VIIcon icon) {
       [fills
           addObject:[UIBezierPath bezierPathWithRect:CGRectMake(3, 10, 18, 4)]];
       break;
+    case VIIconPin:
+      for (CGRect part : {CGRectMake(7, 2, 10, 3), CGRectMake(9, 5, 6, 6),
+                          CGRectMake(5.5, 11, 13, 3),
+                          CGRectMake(11, 14, 2, 8)}) {
+        [fills addObject:[UIBezierPath bezierPathWithRect:part]];
+      }
+      break;
     case VIIconMenu:
       for (CGFloat y : {4.0, 10.5, 17.0}) {
         [fills addObject:[UIBezierPath

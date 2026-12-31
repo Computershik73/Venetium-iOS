@@ -58,8 +58,14 @@
 /* vi_browser_menu.mm, vi_settings.mm */
 "About Venetium" = "O Venetium";
 
+/* vi_new_tab_page.mm */
+"Add" = "Dodaj";
+
 /* vi_password_ui.mm */
 "Add a password" = "Dodaj hasło";
+
+/* vi_new_tab_page.mm */
+"Add a site" = "Dodaj witrynę";
 
 /* vi_settings.mm */
 "Address bar at the bottom" = "Pasek adresu na dole";
@@ -139,7 +145,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Obrazy i pliki w pamięci podręcznej";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Anuluj";
 
 /* vi_downloads.mm */
@@ -502,6 +508,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Wstrzymane";
 
+/* vi_new_tab_page.mm */
+"Pin" = "Przypnij";
+
 /* vi_site_settings.mm */
 "Pop-up blocked" = "Zablokowano wyskakujące okienko";
 
@@ -664,6 +673,9 @@
 /* vi_downloads.mm */
 "The server refused the download" = "Serwer odmówił pobrania";
 
+/* vi_new_tab_page.mm */
+"The sites you visit most will appear here. Tap + to add one yourself." = "Tutaj pojawią się najczęściej odwiedzane witryny. Stuknij +, aby dodać witrynę samodzielnie.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Język systemu, jeśli Venetium go obsługuje.";
 
@@ -675,6 +687,9 @@
 
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Ten plik nie zawiera haseł";
+
+/* vi_new_tab_page.mm */
+"This is not a web address." = "To nie jest adres internetowy.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Może to być spowodowane błędną konfiguracją lub przechwytywaniem połączenia przez osobę atakującą.";
@@ -742,6 +757,9 @@
 /* vi_error_page.mm */
 "Try:" = "Spróbuj:";
 
+/* vi_new_tab_page.mm */
+"Unpin" = "Odepnij";
+
 /* vi_password_ui.mm, vi_update_ui.mm */
 "Update" = "Aktualizuj";
 
@@ -808,7 +826,7 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Wersja";
 
-/* vi_settings.mm */
+/* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Adres internetowy";
 
 /* vi_update_ui.mm */
