@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Oldinga";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Butun ekran";
+
 /* vi_browser.mm */
 "Go to address" = "Manzilga o‘tish";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Til";
+
+/* vi_browser.mm */
+"Leave full screen" = "Butun ekrandan chiqish";
 
 /* vi_browser.mm */
 "Link copied" = "Havoladan nusxa olindi";

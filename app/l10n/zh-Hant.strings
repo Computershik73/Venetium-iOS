@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "下一頁";
 
+/* vi_browser_menu.mm */
+"Full screen" = "全螢幕";
+
 /* vi_browser.mm */
 "Go to address" = "前往這個網址";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "語言";
+
+/* vi_browser.mm */
+"Leave full screen" = "結束全螢幕";
 
 /* vi_browser.mm */
 "Link copied" = "已複製連結";

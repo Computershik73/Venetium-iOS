@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "進む";
 
+/* vi_browser_menu.mm */
+"Full screen" = "全画面表示";
+
 /* vi_browser.mm */
 "Go to address" = "このアドレスに移動";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "言語";
+
+/* vi_browser.mm */
+"Leave full screen" = "全画面表示を終了";
 
 /* vi_browser.mm */
 "Link copied" = "リンクをコピーしました";

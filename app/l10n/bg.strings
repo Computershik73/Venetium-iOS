@@ -325,6 +325,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Напред";
 
+/* vi_browser_menu.mm */
+"Full screen" = "На цял екран";
+
 /* vi_browser.mm */
 "Go to address" = "Към адреса";
 
@@ -372,6 +375,9 @@
 
 /* vi_settings.mm */
 "Language" = "Език";
+
+/* vi_browser.mm */
+"Leave full screen" = "Изход от цял екран";
 
 /* vi_browser.mm */
 "Link copied" = "Връзката е копирана";

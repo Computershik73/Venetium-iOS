@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "للأمام";
 
+/* vi_browser_menu.mm */
+"Full screen" = "ملء الشاشة";
+
 /* vi_browser.mm */
 "Go to address" = "الانتقال إلى العنوان";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "اللغة";
+
+/* vi_browser.mm */
+"Leave full screen" = "إنهاء ملء الشاشة";
 
 /* vi_browser.mm */
 "Link copied" = "تم نسخ الرابط";

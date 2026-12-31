@@ -114,6 +114,18 @@ void Draw(VIIcon icon) {
       [fills
           addObject:[UIBezierPath bezierPathWithRect:CGRectMake(3, 10, 18, 4)]];
       break;
+    case VIIconLeaveFullscreen: {
+      // (Four corners, each turned to the middle.)
+      const CGPoint corners[][3] = {{{9, 3}, {9, 9}, {3, 9}},
+                                    {{15, 3}, {15, 9}, {21, 9}},
+                                    {{9, 21}, {9, 15}, {3, 15}},
+                                    {{15, 21}, {15, 15}, {21, 15}}};
+      for (const auto& corner : corners) {
+        CGPoint line[] = {corner[0], corner[1], corner[2]};
+        [strokes addObject:Wide(Polyline(line, 3), 2.6)];
+      }
+      break;
+    }
     case VIIconPin:
       for (CGRect part : {CGRectMake(7, 2, 10, 3), CGRectMake(9, 5, 6, 6),
                           CGRectMake(5.5, 11, 13, 3),

@@ -325,6 +325,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Vooruit";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Volledig scherm";
+
 /* vi_browser.mm */
 "Go to address" = "Naar adres gaan";
 
@@ -372,6 +375,9 @@
 
 /* vi_settings.mm */
 "Language" = "Taal";
+
+/* vi_browser.mm */
+"Leave full screen" = "Volledig scherm verlaten";
 
 /* vi_browser.mm */
 "Link copied" = "Link gekopieerd";

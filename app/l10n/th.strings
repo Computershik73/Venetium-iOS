@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "ไปข้างหน้า";
 
+/* vi_browser_menu.mm */
+"Full screen" = "เต็มหน้าจอ";
+
 /* vi_browser.mm */
 "Go to address" = "ไปยังที่อยู่";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "ภาษา";
+
+/* vi_browser.mm */
+"Leave full screen" = "ออกจากโหมดเต็มหน้าจอ";
 
 /* vi_browser.mm */
 "Link copied" = "คัดลอกลิงก์แล้ว";

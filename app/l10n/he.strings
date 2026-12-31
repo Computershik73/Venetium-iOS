@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "קדימה";
 
+/* vi_browser_menu.mm */
+"Full screen" = "מסך מלא";
+
 /* vi_browser.mm */
 "Go to address" = "מעבר לכתובת";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "שפה";
+
+/* vi_browser.mm */
+"Leave full screen" = "יציאה ממסך מלא";
 
 /* vi_browser.mm */
 "Link copied" = "הקישור הועתק";

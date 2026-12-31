@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Avançar";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Tela cheia";
+
 /* vi_browser.mm */
 "Go to address" = "Ir para o endereço";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Idioma";
+
+/* vi_browser.mm */
+"Leave full screen" = "Sair da tela cheia";
 
 /* vi_browser.mm */
 "Link copied" = "Link copiado";

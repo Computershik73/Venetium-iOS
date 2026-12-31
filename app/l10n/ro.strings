@@ -325,6 +325,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Înainte";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Ecran complet";
+
 /* vi_browser.mm */
 "Go to address" = "Accesează adresa";
 
@@ -372,6 +375,9 @@
 
 /* vi_settings.mm */
 "Language" = "Limbă";
+
+/* vi_browser.mm */
+"Leave full screen" = "Ieșiți din ecranul complet";
 
 /* vi_browser.mm */
 "Link copied" = "Link copiat";

@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Tiến";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Toàn màn hình";
+
 /* vi_browser.mm */
 "Go to address" = "Đi tới địa chỉ";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Ngôn ngữ";
+
+/* vi_browser.mm */
+"Leave full screen" = "Thoát toàn màn hình";
 
 /* vi_browser.mm */
 "Link copied" = "Đã sao chép đường liên kết";

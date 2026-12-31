@@ -860,6 +860,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   BOOL _editing;
   BOOL _finding;
   BOOL _fullscreen;
+  // It is so for the user, not (or not only) for the page: see setPageAlone:.
+  BOOL _alone;
+  UIButton* _leaveAlone;
   // Fullscreen: whether the view was kept out from under the status bar
   // when the bar was hidden (its strip is then the view's to take, and
   // to give back).
@@ -1323,6 +1326,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     noticeBottom = MIN(noticeBottom, height - kVIToolbarHeight);
   }
   [self layoutInfoBar];
+  [self layoutLeaveAlone];
   VIInfoBar* bar = [_infoBars lastObject];
   if (bar && !bar.hidden) {
     noticeBottom = MIN(noticeBottom, CGRectGetMinY(bar.frame));
@@ -1371,12 +1375,15 @@ CGFloat VIStatusBarInset(UIView* view) {
   const CGSize size = self.view.bounds.size;
   const CGFloat height = [bar heightForWidth:size.width];
   CGFloat end = size.height - _keyboardHeight;
-  if ([VIStore sharedStore].toolbarAtBottom) {
+  if ([VIStore sharedStore].toolbarAtBottom && !_fullscreen) {
     end = MIN(end, size.height - kVIToolbarHeight * _toolbarShown);
   }
   // (A phone on its side has no room for it beside the keyboard.)
   const BOOL room = !_keyboardHeight || end - height > size.height * 0.3;
-  const BOOL shown = room && !_fullscreen && !_editing && !_finding;
+  // (A question of a page's is asked there too, unless the page itself has the
+  // whole screen.)
+  const BOOL covered = _fullscreen && (!_alone || _leaveAlone.hidden);
+  const BOOL shown = room && !covered && !_editing && !_finding;
   for (VIInfoBar* one in _infoBars) {
     one.hidden = !shown || one != bar;
   }
@@ -2195,6 +2202,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   _ntp.hidden = !tab.ntp;
   if (tab.ntp) {
+    [self setPageAlone:NO];
     [_ntp reload];
     [_content bringSubviewToFront:_ntp];
   } else {
@@ -2233,6 +2241,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (!tab) {
     return;
   }
+  [self setPageAlone:NO];
   [self cancelEditing];
   [self hideTabSwitcher];
   if (tab != _selected) {
@@ -2307,6 +2316,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   last = now;
   LOG(WARNING) << "vi: no addresses are left for the page: it is closed"
                << (again ? ", for the second time in a minute" : "");
+  [self setPageAlone:NO];
   if (_fullscreen) {
     tab.shell->web_contents()->ExitFullscreen(true);
     [self showFullscreen:NO];
@@ -3481,6 +3491,10 @@ CGFloat VIStatusBarInset(UIView* view) {
     @"log" : @"showLog",
     @"downloads" : @"showDownloads",
   };
+  if ([name isEqualToString:@"alone"]) {
+    [self setPageAlone:!_alone];
+    return;
+  }
   if ([name isEqualToString:@"close"]) {
     [self closeTab:_selected];
   } else if ([name hasPrefix:@"type:"]) {
@@ -3629,7 +3643,16 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   [self stopWaitingForLock];
-  if (_fullscreen == fullscreen) {
+  if (_fullscreen == fullscreen && !_alone) {
+    return;
+  }
+  if (_alone) {
+    // (It has the screen already, and keeps it afterwards. While a page shows
+    // something of its own there, that has its own way back.)
+    _leaveAlone.hidden = fullscreen;
+    if (!fullscreen && _turnedForLock) {
+      [self lockOrientations:0 forShell:_lockShell];
+    }
     return;
   }
   // On a phone held upright a player locks the interface to its video's way as
@@ -3666,6 +3689,60 @@ CGFloat VIStatusBarInset(UIView* view) {
                                        selector:@selector(goFullscreenWithoutLock)
                                          object:nil];
   }
+}
+
+- (void)setPageAlone:(BOOL)alone {
+  if (alone == _alone ||
+      (alone && (_fullscreen || !_selected.shell || _selected.ntp))) {
+    return;
+  }
+  [self cancelEditing];
+  [self hideFindBar];
+  [self stopWaitingForLock];
+  _alone = alone;
+  if (!alone) {
+    if (_leaveAlone.hidden && _selected.shell) {
+      // (A page that shows something of its own on the screen is told.)
+      _selected.shell->web_contents()->ExitFullscreen(true);
+    }
+    [_leaveAlone removeFromSuperview];
+    _leaveAlone = nil;
+    [self showFullscreen:NO];
+    return;
+  }
+  [self showFullscreen:YES];
+  _leaveAlone = [UIButton buttonWithType:UIButtonTypeCustom];
+  [_leaveAlone setImage:VIIconImage(VIIconLeaveFullscreen, 20,
+                                    [UIColor whiteColor])
+               forState:UIControlStateNormal];
+  _leaveAlone.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6];
+  _leaveAlone.layer.cornerRadius = 22;
+  _leaveAlone.accessibilityLabel = L(@"Leave full screen");
+  [_leaveAlone addTarget:self
+                  action:@selector(leaveAloneTapped)
+        forControlEvents:UIControlEventTouchUpInside];
+  [self.view addSubview:_leaveAlone];
+  [self layoutLeaveAlone];
+  // (Seen at first, then hardly in the way of the page.)
+  [UIView animateWithDuration:0.6
+                        delay:3
+                      options:UIViewAnimationOptionAllowUserInteraction
+                   animations:^{
+                     self->_leaveAlone.alpha = 0.35;
+                   }
+                   completion:nil];
+}
+
+- (void)leaveAloneTapped {
+  [self setPageAlone:NO];
+}
+
+// In the lower corner, over the keyboard if there is one.
+- (void)layoutLeaveAlone {
+  const CGSize size = self.view.bounds.size;
+  _leaveAlone.frame = CGRectMake(size.width - 44 - 10,
+                                 size.height - _keyboardHeight - 44 - 10, 44,
+                                 44);
 }
 
 // The window with the page alone on the whole screen, or back as it was.

@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "आगे जाएं";
 
+/* vi_browser_menu.mm */
+"Full screen" = "पूर्ण स्क्रीन";
+
 /* vi_browser.mm */
 "Go to address" = "पते पर जाएं";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "भाषा";
+
+/* vi_browser.mm */
+"Leave full screen" = "पूर्ण स्क्रीन से बाहर निकलें";
 
 /* vi_browser.mm */
 "Link copied" = "लिंक कॉपी किया गया";

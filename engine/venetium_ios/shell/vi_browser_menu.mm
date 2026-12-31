@@ -296,6 +296,7 @@ void ShowCard(UIView* card) {
   }
   const Item others[] = {
       {L(@"Find in page"), @selector(find), page, -1},
+      {L(@"Full screen"), @selector(fullScreen), page, -1},
       {L(@"Desktop site"), @selector(desktop), page,
        [_browser isDesktopSite] ? 1 : 0},
       {L(@"Block ads"), @selector(adBlock), page,
@@ -463,6 +464,13 @@ void ShowCard(UIView* card) {
   VIBrowserController* browser = _browser;
   [self dismissThen:^{
     [browser showFindBar];
+  }];
+}
+
+- (void)fullScreen {
+  VIBrowserController* browser = _browser;
+  [self dismissThen:^{
+    [browser setPageAlone:YES];
   }];
 }
 

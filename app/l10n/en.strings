@@ -331,6 +331,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Forward";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Full screen";
+
 /* vi_browser.mm */
 "Go to address" = "Go to address";
 
@@ -378,6 +381,9 @@
 
 /* vi_settings.mm */
 "Language" = "Language";
+
+/* vi_browser.mm */
+"Leave full screen" = "Leave full screen";
 
 /* vi_browser.mm */
 "Link copied" = "Link copied";

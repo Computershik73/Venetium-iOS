@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Maju";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Layar penuh";
+
 /* vi_browser.mm */
 "Go to address" = "Buka alamat";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Bahasa";
+
+/* vi_browser.mm */
+"Leave full screen" = "Keluar dari layar penuh";
 
 /* vi_browser.mm */
 "Link copied" = "Link disalin";

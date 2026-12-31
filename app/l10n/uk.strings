@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Вперед";
 
+/* vi_browser_menu.mm */
+"Full screen" = "На весь екран";
+
 /* vi_browser.mm */
 "Go to address" = "Перейти за адресою";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Мова";
+
+/* vi_browser.mm */
+"Leave full screen" = "Вийти з повноекранного режиму";
 
 /* vi_browser.mm */
 "Link copied" = "Посилання скопійовано";

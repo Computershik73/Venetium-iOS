@@ -325,6 +325,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "Εμπρός";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Πλήρης οθόνη";
+
 /* vi_browser.mm */
 "Go to address" = "Μετάβαση στη διεύθυνση";
 
@@ -372,6 +375,9 @@
 
 /* vi_settings.mm */
 "Language" = "Γλώσσα";
+
+/* vi_browser.mm */
+"Leave full screen" = "Έξοδος από πλήρη οθόνη";
 
 /* vi_browser.mm */
 "Link copied" = "Ο σύνδεσμος αντιγράφηκε";

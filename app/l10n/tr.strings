@@ -324,6 +324,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Forward" = "İleri";
 
+/* vi_browser_menu.mm */
+"Full screen" = "Tam ekran";
+
 /* vi_browser.mm */
 "Go to address" = "Adrese git";
 
@@ -371,6 +374,9 @@
 
 /* vi_settings.mm */
 "Language" = "Dil";
+
+/* vi_browser.mm */
+"Leave full screen" = "Tam ekrandan çık";
 
 /* vi_browser.mm */
 "Link copied" = "Bağlantı kopyalandı";

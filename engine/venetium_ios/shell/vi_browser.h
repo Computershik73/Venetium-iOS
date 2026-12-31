@@ -80,6 +80,10 @@ class Shell;
 - (void)attachContentsOfShell:(content::Shell*)shell;
 - (void)updateShell:(content::Shell*)shell;
 - (void)setFullscreen:(BOOL)fullscreen forShell:(content::Shell*)shell;
+// The page alone on the whole screen because the user wants it so (the menu's
+// "Full screen"), whichever pages follow in the tab, until they leave it by the
+// button that is over the page meanwhile.
+- (void)setPageAlone:(BOOL)alone;
 // Its page has the camera or the microphone, or has neither any more.
 - (void)setCapturing:(BOOL)capturing forShell:(content::Shell*)shell;
 // A fullscreen page's lock of the interface's orientation (a video's, or
