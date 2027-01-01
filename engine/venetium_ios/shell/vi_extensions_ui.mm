@@ -1176,6 +1176,13 @@ void VIStartExtensions() {
   if (Extensions* engine = Engine()) {
     engine->SetInterface(interface.get());
     [[VIExtensionIcons shared] fetchPinned];
+    [[NSNotificationCenter defaultCenter]
+        addObserverForName:UIApplicationDidEnterBackgroundNotification
+                    object:nil
+                     queue:nil
+                usingBlock:^(NSNotification*) {
+                  Engine()->Save();
+                }];
   }
 }
 

@@ -1,0 +1,15 @@
+diff --git a/components/services/unzip/unzipper_impl.cc b/components/services/unzip/unzipper_impl.cc
+index 31e8abb5..574c7c19 100644
+--- a/components/services/unzip/unzipper_impl.cc
++++ b/components/services/unzip/unzipper_impl.cc
+@@ -19,6 +19,10 @@
+ #include "build/build_config.h"
+ #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+ #include "third_party/ced/src/compact_enc_det/compact_enc_det.h"
++#if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
++// (MacTypes.h has UInt32 as a long there, and C++ takes no second word for it.)
++#define Z7_DECL_Int32_AS_long
++#endif
+ #include "third_party/lzma_sdk/src/C/7zCrc.h"
+ #include "third_party/lzma_sdk/src/C/7zTypes.h"
+ #include "third_party/lzma_sdk/src/C/Alloc.h"

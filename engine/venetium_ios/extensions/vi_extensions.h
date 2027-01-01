@@ -210,6 +210,9 @@ class Extensions {
   virtual void TabMoved(content::WebContents* tab, int from, int to) = 0;
   virtual void TabClosing(content::WebContents* tab) = 0;
 
+  // What is not on the disk yet: the app goes to the background.
+  virtual void Save() = 0;
+
   // The JavaScript heap of its background worker and pages in bytes, or 0 if
   // nothing of it runs.
   virtual uint64_t Memory(const std::string& id) = 0;

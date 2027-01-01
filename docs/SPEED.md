@@ -449,6 +449,20 @@ On the PC this was done on, in `work/` (not in git, as its logs hold browsed add
 - `work/scripts/py/aheaddiag.py`, `skdiag.py`, `chipdiag.py on|off`: builds that tell what each
   GL program costs, and what the chip takes for tiles and for frames. Never for a release.
 
+## What an extension costs (2027-01-01, iPhone 6s, one run of each)
+
+| footprint, MB | none installed | uBlock Origin Lite |
+|---|---|---|
+| at the start | 32 | 42 |
+| a page of plain text | 54 | 80 |
+| theverge.com | 227 | 348 |
+| then lenta.ru | 246 | 351 |
+
+Processor for all of it: 8.3 s and 10.6 s. The blocker runs scripts of its own in every
+frame, beside the browser's own blocker, which was on both times and works in the
+network's code. So: with 512 MB the browser's own is the one to use. A single run, and the
+sites' advertisements differ: take the figures as an order of size.
+
 ## Open
 
 - pikabu.ru scrolls at 28 pictures a second on the iPhone 4 (21 before 0168). It is the

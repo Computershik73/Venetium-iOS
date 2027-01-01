@@ -70,6 +70,10 @@ class ExtensionSystemImpl : public extensions::ExtensionSystem,
   using Extension = extensions::Extension;
 
   void Loaded(std::vector<scoped_refptr<Extension>> loaded);
+  // Writes the preferences in a moment, and not in the 10 s that they wait for by
+  // themselves: iOS closes an app without a word, and one removed or turned off
+  // would be there again.
+  void SaveSoon();
   // Whether |extension| wants more than the user agreed to: it is off then.
   void CheckRights(const Extension* extension);
 
@@ -116,6 +120,7 @@ class ExtensionSystemImpl : public extensions::ExtensionSystem,
 
   const raw_ptr<content::BrowserContext> context_;
   bool started_ = false;
+  bool saving_ = false;
   scoped_refptr<value_store::ValueStoreFactory> store_factory_;
   std::unique_ptr<extensions::StateStore> state_store_;
   std::unique_ptr<extensions::StateStore> rules_store_;

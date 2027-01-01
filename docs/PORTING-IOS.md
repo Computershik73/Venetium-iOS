@@ -1306,6 +1306,36 @@ kernel runs written code anyway and never sets `CS_DEBUGGED`, not for TrollStore
 Without the JIT, on the same phone: fib(30) 166 ms for 28, a sieve 606 for 44, no
 WebAssembly; habr.com loads in 2.9 s.
 
+### Extensions
+
+Chrome's extensions are Chromium's own //extensions (0199 compiles it for iOS, 0204 to 0206
+fit it to one process and to content_shell); what Chrome has in //chrome for them is
+written anew in `engine/venetium_ios/extensions`, for its parts are tied to Chrome's
+profile and tab strip. The interface (`shell/vi_extensions_ui.mm`) and the engine know of
+each other what `vi_extensions.h` says. The args: `enable_desktop_android_extensions`
+on, `enable_extensions` and `enable_guest_view` off.
+
+- Nothing is in the toolbar. The menu has a row, and one more for each extension that is
+  pinned; a popup is a sheet on an iPhone and a popover on an iPad.
+- From the store: on the page of an extension at chromewebstore.google.com the browser
+  shows a bar of its own, asks with the rights in words, and fetches the .crx from
+  Google, whose signature it checks. The store's pages get no `chrome.*` for that.
+- From a folder, a .zip or a .crx: with the developer mode only.
+- In one process a renderer's word is no proof of anything: `chrome.*` is bound only to
+  addresses of `chrome-extension://` and to content scripts. Seen from a page
+  (`work/arm64/www/spy.html`): no `chrome.runtime`, no manifest, no worker; a file the
+  manifest calls web-accessible, as in Chrome.
+- Not on devices with 256 MB. Not there: history, bookmarks, downloads, native messaging,
+  themes, apps. `management` shows an extension the others and lets it turn one off; to
+  turn on or to uninstall is the user's.
+- The preferences are written 0.3 s after a change and when the app goes to the
+  background, not in the 10 s of Chromium's: iOS closes an app without a word. The app
+  ended 3 s after an extension was removed, and its files were gone while the
+  preferences still had it. What is without files at the start is now forgotten.
+
+Seen on an iPhone 6s (iOS 14.8): one from a folder with everything an extension has, and
+uBlock Origin Lite from the store.
+
 ## Speed and memory
 
 (What was slow, how the causes were found, what each change gave and what did not

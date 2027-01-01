@@ -14,6 +14,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/prefs/pref_service.h"
+#include "components/user_prefs/user_prefs.h"
 #include "components/value_store/value_store_factory_impl.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
@@ -96,6 +98,29 @@ std::vector<scoped_refptr<Extension>> LoadAll(
     }
   }
   return loaded;
+}
+
+// Those whose files are not there: closed between the one and the other. (A folder
+// of the user's may come back.)
+std::vector<Installed> WithoutFiles(const std::vector<Installed>& installed) {
+  std::vector<Installed> gone;
+  for (const Installed& one : installed) {
+    if (!Manifest::IsUnpackedLocation(one.location) &&
+        !base::PathExists(one.path)) {
+      gone.push_back(one);
+    }
+  }
+  return gone;
+}
+
+// The rules it gave declarativeNetRequest while it ran. (//extensions removes the
+// folder only if it is empty, and it is not.)
+void DeleteRules(content::BrowserContext* context, const std::string& id) {
+  extensions::GetExtensionFileTaskRunner()->PostTask(
+      FROM_HERE, base::GetDeletePathRecursivelyCallback(
+                     context->GetPath()
+                         .AppendASCII("DNR Extension Rules")
+                         .AppendASCII(id)));
 }
 
 // Extensions only. A theme has nothing to change here; and a hosted app would give
@@ -194,6 +219,21 @@ void ExtensionSystemImpl::Start() {
                    prefs->GetCreationFlags(info.extension_id)});
   }
   extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+      FROM_HERE, base::BindOnce(&WithoutFiles, all),
+      base::BindOnce(
+          [](base::WeakPtr<ExtensionSystemImpl> self,
+             std::vector<Installed> gone) {
+            for (const Installed& one : gone) {
+              if (self) {
+                ExtensionPrefs::Get(self->context_)
+                    ->OnExtensionUninstalled(one.id, one.location, false);
+                DeleteRules(self->context_, one.id);
+                self->SaveSoon();
+              }
+            }
+          },
+          weak_.GetWeakPtr()));
+  extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
       FROM_HERE, base::BindOnce(&LoadAll, installed, std::move(all)),
       base::BindOnce(&ExtensionSystemImpl::Loaded, weak_.GetWeakPtr()));
 }
@@ -213,6 +253,24 @@ void ExtensionSystemImpl::Loaded(
   }
   ready_.Signal();
   TellChanged();
+}
+
+void ExtensionSystemImpl::SaveSoon() {
+  if (saving_) {
+    return;
+  }
+  saving_ = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<ExtensionSystemImpl> self) {
+            if (self) {
+              self->saving_ = false;
+              user_prefs::UserPrefs::Get(self->context_)->CommitPendingWrite();
+            }
+          },
+          weak_.GetWeakPtr()),
+      base::Milliseconds(300));
 }
 
 void ExtensionSystemImpl::CheckRights(const Extension* extension) {
@@ -261,6 +319,7 @@ void ExtensionSystemImpl::PreUninstallExtension(
 void ExtensionSystemImpl::PostUninstallExtension(
     scoped_refptr<const Extension> extension,
     base::OnceClosure done) {
+  DeleteRules(context_, extension->id());
   // A folder of the user's stays; what was unpacked here goes.
   const bool unpacked = Manifest::IsUnpackedLocation(extension->location());
   const base::FilePath ours =
@@ -388,6 +447,7 @@ void ExtensionSystemImpl::OnExtensionLoaded(content::BrowserContext* context,
   if (extension->permissions_data()->HasAPIPermission("cookies")) {
     WatchCookies(context_);
   }
+  SaveSoon();
   TellChanged();
 }
 
@@ -397,12 +457,14 @@ void ExtensionSystemImpl::OnExtensionUnloaded(
     extensions::UnloadedExtensionReason reason) {
   ForgetPagesBehind();
   Menus::Get().Forget(extension->id());
+  SaveSoon();
   TellChanged();
 }
 
 void ExtensionSystemImpl::OnExtensionInstalled(content::BrowserContext* context,
                                                const Extension* extension,
                                                bool is_update) {
+  SaveSoon();
   TellChanged();
 }
 
@@ -410,6 +472,7 @@ void ExtensionSystemImpl::OnExtensionUninstalled(
     content::BrowserContext* context,
     const Extension* extension,
     extensions::UninstallReason reason) {
+  SaveSoon();
   TellChanged();
 }
 

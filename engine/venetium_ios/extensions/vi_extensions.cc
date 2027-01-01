@@ -206,6 +206,8 @@ class ExtensionsImpl : public Extensions {
     }
   }
 
+  void Save() override { prefs_->CommitPendingWrite(); }
+
   bool DeveloperMode() override {
     return prefs_->GetBoolean(kDeveloperModePref);
   }
@@ -215,6 +217,7 @@ class ExtensionsImpl : public Extensions {
       return;
     }
     prefs_->SetBoolean(kDeveloperModePref, on);
+    Save();
     extensions::SetCurrentDeveloperMode(
         extensions::util::GetBrowserContextId(context_), on);
     extensions::RendererStartupHelperFactory::GetForBrowserContext(context_)
