@@ -124,9 +124,9 @@ jailbreak keeps the system's partition from giving a program root's rights, as o
 iOS 14 with checkra1n, the browser fetches the file and you open it in Filza.)
 
 **Without a jailbreak**, with TrollStore (iOS 14.0 to 16.6.1, 16.7 RC and
-17.0), there is a [test build](https://github.com/Computershik73/Venetium-iOS/releases/tag/v150.7871.222.27-trollstore-test)
-of the 64-bit version, a `.tipa`. Nobody has tried it on a device without a
-jailbreak yet: [tell how it goes](https://github.com/Computershik73/Venetium-iOS/issues/8).
+17.0), there is a [test build](https://github.com/Computershik73/Venetium-iOS/releases/tag/v150.7871.222.29-trollstore-test)
+of the 64-bit version, a `.tipa`. It runs on an iPhone XS with iOS 16.6, which
+has a jailbreak beside it; on one without it nobody has tried it yet: [tell how it goes](https://github.com/Computershik73/Venetium-iOS/issues/8).
 
 For iOS 5 to 10 it is a `.deb` and not an `.ipa` for two reasons: an app's
 sandbox denies VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs
@@ -154,6 +154,7 @@ others are their owners' reports.
 | **iPad 2** (iPad2,2), mine | 6.1.3 | 512 MB | .20 | nine heavy sites one after another; half an hour of YouTube in 1080p with hardware H.264; YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second (.19) |
 | **iPhone 4** (iPhone3,2), mine | 7.1.2 | 512 MB | .29 | lenta.ru, vc.ru, ozon.ru and habr.com one after another (habr.com drawn after 7.5 s, loaded after 17, with .28); uBlock Origin Lite from the store, with which pages are markedly slower; the flat look; Speedometer 3.0, ten iterations, without a crash; nine heavy sites one after another (.20); habr.com scrolls at some 50 pictures a second, also right after a restart of the phone (.19); hardware H.264 of 360 and 720 lines; downloads, passwords and an update of itself |
 | **iPad 1** (iPad1,1), mine | 5.1.1 | 256 MB | an early one | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
+| iPhone XS (iPhone11,2) | 16.6, TrollStore | 4 GB | .29, 64 bits | starts, and sites open; .27 closed at its start and with every site, as on any A12 and later |
 | iPhone 6 | 12.5.8 | 1 GB | .28, 64 bits | runs; .26 and .27 closed at their start on iOS 12 |
 | iPad 4 (iPad3,4) | 10.3.3, h3lix | 1 GB | .25 | claude.ai and the new tab page work, pages are sharp; up to .24 the browser closed on iOS 10 within a second |
 | iPhone 5 | 8 | 1 GB | before .27 | its owner says: it runs with the JIT, but sites' own fonts had only some of their letters and some sites closed the browser: .27 is to mend it, not confirmed yet |
@@ -163,8 +164,8 @@ others are their owners' reports.
 | iPad 2 | not told | 512 MB | not told | the `.deb`: videos play without a crash |
 | iPad mini (iPad2,5) | 8.4.1 and 9.3.5 | 512 MB | .1 | two owners: it closed when the keyboard came (mended in .10) |
 
-Not tried by anybody yet, as far as is known: iOS 11 and 13, iOS 15 and later,
-phones with a notch, any 64-bit chip but the A8 and A9.
+Not tried by anybody yet, as far as is known: iOS 11, 13, 15, 17 and later,
+any 64-bit chip but the A8, A9 and A12.
 
 ## Known problems
 
