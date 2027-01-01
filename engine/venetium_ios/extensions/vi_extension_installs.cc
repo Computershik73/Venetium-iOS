@@ -48,6 +48,20 @@
 #include "venetium_ios/extensions/vi_extensions_prefs.h"
 #include "venetium_ios/shell/vi_strings.h"
 
+namespace extensions {
+
+// (Declared in //extensions, defined in //chrome's prompt.)
+ExtensionInstallPromptClient::DoneCallbackPayload::DoneCallbackPayload(
+    Result result)
+    : DoneCallbackPayload(result, std::string()) {}
+
+ExtensionInstallPromptClient::DoneCallbackPayload::DoneCallbackPayload(
+    Result result,
+    std::string justification)
+    : result(result), justification(std::move(justification)) {}
+
+}  // namespace extensions
+
 namespace venetium {
 
 namespace {

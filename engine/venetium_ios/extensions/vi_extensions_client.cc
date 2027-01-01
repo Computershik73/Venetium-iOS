@@ -22,7 +22,7 @@
 #include "extensions/common/permissions/permissions_info.h"
 #include "extensions/common/url_pattern_set.h"
 #include "venetium_ios/extensions/api/api_features.h"
-#include "chrome/common/extensions/api/generated_schemas.h"
+#include "venetium_ios/extensions/api/generated_schemas.h"
 #include "venetium_ios/extensions/api/manifest_features.h"
 #include "venetium_ios/extensions/api/permission_features.h"
 #include "venetium_ios/shell/vi_strings.h"

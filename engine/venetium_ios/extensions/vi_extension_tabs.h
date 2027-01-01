@@ -31,6 +31,10 @@ inline constexpr int kTheWindow = 1;
 ExtensionsInterface* Interface();
 void SetInterface(ExtensionsInterface* interface);
 
+// Tells the interface that what it shows of the extensions has changed: once,
+// however often it is called in one turn of the loop.
+void TellChanged();
+
 // What every WebContents has of //extensions; and a tab's number with it.
 void PrepareContents(content::WebContents* contents);
 void PrepareTab(content::WebContents* contents);

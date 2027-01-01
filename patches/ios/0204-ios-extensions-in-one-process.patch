@@ -1,0 +1,198 @@
+diff --git a/extensions/browser/extension_function_dispatcher.cc b/extensions/browser/extension_function_dispatcher.cc
+index 40f32158..a5c0fc67 100644
+--- a/extensions/browser/extension_function_dispatcher.cc
++++ b/extensions/browser/extension_function_dispatcher.cc
+@@ -327,6 +327,20 @@ void ExtensionFunctionDispatcher::DispatchWithCallbackInternal(
+     return;
+   }
+ 
++  // Venetium: in one process the frame's own origin has to say that it is the
++  // extension's.
++  if (content::RenderProcessHost::run_renderer_in_process() && extension &&
++      render_frame_host &&
++      (params->context_type == mojom::ContextType::kPrivilegedExtension ||
++       params->context_type == mojom::ContextType::kOffscreenExtension) &&
++      !extension->origin().IsSameOriginWith(
++          render_frame_host->GetLastCommittedOrigin())) {
++    ResponseCallbackOnError(std::move(callback),
++                            ExtensionFunction::ResponseType::kFailed,
++                            "Invalid context type provided.");
++    return;
++  }
++
+   if (params->context_type == mojom::ContextType::kUntrustedWebUi) {
+     // TODO(crbug.com/40265193): We should, at minimum, be using an
+     // origin here. It'd be even better if we could have a more robust way of
+diff --git a/extensions/browser/extension_protocols.cc b/extensions/browser/extension_protocols.cc
+index ac068eee..e45b24dc 100644
+--- a/extensions/browser/extension_protocols.cc
++++ b/extensions/browser/extension_protocols.cc
+@@ -223,7 +223,17 @@ bool AllowExtensionResourceLoad(const network::ResourceRequest& request,
+   // process to request each other's resources. We can't do a more precise
+   // check, since the renderer can lie about which extension has made the
+   // request.
+-  if (process_map.Contains(request.url.GetHost(), child_id)) {
++  // (Venetium: all are loaded in the one process. There it is who asks for it.)
++  if (content::RenderProcessHost::run_renderer_in_process()) {
++    if (request.request_initiator) {
++      const url::SchemeHostPort initiator =
++          request.request_initiator->GetTupleOrPrecursorTupleIfOpaque();
++      if (initiator.scheme() == kExtensionScheme &&
++          initiator.host() == request.url.GetHost()) {
++        return true;
++      }
++    }
++  } else if (process_map.Contains(request.url.GetHost(), child_id)) {
+     return true;
+   }
+ 
+diff --git a/extensions/browser/process_map.cc b/extensions/browser/process_map.cc
+index 08d2b74e..f1878cef 100644
+--- a/extensions/browser/process_map.cc
++++ b/extensions/browser/process_map.cc
+@@ -69,6 +69,12 @@ bool IsWebViewProcessForExtension(content::ChildProcessId process_id,
+ #endif
+ }
+ 
++// Venetium runs pages and extensions in one process (--single-process), which
++// says nothing of what a context is: its address does.
++bool OneProcess() {
++  return content::RenderProcessHost::run_renderer_in_process();
++}
++
+ }  // namespace
+ 
+ // ProcessMap
+@@ -88,7 +94,12 @@ ProcessMap* ProcessMap::Get(content::BrowserContext* browser_context) {
+ 
+ bool ProcessMap::Insert(const ExtensionId& extension_id,
+                         content::ChildProcessId process_id) {
+-  return items_.emplace(process_id, extension_id).second;
++  if (!OneProcess()) {
++    return items_
++        .emplace(process_id, std::set<ExtensionId>{extension_id})
++        .second;
++  }
++  return items_[process_id].insert(extension_id).second;
+ }
+ 
+ int ProcessMap::Remove(content::ChildProcessId process_id) {
+@@ -97,8 +108,8 @@ int ProcessMap::Remove(content::ChildProcessId process_id) {
+ 
+ bool ProcessMap::Contains(const ExtensionId& extension_id_in,
+                           content::ChildProcessId process_id) const {
+-  auto* extension_id = base::FindOrNull(items_, process_id);
+-  return extension_id && *extension_id == extension_id_in;
++  auto* extension_ids = base::FindOrNull(items_, process_id);
++  return extension_ids && extension_ids->contains(extension_id_in);
+ }
+ 
+ bool ProcessMap::Contains(content::ChildProcessId process_id) const {
+@@ -111,22 +122,28 @@ bool ProcessMap::Contains(int process_id) const {
+ 
+ bool ProcessMap::ExtensionHasProcess(const ExtensionId& extension_id) const {
+   return std::ranges::find_if(items_, [extension_id](const auto& entry) {
+-           return entry.second == extension_id;
++           return entry.second.contains(extension_id);
+          }) != items_.end();
+ }
+ 
+ const Extension* ProcessMap::GetEnabledExtensionByProcessID(
+     content::ChildProcessId process_id) const {
+-  auto* extension_id = base::FindOrNull(items_, process_id);
+-  return extension_id ? ExtensionRegistry::Get(browser_context_)
+-                            ->enabled_extensions()
+-                            .GetByID(*extension_id)
+-                      : nullptr;
++  auto* extension_ids = base::FindOrNull(items_, process_id);
++  // (The one process is no extension's.)
++  return extension_ids && !extension_ids->empty() && !OneProcess()
++             ? ExtensionRegistry::Get(browser_context_)
++                   ->enabled_extensions()
++                   .GetByID(*extension_ids->begin())
++             : nullptr;
+ }
+ 
+ std::optional<ExtensionId> ProcessMap::GetExtensionIdForProcess(
+     content::ChildProcessId process_id) const {
+-  return base::OptionalFromPtr(base::FindOrNull(items_, process_id));
++  auto* extension_ids = base::FindOrNull(items_, process_id);
++  if (!extension_ids || extension_ids->empty() || OneProcess()) {
++    return std::nullopt;
++  }
++  return *extension_ids->begin();
+ }
+ 
+ bool ProcessMap::IsPrivilegedExtensionProcess(
+@@ -183,6 +200,9 @@ bool ProcessMap::CanProcessHostContextType(
+       // Any context not associated with an extension, not running in an
+       // extension process, and without webui bindings can be considered a
+       // web page process.
++      if (OneProcess()) {
++        return !extension;
++      }
+       return !extension && !Contains(process_id) &&
+              !ProcessHasWebUIBindings(process_id);
+     case mojom::ContextType::kWebUi:
+@@ -196,6 +216,12 @@ mojom::ContextType ProcessMap::GetMostLikelyContextType(
+     const Extension* extension,
+     content::ChildProcessId process_id,
+     const GURL* url) const {
++  if (OneProcess() && extension) {
++    return !url || extension->origin().IsSameOriginWith(*url)
++               ? mojom::ContextType::kPrivilegedExtension
++               : mojom::ContextType::kContentScript;
++  }
++
+   // WARNING: This logic must match ScriptContextSet::ClassifyJavaScriptContext,
+   // as much as possible.
+ 
+diff --git a/extensions/browser/process_map.h b/extensions/browser/process_map.h
+index 0dfb56fc..111d886e 100644
+--- a/extensions/browser/process_map.h
++++ b/extensions/browser/process_map.h
+@@ -8,6 +8,7 @@
+ #include <stddef.h>
+ 
+ #include <optional>
++#include <set>
+ 
+ #include "base/containers/flat_map.h"
+ #include "base/memory/raw_ptr.h"
+@@ -213,7 +214,8 @@ class ProcessMap : public KeyedService {
+       const GURL* url) const;
+ 
+  private:
+-  base::flat_map<content::ChildProcessId, ExtensionId> items_;
++  // (Venetium: several, where all renderers are this one process.)
++  base::flat_map<content::ChildProcessId, std::set<ExtensionId>> items_;
+ 
+   raw_ptr<content::BrowserContext> browser_context_;
+ };
+diff --git a/extensions/browser/url_request_util.cc b/extensions/browser/url_request_util.cc
+index 759ab5eb..498c01d4 100644
+--- a/extensions/browser/url_request_util.cc
++++ b/extensions/browser/url_request_util.cc
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include "content/public/browser/render_process_host.h"
+ #include "extensions/browser/url_request_util.h"
+ 
+ #include <string_view>
+@@ -111,8 +112,13 @@ bool AllowCrossRendererResourceLoad(
+ 
+   // When navigating in subframe, verify that the extension the resource is
+   // loaded from matches the process loading it.
++  // (Venetium: in one process by who asks for it.)
+   if (network::IsRequestDestinationEmbeddedFrame(destination) &&
+-      process_map.Contains(extension->id(), child_id)) {
++      (content::RenderProcessHost::run_renderer_in_process()
++           ? request.request_initiator &&
++                 request.request_initiator->IsSameOriginWith(
++                     extension->origin())
++           : process_map.Contains(extension->id(), child_id))) {
+     *allowed = true;
+     return true;
+   }

@@ -1,0 +1,379 @@
+diff --git a/components/device_signals/core/common/platform_utils.cc b/components/device_signals/core/common/platform_utils.cc
+index 491e80e8..e47317f0 100644
+--- a/components/device_signals/core/common/platform_utils.cc
++++ b/components/device_signals/core/common/platform_utils.cc
+@@ -9,6 +9,7 @@
+ #include <string>
+ #include <vector>
+ 
++#include "build/build_config.h"
+ #include "base/strings/string_util.h"
+ #include "components/policy/core/common/cloud/cloud_policy_util.h"
+ 
+@@ -48,7 +49,9 @@ std::vector<std::string> GetMacAddresses() {
+     mac_addresses = test_addresses.value();
+   } else {
+ #if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_IOS)  // Venetium: nothing asks for them on iOS.
+     mac_addresses = internal::GetMacAddressesImpl();
++#endif
+ #endif // !BUILDFLAG(IS_ANDROID)
+   }
+   NormalizeMacAddresses(mac_addresses);
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 39e21050..f5ef0478 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -2,6 +2,7 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//extensions/buildflags/buildflags.gni")
+ import("//build/config/cast.gni")
+ import("//build/config/ozone.gni")
+ import("//build/config/sanitizers/sanitizers.gni")
+@@ -92,6 +93,10 @@ config("content_shell_app_config") {
+   if (!content_shell_crash_reporter) {
+     defines += [ "CONTENT_SHELL_NO_CRASH_REPORTER" ]
+   }
++  if (enable_extensions_core && is_ios && content_shell_ios_ui_dir != "") {
++    # Venetium for iOS: Chrome's extensions (venetium_ios/extensions).
++    defines += [ "VENETIUM_EXTENSIONS" ]
++  }
+ }
+ 
+ source_set("android_shell_descriptors") {
+@@ -354,6 +359,8 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_downloads.h",
+         "$content_shell_ios_ui_dir/vi_downloads.mm",
+         "$content_shell_ios_ui_dir/vi_downloads_ui.mm",
++        "$content_shell_ios_ui_dir/vi_extensions_ui.h",
++        "$content_shell_ios_ui_dir/vi_extensions_ui.mm",
+         "$content_shell_ios_ui_dir/vi_files.h",
+         "$content_shell_ios_ui_dir/vi_files.mm",
+         "$content_shell_ios_ui_dir/vi_icons.h",
+@@ -413,6 +420,50 @@ static_library("content_shell_lib") {
+         "$content_shell_ios_ui_dir/vi_error_page.h",
+         "$content_shell_ios_ui_dir/vi_error_page.mm",
+       ]
++
++      # Chrome's extensions (venetium_ios/extensions).
++      sources += [ "//venetium_ios/extensions/vi_extensions.h" ]
++      if (enable_extensions_core) {
++        sources += [
++          # (They need nothing else of //chrome.)
++          "//chrome/renderer/extensions/api/extension_hooks_delegate.cc",
++          "//chrome/renderer/extensions/api/extension_hooks_delegate.h",
++          "//chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
++          "//chrome/renderer/extensions/api/tabs_hooks_delegate.h",
++          "//venetium_ios/extensions/api/vi_action_api.cc",
++          "//venetium_ios/extensions/api/vi_api.cc",
++          "//venetium_ios/extensions/api/vi_api.h",
++          "//venetium_ios/extensions/api/vi_cookies.cc",
++          "//venetium_ios/extensions/api/vi_cookies.h",
++          "//venetium_ios/extensions/api/vi_menus.cc",
++          "//venetium_ios/extensions/api/vi_menus.h",
++          "//venetium_ios/extensions/api/vi_notices.h",
++          "//venetium_ios/extensions/api/vi_other_apis.cc",
++          "//venetium_ios/extensions/api/vi_storage.cc",
++          "//venetium_ios/extensions/api/vi_storage.h",
++          "//venetium_ios/extensions/api/vi_tabs_api.cc",
++          "//venetium_ios/extensions/api/vi_web_navigation.cc",
++          "//venetium_ios/extensions/api/vi_web_navigation.h",
++          "//venetium_ios/extensions/vi_extension_installs.cc",
++          "//venetium_ios/extensions/vi_extension_installs.h",
++          "//venetium_ios/extensions/vi_extension_system.cc",
++          "//venetium_ios/extensions/vi_extension_system.h",
++          "//venetium_ios/extensions/vi_extension_tabs.cc",
++          "//venetium_ios/extensions/vi_extension_tabs.h",
++          "//venetium_ios/extensions/vi_extensions.cc",
++          "//venetium_ios/extensions/vi_extensions_browser_client.cc",
++          "//venetium_ios/extensions/vi_extensions_browser_client.h",
++          "//venetium_ios/extensions/vi_extensions_client.cc",
++          "//venetium_ios/extensions/vi_extensions_client.h",
++          "//venetium_ios/extensions/vi_extensions_content.h",
++          "//venetium_ios/extensions/vi_extensions_content_browser.cc",
++          "//venetium_ios/extensions/vi_extensions_content_renderer.cc",
++          "//venetium_ios/extensions/vi_extensions_prefs.cc",
++          "//venetium_ios/extensions/vi_extensions_prefs.h",
++        ]
++      } else {
++        sources += [ "//venetium_ios/extensions/vi_no_extensions.cc" ]
++      }
+     }
+   }
+ 
+@@ -554,6 +605,30 @@ static_library("content_shell_lib") {
+     ]
+   }
+ 
++  if (enable_extensions_core && is_ios && content_shell_ios_ui_dir != "") {
++    deps += [
++      "//components/crx_file",
++      "//components/language/core/browser:browser",
++      "//components/pref_registry",
++      "//components/prefs",
++      "//components/services/unzip:in_process",
++      "//components/services/unzip/content",
++      "//components/sessions:session_id",
++      "//components/user_prefs",
++      "//components/value_store",
++      "//extensions:extensions_resources",
++      "//extensions/browser",
++      "//extensions/browser/api:api_implementations",
++      "//extensions/common",
++      "//extensions/common:core_api_provider",
++      "//extensions/common/api",
++      "//extensions/renderer",
++      "//extensions/renderer/resources:extensions_renderer_generated_resources",
++      "//extensions/strings",
++      "//venetium_ios/extensions/api",
++    ]
++  }
++
+   if (is_fuchsia) {
+     sources += [
+       "browser/fuchsia_view_presenter.cc",
+@@ -789,6 +864,23 @@ repack("pak") {
+         [ "$root_gen_dir/content/browser/devtools/devtools_resources.pak" ]
+     deps += [ "//content/browser/devtools:devtools_resources" ]
+   }
++  if (enable_extensions_core) {
++    # Venetium for iOS: what the scripts of chrome.* are in.
++    sources += [
++      "$root_gen_dir/extensions/extensions_browser_resources_100_percent.pak",
++      "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
++      "$root_gen_dir/extensions/extensions_renderer_resources.pak",
++      "$root_gen_dir/extensions/extensions_resources.pak",
++      "$root_gen_dir/extensions/strings/extensions_strings_en-US.pak",
++    ]
++    deps += [
++      "//extensions:extensions_resources",
++      "//extensions/renderer/resources:extensions_renderer_generated_resources",
++      "//extensions/renderer/resources:extensions_renderer_resources",
++      "//extensions/strings",
++    ]
++  }
++
+   output = "$root_out_dir/content_shell.pak"
+ }
+ 
+diff --git a/content/shell/app/shell_main_delegate.cc b/content/shell/app/shell_main_delegate.cc
+index 919e9370..d6294c71 100644
+--- a/content/shell/app/shell_main_delegate.cc
++++ b/content/shell/app/shell_main_delegate.cc
+@@ -4,6 +4,10 @@
+ 
+ #include "content/shell/app/shell_main_delegate.h"
+ 
++#if defined(VENETIUM_EXTENSIONS)
++#include "venetium_ios/extensions/vi_extensions_content.h"
++#endif
++
+ #include <iostream>
+ #include <memory>
+ #include <tuple>
+@@ -483,6 +487,13 @@ std::optional<int> ShellMainDelegate::PostEarlyInitialization(
+ }
+ 
+ ContentClient* ShellMainDelegate::CreateContentClient() {
++#if defined(VENETIUM_EXTENSIONS)
++  // Venetium for iOS: Chrome's extensions (venetium_ios/extensions).
++  if (venetium::AreExtensionsPossible()) {
++    content_client_ = venetium::CreateExtensionsContentClient();
++    return content_client_.get();
++  }
++#endif
+   content_client_ = std::make_unique<ShellContentClient>();
+   return content_client_.get();
+ }
+@@ -493,6 +504,12 @@ ContentBrowserClient* ShellMainDelegate::CreateContentBrowserClient() {
+     browser_client_ = std::make_unique<WebTestContentBrowserClient>();
+     return browser_client_.get();
+   }
++#endif
++#if defined(VENETIUM_EXTENSIONS)
++  if (venetium::AreExtensionsPossible()) {
++    browser_client_ = venetium::CreateExtensionsContentBrowserClient();
++    return browser_client_.get();
++  }
+ #endif
+   browser_client_ = std::make_unique<ShellContentBrowserClient>();
+   return browser_client_.get();
+@@ -509,6 +526,12 @@ ContentRendererClient* ShellMainDelegate::CreateContentRendererClient() {
+     renderer_client_ = std::make_unique<WebTestContentRendererClient>();
+     return renderer_client_.get();
+   }
++#endif
++#if defined(VENETIUM_EXTENSIONS)
++  if (venetium::AreExtensionsPossible()) {
++    renderer_client_ = venetium::CreateExtensionsContentRendererClient();
++    return renderer_client_.get();
++  }
+ #endif
+   renderer_client_ = std::make_unique<ShellContentRendererClient>();
+   return renderer_client_.get();
+diff --git a/extensions/browser/api/system_info/system_info_provider.cc b/extensions/browser/api/system_info/system_info_provider.cc
+index 1e0348ef..2c87dc96 100644
+--- a/extensions/browser/api/system_info/system_info_provider.cc
++++ b/extensions/browser/api/system_info/system_info_provider.cc
+@@ -11,7 +11,7 @@
+ #include "content/public/browser/browser_thread.h"
+ 
+ // TODO(crbug.com/371321982): port system.storage api on desktop android.
+-#if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+ #include "components/storage_monitor/storage_info.h"  // nogncheck crbug.com/40147906
+ #include "components/storage_monitor/storage_monitor.h"  // nogncheck crbug.com/40147906
+ #include "extensions/common/api/system_storage.h"
+@@ -23,7 +23,7 @@ using storage_monitor::StorageMonitor;
+ namespace extensions {
+ 
+ // TODO(crbug.com/371321982): port system.storage api on desktop android.
+-#if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+ using api::system_storage::StorageUnitInfo;
+ using api::system_storage::StorageUnitType;
+ 
+diff --git a/extensions/browser/ui_util.cc b/extensions/browser/ui_util.cc
+index f32f2552..bcbebba6 100644
+--- a/extensions/browser/ui_util.cc
++++ b/extensions/browser/ui_util.cc
+@@ -4,7 +4,7 @@
+ 
+ #include "extensions/browser/ui_util.h"
+ 
+-#if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+ #include <optional>
+ #endif
+ 
+@@ -16,7 +16,7 @@
+ #include "ui/gfx/text_constants.h"
+ #include "ui/gfx/text_elider.h"
+ 
+-#if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
+@@ -26,7 +26,7 @@
+ 
+ namespace extensions::ui_util {
+ 
+-#if !BUILDFLAG(IS_ANDROID)
++#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+ const Extension* GetTopLevelMimeHandlerExtension(
+     content::WebContents& web_contents) {
+   auto* manager =
+diff --git a/extensions/browser/user_script_manager.h b/extensions/browser/user_script_manager.h
+index 49758fe2..f51b0ecd 100644
+--- a/extensions/browser/user_script_manager.h
++++ b/extensions/browser/user_script_manager.h
+@@ -55,6 +55,12 @@ class UserScriptManager : public ExtensionRegistryObserver {
+   EmbedderUserScriptLoader* GetUserScriptLoaderForEmbedder(
+       const mojom::HostID& host_id);
+ 
++  // Venetium: whether scripts of extensions that were just loaded are still
++  // being read.
++  bool HasPendingExtensionLoads() const {
++    return !pending_initial_extension_loads_.empty();
++  }
++
+   // Sets whether scripts of the given `source` should be enabled for
+   // (all) extensions. Does not affect embedder script loaders.
+   void SetUserScriptSourceEnabledForExtensions(UserScript::Source source,
+diff --git a/extensions/renderer/resources/BUILD.gn b/extensions/renderer/resources/BUILD.gn
+index e42b0f92..34489877 100644
+--- a/extensions/renderer/resources/BUILD.gn
++++ b/extensions/renderer/resources/BUILD.gn
+@@ -79,6 +79,16 @@ generate_grd("build_grdp") {
+     "web_request_event.js",
+   ]
+ 
++  if (is_ios) {
++    # Venetium: chrome.action's setIcon() and its like of old, which are in
++    # //chrome elsewhere (copies of chrome/renderer/resources/extensions').
++    input_files += [
++      "action_custom_bindings.js",
++      "browser_action_custom_bindings.js",
++      "page_action_custom_bindings.js",
++    ]
++  }
++
+   if (is_chromeos) {
+     input_files += [
+       "guest_view/app_view/app_view_deny.js",
+diff --git a/extensions/renderer/resources/action_custom_bindings.js b/extensions/renderer/resources/action_custom_bindings.js
+new file mode 100644
+index 00000000..4e870fcd
+--- /dev/null
++++ b/extensions/renderer/resources/action_custom_bindings.js
+@@ -0,0 +1,13 @@
++// Copyright 2019 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Custom binding for the action API.
++
++const getSetIconHandler = require('setIcon').getSetIconHandler;
++
++apiBridge.registerCustomHook(function(bindingsAPI) {
++  const apiFunctions = bindingsAPI.apiFunctions;
++
++  apiFunctions.setHandleRequest('setIcon', getSetIconHandler('action.setIcon'));
++});
+diff --git a/extensions/renderer/resources/browser_action_custom_bindings.js b/extensions/renderer/resources/browser_action_custom_bindings.js
+new file mode 100644
+index 00000000..2be62b9a
+--- /dev/null
++++ b/extensions/renderer/resources/browser_action_custom_bindings.js
+@@ -0,0 +1,28 @@
++// Copyright 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Custom binding for the browserAction API.
++
++const getSetIconHandler = require('setIcon').getSetIconHandler;
++const getExtensionViews = requireNative('runtime').GetExtensionViews;
++
++apiBridge.registerCustomHook(function(bindingsAPI) {
++  const apiFunctions = bindingsAPI.apiFunctions;
++
++  apiFunctions.setHandleRequest(
++      'setIcon', getSetIconHandler('browserAction.setIcon'));
++
++  apiFunctions.setCustomCallback('openPopup', function(callback, response) {
++    if (!callback) {
++      return;
++    }
++
++    if (bindingUtil.hasLastError()) {
++      callback();
++    } else {
++      const views = getExtensionViews(-1, -1, 'POPUP');
++      callback(views.length > 0 ? views[0] : null);
++    }
++  });
++});
+diff --git a/extensions/renderer/resources/page_action_custom_bindings.js b/extensions/renderer/resources/page_action_custom_bindings.js
+new file mode 100644
+index 00000000..a34d8364
+--- /dev/null
++++ b/extensions/renderer/resources/page_action_custom_bindings.js
+@@ -0,0 +1,14 @@
++// Copyright 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Custom binding for the pageAction API.
++
++const getSetIconHandler = require('setIcon').getSetIconHandler;
++
++apiBridge.registerCustomHook(function(bindingsAPI) {
++  const apiFunctions = bindingsAPI.apiFunctions;
++
++  apiFunctions.setHandleRequest(
++      'setIcon', getSetIconHandler('pageAction.setIcon'));
++});

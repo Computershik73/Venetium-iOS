@@ -376,6 +376,10 @@ void RegisterOthers(ExtensionFunctionRegistry* registry) {
   Register<Contains>(registry, "permissions.contains");
   Register<Request>(registry, "permissions.request");
   Register<Remove>(registry, "permissions.remove");
+  // (A site is asked for by permissions.request(): there is no place in the bar
+  // for "this extension would like to work here".)
+  Register<Nothing>(registry, "permissions.addHostAccessRequest");
+  Register<Nothing>(registry, "permissions.removeHostAccessRequest");
   Register<NoticeCreate>(registry, "notifications.create");
   Register<NoticeUpdate>(registry, "notifications.update");
   Register<NoticeClear>(registry, "notifications.clear");

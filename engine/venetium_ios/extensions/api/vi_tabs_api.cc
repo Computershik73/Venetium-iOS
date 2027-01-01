@@ -181,7 +181,9 @@ content::WebContents* Open(Call& call,
           : nullptr;
   if (!tab) {
     *error = "Tabs cannot be created right now.";
+    return nullptr;
   }
+  PrepareTab(tab);  // (Its number is in the answer.)
   return tab;
 }
 
@@ -205,6 +207,9 @@ Action TabsDuplicate(Call& call) {
   }
   content::WebContents* const copy = Interface()->OpenTab(
       tab->GetLastCommittedURL(), true, TabIndex(tab) + 1);
+  if (copy) {
+    PrepareTab(copy);
+  }
   return copy ? call.Give(TabValue(copy, call.extension())) : call.Done();
 }
 

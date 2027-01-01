@@ -51,9 +51,7 @@ bool WhichTab(Call& call, int* tab) {
 }
 
 Action Changed(Call& call) {
-  if (Interface()) {
-    Interface()->ExtensionsChanged();
-  }
+  TellChanged();
   return call.Done();
 }
 

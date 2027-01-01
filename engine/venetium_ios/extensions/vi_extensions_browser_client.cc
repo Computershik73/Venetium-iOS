@@ -9,6 +9,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
 #include "base/version.h"
+#include "components/value_store/value_store_factory.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/media_stream_request.h"
@@ -19,7 +20,9 @@
 #include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/api/runtime/runtime_api_delegate.h"
 #include "extensions/browser/api/storage/settings_namespace.h"
+#include "extensions/browser/api/storage/value_store_cache.h"
 #include "extensions/browser/blocklist.h"
+#include "extensions/browser/display_info_provider_base.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
@@ -47,6 +50,7 @@
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "venetium_ios/extensions/api/vi_api.h"
+#include "venetium_ios/extensions/api/vi_storage.h"
 #include "venetium_ios/extensions/vi_extension_system.h"
 #include "venetium_ios/extensions/vi_extension_tabs.h"
 #include "venetium_ios/extensions/vi_extensions.h"
@@ -198,8 +202,30 @@ class Messaging : public extensions::MessagingDelegate {
   }
 };
 
+class Display : public extensions::DisplayInfoProviderBase {
+ private:
+  void UpdateDisplayUnitInfoForPlatform(
+      const std::vector<display::Display>& displays,
+      DisplayUnitInfoList& units) const override {}
+};
+
 class ApiClient : public extensions::ExtensionsAPIClient {
  public:
+  void AddAdditionalValueStoreCaches(
+      content::BrowserContext* context,
+      const scoped_refptr<value_store::ValueStoreFactory>& factory,
+      extensions::SettingsChangedCallback observer,
+      std::map<extensions::settings_namespace::Namespace,
+               raw_ptr<extensions::ValueStoreCache, CtnExperimental>>* caches)
+      override {
+    AddStorages(factory, caches);
+  }
+
+  std::unique_ptr<extensions::DisplayInfoProvider> CreateDisplayInfoProvider()
+      const override {
+    return std::make_unique<Display>();
+  }
+
   extensions::MessagingDelegate* GetMessagingDelegate() override {
     return &messaging_;
   }
@@ -220,9 +246,7 @@ class ApiClient : public extensions::ExtensionsAPIClient {
       if (clear_badge_text) {
         action->ClearBadgeText(tab_id);
       }
-      if (Interface()) {
-        Interface()->ExtensionsChanged();
-      }
+      TellChanged();
     }
   }
   void ClearActionCount(content::BrowserContext* context,
@@ -230,9 +254,7 @@ class ApiClient : public extensions::ExtensionsAPIClient {
     if (extensions::ExtensionAction* action =
             Action(context, extension.id())) {
       action->ClearDNRActionCountForAllTabs();
-      if (Interface()) {
-        Interface()->ExtensionsChanged();
-      }
+      TellChanged();
     }
   }
 

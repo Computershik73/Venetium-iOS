@@ -15,7 +15,10 @@
 #include "base/task/thread_pool.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/value_store/value_store_factory_impl.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/storage_partition.h"
 #include "extensions/browser/api/storage/storage_frontend.h"
 #include "extensions/browser/content_verifier/content_verifier.h"
@@ -116,9 +119,12 @@ class OnlyExtensions : public extensions::ManagementPolicy::Provider {
   }
 };
 
-void Changed() {
+// (A page that waits to be gone back to would have the scripts of before.)
+void ForgetPagesBehind() {
   if (Interface()) {
-    Interface()->ExtensionsChanged();
+    for (content::WebContents* tab : Interface()->Tabs()) {
+      tab->GetController().GetBackForwardCache().Flush();
+    }
   }
 }
 
@@ -206,7 +212,7 @@ void ExtensionSystemImpl::Loaded(
         context_);
   }
   ready_.Signal();
-  Changed();
+  TellChanged();
 }
 
 void ExtensionSystemImpl::CheckRights(const Extension* extension) {
@@ -337,7 +343,7 @@ void ExtensionSystemImpl::LoadExtensionForReloadWithQuietFailure(
 
 void ExtensionSystemImpl::ShowExtensionDisabledError(const Extension* extension,
                                                      bool is_remote_install) {
-  Changed();
+  TellChanged();
 }
 
 bool ExtensionSystemImpl::CanEnableExtension(const Extension* extension) {
@@ -377,32 +383,34 @@ void ExtensionSystemImpl::OnExtensionInstalled(
 
 void ExtensionSystemImpl::OnExtensionLoaded(content::BrowserContext* context,
                                             const Extension* extension) {
+  ForgetPagesBehind();
   Menus::Get().Load(context_, *extension);
   if (extension->permissions_data()->HasAPIPermission("cookies")) {
     WatchCookies(context_);
   }
-  Changed();
+  TellChanged();
 }
 
 void ExtensionSystemImpl::OnExtensionUnloaded(
     content::BrowserContext* context,
     const Extension* extension,
     extensions::UnloadedExtensionReason reason) {
+  ForgetPagesBehind();
   Menus::Get().Forget(extension->id());
-  Changed();
+  TellChanged();
 }
 
 void ExtensionSystemImpl::OnExtensionInstalled(content::BrowserContext* context,
                                                const Extension* extension,
                                                bool is_update) {
-  Changed();
+  TellChanged();
 }
 
 void ExtensionSystemImpl::OnExtensionUninstalled(
     content::BrowserContext* context,
     const Extension* extension,
     extensions::UninstallReason reason) {
-  Changed();
+  TellChanged();
 }
 
 extensions::ExtensionService* ExtensionSystemImpl::extension_service() {

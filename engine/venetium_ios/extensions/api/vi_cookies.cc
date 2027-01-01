@@ -16,8 +16,11 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -30,6 +33,7 @@
 #include "net/cookies/cookie_partition_key_collection.h"
 #include "net/cookies/cookie_util.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
 #include "venetium_ios/extensions/api/vi_api.h"
 #include "venetium_ios/extensions/vi_extension_tabs.h"
@@ -369,6 +373,41 @@ Action GetAllStores(Call& call) {
   return call.Give(base::ListValue().Append(std::move(store)));
 }
 
+// The partition that cookies of a frame are in: its tab's site, if it has any.
+Action GetPartitionKey(Call& call) {
+  const base::DictValue& details = call.Dict(0);
+  content::RenderFrameHost* frame = nullptr;
+  if (const std::string* document = details.FindString("documentId")) {
+    frame = extensions::ExtensionApiFrameIdMap::Get()
+                ->GetRenderFrameHostByDocumentId(
+                    extensions::ExtensionApiFrameIdMap::DocumentIdFromString(
+                        *document));
+  } else if (content::WebContents* tab =
+                 TabById(details.FindInt("tabId").value_or(-1))) {
+    frame = extensions::ExtensionApiFrameIdMap::GetRenderFrameHostById(
+        tab, details.FindInt("frameId").value_or(0));
+  }
+  if (!frame) {
+    return call.Fail("Invalid `frameId` or `tabId`.");
+  }
+  if (!MayHave(call.extension(), frame->GetLastCommittedURL())) {
+    return call.Fail("No host permissions for this frame.");
+  }
+  base::DictValue key;
+  const std::optional<net::CookiePartitionKey> partition =
+      frame->GetStorageKey().ToCookiePartitionKey();
+  if (partition) {
+    auto text = net::CookiePartitionKey::Serialize(partition);
+    if (text.has_value()) {
+      key.Set("topLevelSite", text->TopLevelSite());
+      key.Set("hasCrossSiteAncestor", text->has_cross_site_ancestor());
+    }
+  }
+  base::DictValue answer;
+  answer.Set("partitionKey", std::move(key));
+  return call.Give(std::move(answer));
+}
+
 class CookieWatcher : public network::mojom::CookieChangeListener {
  public:
   void Watch(content::BrowserContext* context) {
@@ -436,6 +475,7 @@ void RegisterCookies(ExtensionFunctionRegistry* registry) {
   Register<GetAll>(registry, "cookies.getAll");
   Register<Set>(registry, "cookies.set");
   Register<Remove>(registry, "cookies.remove");
+  Register<GetPartitionKey>(registry, "cookies.getPartitionKey");
   Register<GetAllStores>(registry, "cookies.getAllCookieStores");
 }
 

@@ -165,7 +165,7 @@ class ExtensionsImpl : public Extensions {
       return;
     }
     if (IsOfDeveloper(*extension) && !DeveloperMode()) {
-      Interface() ? Interface()->ExtensionsChanged() : void();
+      TellChanged();
       return;
     }
     if (!Prefs()->GetDisableReasons(id).contains(
@@ -187,9 +187,7 @@ class ExtensionsImpl : public Extensions {
                 self->Registrar()->GrantPermissionsAndEnableExtension(
                     *extension);
               }
-              if (Interface()) {
-                Interface()->ExtensionsChanged();
-              }
+              TellChanged();
             },
             weak_.GetWeakPtr(), id));
   }
@@ -242,9 +240,7 @@ class ExtensionsImpl : public Extensions {
         Registrar()->EnableExtension(id);
       }
     }
-    if (Interface()) {
-      Interface()->ExtensionsChanged();
-    }
+    TellChanged();
   }
 
   void InstallFrom(const base::FilePath& path, Installed done) override {

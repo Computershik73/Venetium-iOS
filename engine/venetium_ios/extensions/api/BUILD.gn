@@ -35,6 +35,9 @@ generated_json_strings("generated_schemas") {
     "//chrome/common/extensions/api/web_navigation.json",
     "//chrome/common/extensions/api/windows.json",
   ]
+  # (Where the generator writes goes by where the schemas are.)
+  root = "//chrome/common/extensions/api"
+  target_prefix = "venetium_ios/extensions/api"
   bundle_name = "Venetium"
   root_namespace = "extensions::api::%(namespace)s"
   schema_include_rules = "extensions/common/api:extensions::api::%(namespace)s"

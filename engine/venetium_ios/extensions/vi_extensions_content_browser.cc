@@ -21,6 +21,7 @@
 #include "components/services/unzip/in_process_unzipper.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -44,6 +45,7 @@
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/extension_webkit_preferences.h"
+#include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/renderer_startup_helper.h"
 #include "extensions/browser/service_worker/service_worker_host.h"
@@ -148,11 +150,16 @@ class ExtensionsMainParts : public content::ShellBrowserMainParts {
  protected:
   void InitializeBrowserContexts() override {
     EnsureExtensionsClient();
+    // (May be asked for from anywhere; what of it a page may have
+    // //extensions decides, by web_accessible_resources.)
+    content::ChildProcessSecurityPolicy::GetInstance()
+        ->RegisterWebSafeIsolatedScheme(extensions::kExtensionScheme);
     // (Everything is in one process: so is the unzipper, whose service
     // content_shell's utility process does not have.)
     unzip::SetUnzipperLaunchOverrideForTesting(
         base::BindRepeating(&unzip::LaunchInProcessUnzipper));
     BrowserClient();
+    extensions::LoadErrorReporter::Init(/*enable_noisy_errors=*/false);
     extensions::EnsureBrowserContextKeyedServiceFactoriesBuilt();
     ExtensionSystemImplFactory::GetInstance();
 
@@ -269,6 +276,17 @@ class ExtensionsContentBrowserClient
     const bool changed = Base::OverrideWebPreferencesAfterNavigation(
         contents, main_frame_site, prefs);
     return ForExtension(contents, main_frame_site, prefs) || changed;
+  }
+
+  // (A frame of a site in an extension's own page has the site's cookies, as in
+  // Chrome.)
+  bool ShouldIgnoreSameSiteCookieRestrictionsWhenTopLevel(
+      const url::Origin& top_frame_origin,
+      bool is_embedded_origin_secure) override {
+    return (is_embedded_origin_secure &&
+            top_frame_origin.scheme() == extensions::kExtensionScheme) ||
+           Base::ShouldIgnoreSameSiteCookieRestrictionsWhenTopLevel(
+               top_frame_origin, is_embedded_origin_secure);
   }
 
   // --- what the pages' half says to this one ---------------------------------

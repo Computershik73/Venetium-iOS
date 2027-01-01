@@ -8,7 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_context.h"
@@ -19,8 +19,13 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "content/public/browser/render_frame_host.h"
+#include "extensions/browser/api/declarative_net_request/web_contents_helper.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_action.h"
+#include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_event_histogram_value.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
@@ -29,6 +34,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/api_permission_id.mojom.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "ui/gfx/geometry/rect.h"
@@ -69,6 +75,9 @@ class TabWatcher : public content::WebContentsObserver,
   extensions::ScriptExecutor* executor() { return &executor_; }
 
   // content::WebContentsObserver:
+  void RenderFrameCreated(content::RenderFrameHost* frame) override {
+    TellTabId(frame);
+  }
   void DidStartLoading() override { Tell(false); }
   void DidStopLoading() override { Tell(false); }
   void TitleWasSet(content::NavigationEntry* entry) override {
@@ -88,6 +97,7 @@ class TabWatcher : public content::WebContentsObserver,
         changed.Set("url", web_contents()->GetLastCommittedURL().spec());
         Updated(std::move(changed), true);
       } else {
+        ClearActions();
         Tell(true);
       }
     }
@@ -99,7 +109,39 @@ class TabWatcher : public content::WebContentsObserver,
   explicit TabWatcher(content::WebContents* contents)
       : content::WebContentsObserver(contents),
         content::WebContentsUserData<TabWatcher>(*contents),
-        executor_(contents) {}
+        executor_(contents),
+        blocking_(contents) {
+    contents->ForEachRenderFrameHost(
+        [this](content::RenderFrameHost* frame) { TellTabId(frame); });
+  }
+
+  // The pages' half has to know which tab it is, for what an extension was let
+  // do in this one only (activeTab).
+  void TellTabId(content::RenderFrameHost* frame) {
+    if (!frame->IsRenderFrameLive()) {
+      return;
+    }
+    if (auto* local_frame =
+            extensions::ExtensionWebContentsObserver::GetForWebContents(
+                web_contents())
+                ->GetLocalFrame(frame)) {
+      local_frame->SetTabId(TabId(web_contents()));
+    }
+  }
+
+  // What an extension's button was given for the page that was here.
+  void ClearActions() {
+    content::BrowserContext* const context =
+        web_contents()->GetBrowserContext();
+    for (const scoped_refptr<const extensions::Extension>& extension :
+         extensions::ExtensionRegistry::Get(context)->enabled_extensions()) {
+      if (extensions::ExtensionAction* action =
+              extensions::ExtensionActionManager::Get(context)
+                  ->GetExtensionAction(*extension)) {
+        action->ClearAllValuesForTab(TabId(web_contents()));
+      }
+    }
+  }
 
   void Tell(bool committed) {
     const bool loading = IsLoading(web_contents());
@@ -159,6 +201,8 @@ class TabWatcher : public content::WebContentsObserver,
   }
 
   extensions::ScriptExecutor executor_;
+  // declarativeNetRequest's, which follows the documents of the tab.
+  extensions::declarative_net_request::WebContentsHelper blocking_;
   bool loading_ = false;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
@@ -203,6 +247,27 @@ ExtensionsInterface* Interface() {
 
 void SetInterface(ExtensionsInterface* interface) {
   g_interface = interface;
+  if (interface) {
+    for (content::WebContents* tab : interface->Tabs()) {
+      PrepareTab(tab);
+    }
+    TellChanged();
+  }
+}
+
+void TellChanged() {
+  static bool told = false;
+  if (told) {
+    return;
+  }
+  told = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce([] {
+        told = false;
+        if (g_interface) {
+          g_interface->ExtensionsChanged();
+        }
+      }));
 }
 
 void PrepareContents(content::WebContents* contents) {
@@ -221,6 +286,8 @@ void PrepareTab(content::WebContents* contents) {
                         -> sessions::SessionTabHelperDelegate* {
                       return nullptr;
                     })));
+  PageObserver::FromWebContents(contents)->ListenToWindowIdChangesFrom(
+      sessions::SessionTabHelper::FromWebContents(contents));
   sessions::SessionTabHelper::FromWebContents(contents)->SetWindowID(
       SessionID::FromSerializedValue(kTheWindow));
   TabWatcher::CreateForWebContents(contents);
