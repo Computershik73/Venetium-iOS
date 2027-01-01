@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "บล็อกโฆษณาและตัวติดตาม";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "บล็อกเนื้อหาในหน้าใดก็ได้";
+
 /* vi_settings.mm */
 "Block pop-ups" = "บล็อกป๊อปอัป";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ยกเลิก";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "ยกเลิกแล้ว";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "เขียนลงในโฟลเดอร์ที่เลือกไม่ได้ ไฟล์จึงจะไปอยู่ในรายการดาวน์โหลด";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "ข้อยกเว้นใบรับรอง";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "เปลี่ยนแปลงข้อมูลที่คุณคัดลอกและวาง";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "ตรวจหาการอัปเดต";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "จะสามารถ:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "ไฟล์ของส่วนขยายเสียหาย";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "เวอร์ชันใหม่ต้องการสิทธิ์เพิ่ม";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "หน้าในร้านค้า";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "รู้ตำแหน่งของคุณ";
 
 /* vi_settings.mm */
 "Language" = "ภาษา";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "คัดลอกบันทึกการทำงานแล้ว";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "จัดการส่วนขยายของคุณ";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "เมนู";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "โปรไฟล์บน 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "อ่านข้อมูลทั้งหมดของคุณในทุกเว็บไซต์";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "อ่านและเปลี่ยนแปลงข้อมูลทั้งหมดของคุณในทุกเว็บไซต์";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "อ่านและเปลี่ยนแปลงข้อมูลของคุณใน:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "อ่านข้อมูลที่คุณคัดลอกและวาง";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "อ่านประวัติการท่องเว็บของคุณ";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "แท็บล่าสุด";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "แสดงใน %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "แสดงการแจ้งเตือน";
+
 /* vi_password_ui.mm */
 "Show password" = "แสดงรหัสผ่าน";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "กล้องถูกปิดสำหรับ Venetium ในการตั้งค่าของอุปกรณ์ (ความเป็นส่วนตัว)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "ติดต่อ Chrome เว็บสโตร์ไม่ได้";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "การเชื่อมต่อกับ %@ ถูกขัดจังหวะ";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "เว็บไซต์ที่คุณเข้าชมบ่อยที่สุดจะปรากฏที่นี่ แตะ + เพื่อเพิ่มเว็บไซต์ด้วยตัวเอง";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "สโตร์ไม่มีเวอร์ชันของส่วนขยายนี้สำหรับเบราว์เซอร์นี้";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "ภาษาของระบบ หาก Venetium มีภาษานั้น";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "จะไม่แสดงข้อผิดพลาดของใบรับรองสำหรับเว็บไซต์เหล่านี้ ทั้งตัวเว็บไซต์และโดเมนย่อยทั้งหมด ปัดรายการเพื่อนำออก";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "ไม่รองรับธีมและแอป";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "การตั้งค่าเหล่านี้จะมีผลเมื่อ Venetium เริ่มทำงานใหม่";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "อุปกรณ์นี้ทำสิ่งที่ส่วนขยายต้องการไม่ได้";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "ไฟล์นี้ไม่มีรหัสผ่าน";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "นี่ไม่ใช่ส่วนขยายของสโตร์";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "นี่ไม่ใช่ที่อยู่เว็บ";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ปัญหานี้อาจเกิดจากการกำหนดค่าที่ไม่ถูกต้อง หรือมีผู้โจมตีกำลังดักรับการเชื่อมต่อของคุณ";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "ต้องใช้โหมดนักพัฒนาซอฟต์แวร์";
 
 /* vi_settings.mm */
 "This page" = "หน้านี้";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "ทั้งอุปกรณ์";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "ทำงานในโหมดนักพัฒนาซอฟต์แวร์เท่านั้น";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "ทำงานในหน้านี้";

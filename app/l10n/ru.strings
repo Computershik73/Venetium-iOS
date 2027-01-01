@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Блокировать рекламу и трекеры";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Блокировать содержимое на любых страницах";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Блокировать всплывающие окна";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Отмена";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Отменено.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "В выбранную папку нельзя записать, поэтому файл попадёт в «Загрузки».";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Исключения сертификатов";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Изменять данные, которые вы копируете и вставляете";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Проверить обновления";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Сможет:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Файлы расширения повреждены";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Новой версии нужно больше прав";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Страница в магазине";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JIT для JavaScript";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Узнавать ваше местоположение";
 
 /* vi_settings.mm */
 "Language" = "Язык";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Журнал скопирован";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Управлять вашими расширениями";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Меню";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Профиль на 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Читать все ваши данные на всех сайтах";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Читать и изменять все ваши данные на всех сайтах";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Читать и изменять ваши данные на сайтах:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Читать данные, которые вы копируете и вставляете";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Просматривать историю посещений";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Недавние вкладки";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "Показать в %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Показывать уведомления";
+
 /* vi_password_ui.mm */
 "Show password" = "Показать пароль";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Камера для Venetium выключена в настройках устройства (Приватность)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Не удалось связаться с магазином Chrome.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Соединение с сайтом %@ было прервано.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Здесь появятся сайты, которые вы открываете чаще всего. Нажмите «+», чтобы добавить сайт самостоятельно.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "В магазине нет версии этого расширения для этого браузера.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Язык системы, если он есть в Venetium.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Ошибки их сертификатов не показываются — для сайта и всех его поддоменов. Смахните строку, чтобы удалить исключение.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Темы и приложения не поддерживаются.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Вступят в силу после перезапуска Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Это устройство не умеет того, что нужно расширению";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "В этом файле нет паролей";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Это не расширение из магазина.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Это не веб-адрес.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Причиной может быть неправильная настройка или злоумышленник, перехватывающий ваше соединение.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Для этого нужен режим разработчика.";
 
 /* vi_settings.mm */
 "This page" = "Текущая страница";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Всё устройство";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Работает только в режиме разработчика";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Работает на этой странице";

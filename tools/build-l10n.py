@@ -24,11 +24,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = os.path.join(ROOT, "engine", "venetium_ios", "shell")
+# (The extensions' engine, whose words are in Localized("...") and, a table of
+# them, in Words("...").)
+EXTENSIONS = os.path.join(ROOT, "engine", "venetium_ios", "extensions")
 L10N = os.path.join(ROOT, "app", "l10n")
 
 # A string literal (C's or Objective-C's), and the calls that mark one.
 LITERAL = r'@?"(?:[^"\\\n]|\\.)*"'
-MARKED = re.compile(r'\b(?:L|T|Phrase)\(\s*(' + LITERAL + r'(?:\s*' + LITERAL +
+MARKED = re.compile(r'\b(?:L|T|Phrase|Localized|Words)\(\s*(' + LITERAL + r'(?:\s*' + LITERAL +
                     r')*)')
 PLACEHOLDER = re.compile(r'%(?:\d+\$)?(?:@|l?[du]|%)')
 
@@ -73,7 +76,8 @@ def literal_text(literals):
 
 def extract():
     found = {}  # text: [files]
-    for path in sorted(glob.glob(os.path.join(SOURCES, "*.mm"))):
+    for path in (sorted(glob.glob(os.path.join(SOURCES, "*.mm"))) +
+                 sorted(glob.glob(os.path.join(EXTENSIONS, "*.cc")))):
         name = os.path.basename(path)
         for match in MARKED.finditer(open(path, encoding="utf-8").read()):
             text = literal_text(match.group(1))

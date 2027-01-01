@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Жарнама мен трекерлерді бөгеу";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Кез келген беттегі мазмұнды бұғаттау";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Қалқымалы терезелерді бөгеу";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Бас тарту";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Бас тартылды.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Таңдалған қалтаға жазу мүмкін емес, сондықтан файл «Жүктеп алынғандарға» түседі.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Сертификат ерекшеліктері";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Көшіретін және қоятын деректеріңізді өзгерту";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Жаңартуларды тексеру";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Мыналарды істей алады:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Оның файлдары зақымдалған";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Жаңа нұсқасына көбірек рұқсат керек";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Дүкендегі беті";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Орналасқан жеріңізді білу";
 
 /* vi_settings.mm */
 "Language" = "Тіл";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Журнал көшірілді";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Кеңейтімдеріңізді басқару";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Мәзір";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda-дағы профиль";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Барлық сайттардағы барлық деректеріңізді оқу";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Барлық сайттардағы барлық деректеріңізді оқу және өзгерту";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Мына сайттардағы деректеріңізді оқу және өзгерту:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Көшіретін және қоятын деректеріңізді оқу";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Шолу тарихыңызды оқу";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Соңғы қойындылар";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "%@ ішінде көрсету";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Хабарландыруларды көрсету";
+
 /* vi_password_ui.mm */
 "Show password" = "Құпия сөзді көрсету";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Құрылғы параметрлерінде (Құпиялық) Venetium үшін камера өшірілген";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Chrome дүкеніне қосылу мүмкін болмады.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "%@ сайтымен байланыс үзілді.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Мұнда ең жиі ашатын сайттарыңыз пайда болады. Сайтты өзіңіз қосу үшін + түймесін түртіңіз.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Дүкенде бұл браузерге арналған нұсқасы жоқ.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Жүйе тілі, егер ол Venetium-да бар болса.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Бұл сайттар мен олардың барлық қосалқы домендері үшін сертификат қателері көрсетілмейді. Жою үшін біреуін сырғытыңыз.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Тақырыптар мен қолданбаларға қолдау көрсетілмейді.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Бұл өзгерістер Venetium қайта іске қосылғанда күшіне енеді.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Бұл құрылғы оған керек нәрсені істей алмайды";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Бұл файлда құпия сөздер жоқ";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Бұл дүкендегі кеңейтім емес.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Бұл веб-мекенжай емес.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Бұған қате конфигурация немесе байланысыңызды шабуылдаушының ұстап алуы себеп болуы мүмкін.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Бұл үшін әзірлеуші режимі керек.";
 
 /* vi_settings.mm */
 "This page" = "Осы бет";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Бүкіл құрылғы";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Тек әзірлеуші режимінде жұмыс істейді";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Осы бетте жұмыс істейді";

@@ -127,6 +127,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Χωρίς διαφημίσεις και ιχνηλάτες";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Αποκλεισμός περιεχομένου σε οποιαδήποτε σελίδα";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Αποκλεισμός αναδυόμενων παραθύρων";
 
@@ -151,6 +154,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Ακύρωση";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Ακυρώθηκε.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Δεν είναι δυνατή η εγγραφή στον επιλεγμένο φάκελο, οπότε το αρχείο πάει στις Λήψεις.";
 
@@ -159,6 +165,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Εξαιρέσεις πιστοποιητικών";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Αλλαγή δεδομένων που αντιγράφετε και επικολλάτε";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Έλεγχος για ενημερώσεις";
@@ -412,6 +421,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Θα μπορεί να:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Τα αρχεία της είναι κατεστραμμένα";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Η νέα έκδοση χρειάζεται περισσότερα δικαιώματα";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Η σελίδα της στο κατάστημα";
 
@@ -420,6 +435,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Εντοπισμός της τοποθεσίας σας";
 
 /* vi_settings.mm */
 "Language" = "Γλώσσα";
@@ -435,6 +453,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Το αρχείο καταγραφής αντιγράφηκε";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Διαχείριση των επεκτάσεών σας";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Μενού";
@@ -610,6 +631,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Προφίλ στο 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Ανάγνωση όλων των δεδομένων σας σε όλους τους ιστότοπους";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Ανάγνωση και αλλαγή όλων των δεδομένων σας σε όλους τους ιστότοπους";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Ανάγνωση και αλλαγή των δεδομένων σας σε:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Ανάγνωση δεδομένων που αντιγράφετε και επικολλάτε";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Ανάγνωση του ιστορικού περιήγησής σας";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Πρόσφατες καρτέλες";
 
@@ -676,6 +712,9 @@
 /* vi_files.mm */
 "Show in %@" = "Εμφάνιση στο %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Εμφάνιση ειδοποιήσεων";
+
 /* vi_password_ui.mm */
 "Show password" = "Εμφάνιση κωδικού";
 
@@ -708,6 +747,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Η κάμερα είναι απενεργοποιημένη για το Venetium στις ρυθμίσεις της συσκευής (Απόρρητο)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Δεν ήταν δυνατή η σύνδεση με το Chrome Web Store.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Η σύνδεση με τον ιστότοπο %@ διακόπηκε.";
@@ -772,23 +814,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Εδώ θα εμφανίζονται οι ιστότοποι που επισκέπτεστε συχνότερα. Πατήστε + για να προσθέσετε έναν μόνοι σας.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Το κατάστημα δεν έχει έκδοση αυτής της επέκτασης για αυτό το πρόγραμμα περιήγησης.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Η γλώσσα του συστήματος, αν τη διαθέτει το Venetium.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Τα σφάλματα πιστοποιητικού τους δεν εμφανίζονται, για τον ιστότοπο και όλους τους υποτομείς του. Σύρετε ένα για να το καταργήσετε.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Τα θέματα και οι εφαρμογές δεν υποστηρίζονται.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Οι αλλαγές ισχύουν από την επόμενη εκκίνηση του Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Αυτή η συσκευή δεν μπορεί να κάνει ό,τι χρειάζεται";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Αυτό το αρχείο δεν περιέχει κωδικούς";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Αυτή δεν είναι επέκταση του καταστήματος.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Αυτή δεν είναι διεύθυνση ιστού.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Αυτό μπορεί να οφείλεται σε εσφαλμένη διαμόρφωση ή σε κάποιον εισβολέα που υποκλέπτει τη σύνδεσή σας.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Απαιτείται η λειτουργία για προγραμματιστές.";
 
 /* vi_settings.mm */
 "This page" = "Αυτή η σελίδα";
@@ -936,6 +993,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Όλη η συσκευή";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Λειτουργεί μόνο στη λειτουργία για προγραμματιστές";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Λειτουργεί σε αυτή τη σελίδα";

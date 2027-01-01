@@ -133,6 +133,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Block ads and trackers";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Block content on any page";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Block pop-ups";
 
@@ -157,6 +160,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Cancel";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Cancelled.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Can’t write to the chosen folder, so the file goes to Downloads.";
 
@@ -165,6 +171,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Certificate exceptions";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Change data you copy and paste";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Check for updates";
@@ -418,6 +427,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "It will be able to:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Its files are damaged";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Its new version needs more rights";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Its page in the store";
 
@@ -426,6 +441,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Know where you are";
 
 /* vi_settings.mm */
 "Language" = "Language";
@@ -441,6 +459,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Log copied";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Manage your extensions";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menu";
@@ -616,6 +637,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profile on 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Read all your data on all websites";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Read and change all your data on all websites";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Read and change your data on:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Read data you copy and paste";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Read your browsing history";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Recent tabs";
 
@@ -682,6 +718,9 @@
 /* vi_files.mm */
 "Show in %@" = "Show in %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Show notifications";
+
 /* vi_password_ui.mm */
 "Show password" = "Show password";
 
@@ -714,6 +753,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "The camera is switched off for Venetium in the device’s settings (Privacy)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "The Chrome Web Store could not be reached.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "The connection to %@ was interrupted.";
@@ -778,23 +820,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "The sites you visit most will appear here. Tap + to add one yourself.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "The store has no version of this extension for this browser.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "The system's language, if Venetium has it.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Themes and apps are not supported.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "These take effect when Venetium starts again.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "This device cannot do what it needs";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "This file contains no passwords";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "This is no extension of the store.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "This is not a web address.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "This may be caused by a misconfiguration or by an attacker intercepting your connection.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "This needs the developer mode.";
 
 /* vi_settings.mm */
 "This page" = "This page";
@@ -942,6 +999,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Whole device";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Works in the developer mode only";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Works on this page";

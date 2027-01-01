@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "مسدود کردن تبلیغات و ردیاب‌ها";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "مسدود کردن محتوا در هر صفحه";
+
 /* vi_settings.mm */
 "Block pop-ups" = "مسدود کردن پنجره‌های بازشو";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "لغو";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "لغو شد.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "نوشتن در پوشه انتخاب‌شده ممکن نیست، پس فایل در «بارگیری‌ها» ذخیره می‌شود.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "استثناهای گواهی";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "تغییر داده‌هایی که کپی و جای‌گذاری می‌کنید";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "بررسی وجود به‌روزرسانی";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "خواهد توانست:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "فایل‌های افزونه آسیب دیده‌اند";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "نسخه جدید به مجوزهای بیشتری نیاز دارد";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "صفحهٔ آن در فروشگاه";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "دانستن مکان شما";
 
 /* vi_settings.mm */
 "Language" = "زبان";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "گزارش کپی شد";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "مدیریت افزونه‌های شما";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "منو";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "نمایه در 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "خواندن همه داده‌های شما در همه وب‌سایت‌ها";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "خواندن و تغییر همه داده‌های شما در همه وب‌سایت‌ها";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "خواندن و تغییر داده‌های شما در:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "خواندن داده‌هایی که کپی و جای‌گذاری می‌کنید";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "خواندن سابقه مرور شما";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "برگه‌های اخیر";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "نمایش در %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "نمایش اعلان‌ها";
+
 /* vi_password_ui.mm */
 "Show password" = "نمایش گذرواژه";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "دوربین برای Venetium در تنظیمات دستگاه (حریم خصوصی) خاموش است";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "اتصال به فروشگاه وب Chrome ممکن نشد.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "اتصال به %@ قطع شد.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "سایت‌هایی که بیشتر باز می‌کنید اینجا نمایش داده می‌شوند. برای افزودن سایت، + را لمس کنید.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "فروشگاه نسخه‌ای از این افزونه برای این مرورگر ندارد.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "زبان سیستم، اگر در Venetium موجود باشد.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "خطاهای گواهی این سایت‌ها و همه زیردامنه‌هایشان نشان داده نمی‌شود. برای حذف هر مورد، آن را بکشید.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "پوسته‌ها و برنامه‌ها پشتیبانی نمی‌شوند.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "این تنظیمات با راه‌اندازی دوباره Venetium اعمال می‌شوند.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "این دستگاه نمی‌تواند نیاز افزونه را برآورده کند";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "این فایل هیچ گذرواژه‌ای ندارد";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "این افزونه‌ای از فروشگاه نیست.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "این نشانی وب نیست.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ممکن است علت آن پیکربندی نادرست یا رهگیری اتصال شما توسط یک مهاجم باشد.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "این کار به حالت برنامه‌نویس نیاز دارد.";
 
 /* vi_settings.mm */
 "This page" = "این صفحه";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "کل دستگاه";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "فقط در حالت برنامه‌نویس کار می‌کند";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "در این صفحه کار می‌کند";

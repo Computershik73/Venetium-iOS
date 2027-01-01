@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "حظر الإعلانات وأدوات التتبّع";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "حظر المحتوى على أي صفحة";
+
 /* vi_settings.mm */
 "Block pop-ups" = "حظر النوافذ المنبثقة";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "إلغاء";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "تم الإلغاء.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "تتعذّر الكتابة في المجلد المختار، لذا سيُحفظ الملف في «التنزيلات».";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "استثناءات الشهادات";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "تغيير البيانات التي تنسخها وتلصقها";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "التحقق من وجود تحديثات";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "ستتمكن من:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "ملفات الإضافة تالفة";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "يحتاج الإصدار الجديد إلى أذونات أكثر";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "صفحتها في المتجر";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "معرفة موقعك";
 
 /* vi_settings.mm */
 "Language" = "اللغة";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "تم نسخ سجلّ الأحداث";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "إدارة إضافاتك";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "القائمة";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "الملف الشخصي على 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "قراءة جميع بياناتك على جميع المواقع";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "قراءة جميع بياناتك وتغييرها على جميع المواقع";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "قراءة بياناتك وتغييرها على:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "قراءة البيانات التي تنسخها وتلصقها";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "قراءة سجل التصفح";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "علامات التبويب الأخيرة";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "إظهار في %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "عرض الإشعارات";
+
 /* vi_password_ui.mm */
 "Show password" = "إظهار كلمة المرور";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "الكاميرا متوقفة لتطبيق Venetium في إعدادات الجهاز (الخصوصية)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "تعذّر الوصول إلى سوق Chrome الإلكتروني.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "تمت مقاطعة الاتصال بـ %@.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "ستظهر هنا المواقع التي تزورها كثيرًا. اضغط على + لإضافة موقع بنفسك.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "لا يوجد في السوق إصدار من هذه الإضافة لهذا المتصفح.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "لغة النظام، إذا كانت متوفرة في Venetium.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "لا تظهر أخطاء الشهادات لهذه المواقع ولجميع نطاقاتها الفرعية. اسحب أحدها لإزالته.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "المظاهر والتطبيقات غير مدعومة.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "تسري هذه الإعدادات عند إعادة تشغيل Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "لا يستطيع هذا الجهاز تلبية ما تحتاجه الإضافة";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "لا يحتوي هذا الملف على أي كلمات مرور";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "هذه ليست إضافة من السوق.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "هذا ليس عنوان ويب.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "قد يكون السبب إعدادًا خاطئًا أو مهاجمًا يعترض اتصالك.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "يتطلب هذا وضع المطوّر.";
 
 /* vi_settings.mm */
 "This page" = "هذه الصفحة";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "الجهاز بأكمله";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "تعمل في وضع المطوّر فقط";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "تعمل في هذه الصفحة";

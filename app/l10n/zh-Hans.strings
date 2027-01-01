@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "拦截广告和跟踪器";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "屏蔽任意网页上的内容";
+
 /* vi_settings.mm */
 "Block pop-ups" = "拦截弹出式窗口";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "取消";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "已取消。";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "无法写入所选文件夹，因此文件将保存到“下载内容”。";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "证书例外";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "更改您复制和粘贴的数据";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "检查更新";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "它将能够：";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "扩展程序的文件已损坏";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "新版本需要更多权限";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "应用商店页面";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "获知您的位置";
 
 /* vi_settings.mm */
 "Language" = "语言";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "已复制日志";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "管理您的扩展程序";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "菜单";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda 个人资料";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "读取您在所有网站上的所有数据";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "读取和更改您在所有网站上的所有数据";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "读取和更改您在以下网站上的数据：";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "读取您复制和粘贴的数据";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "读取您的浏览记录";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "最近用过的标签页";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "在 %@ 中显示";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "显示通知";
+
 /* vi_password_ui.mm */
 "Show password" = "显示密码";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "设备的设置（隐私）中已关闭 Venetium 的摄像头";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "无法连接到 Chrome 应用商店。";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "与 %@ 的连接已中断。";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "您最常访问的网站会显示在这里。轻点 + 可自行添加网站。";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "商店中没有适用于此浏览器的版本。";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "系统语言（如果 Venetium 支持该语言）。";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "不会显示这些网站及其所有子域名的证书错误。滑动某一项即可将其移除。";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "不支持主题和应用。";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "这些设置将在 Venetium 重新启动后生效。";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "此设备无法满足扩展程序的需要";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "此文件不含任何密码";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "这不是商店中的扩展程序。";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "这不是网址。";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "出现此问题的原因可能是配置有误或您的连接被拦截了。";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "这需要开发者模式。";
 
 /* vi_settings.mm */
 "This page" = "当前网页";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "整个设备";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "仅在开发者模式下运行";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "在此页面上运行";

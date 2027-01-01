@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Blokir iklan dan pelacak";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Memblokir konten di halaman mana pun";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Blokir pop-up";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Batal";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Dibatalkan.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Tidak dapat menulis ke folder yang dipilih, jadi file disimpan ke Download.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Pengecualian sertifikat";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Mengubah data yang Anda salin dan tempel";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Periksa update";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Ekstensi ini akan dapat:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "File ekstensi rusak";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Versi barunya memerlukan lebih banyak izin";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Halamannya di toko";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Mengetahui lokasi Anda";
 
 /* vi_settings.mm */
 "Language" = "Bahasa";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Log disalin";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Mengelola ekstensi Anda";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menu";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profil di 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Membaca semua data Anda di semua situs web";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Membaca dan mengubah semua data Anda di semua situs web";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Membaca dan mengubah data Anda di:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Membaca data yang Anda salin dan tempel";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Membaca histori penjelajahan Anda";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Tab terbaru";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "Tampilkan di %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Menampilkan notifikasi";
+
 /* vi_password_ui.mm */
 "Show password" = "Tampilkan sandi";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Kamera dimatikan untuk Venetium di pengaturan perangkat (Privasi)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Chrome Web Store tidak dapat dihubungi.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Koneksi ke %@ terputus.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Situs yang paling sering Anda kunjungi akan muncul di sini. Ketuk + untuk menambahkan sendiri.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Toko tidak memiliki versi ekstensi ini untuk browser ini.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Bahasa sistem, jika tersedia di Venetium.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Error sertifikat situs ini tidak ditampilkan: situs beserta semua subdomainnya. Geser salah satunya untuk menghapus.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Tema dan aplikasi tidak didukung.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Perubahan ini berlaku saat Venetium dimulai ulang.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Perangkat ini tidak dapat melakukan yang diperlukan ekstensi";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "File ini tidak berisi sandi";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Ini bukan ekstensi dari toko.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Ini bukan alamat web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Hal ini mungkin disebabkan oleh kesalahan konfigurasi atau penyerang yang menyadap koneksi Anda.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Ini memerlukan mode developer.";
 
 /* vi_settings.mm */
 "This page" = "Halaman ini";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Seluruh perangkat";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Hanya berfungsi dalam mode developer";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Bekerja di halaman ini";

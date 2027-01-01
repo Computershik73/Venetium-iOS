@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "광고 및 추적기 차단";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "모든 페이지의 콘텐츠 차단";
+
 /* vi_settings.mm */
 "Block pop-ups" = "팝업 차단";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "취소";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "취소되었습니다.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "선택한 폴더에 쓸 수 없어 파일이 ‘다운로드’에 저장됩니다.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "인증서 예외";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "복사하여 붙여넣는 데이터 변경";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "업데이트 확인";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "다음을 할 수 있게 됩니다:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "확장 프로그램 파일이 손상되었습니다";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "새 버전에 더 많은 권한이 필요합니다";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "스토어의 페이지";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "현재 위치 확인";
 
 /* vi_settings.mm */
 "Language" = "언어";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "로그 복사됨";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "확장 프로그램 관리";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "메뉴";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda 프로필";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "모든 웹사이트의 모든 데이터 읽기";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "모든 웹사이트의 모든 데이터 읽기 및 변경";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "다음 사이트의 데이터 읽기 및 변경:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "복사하여 붙여넣는 데이터 읽기";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "인터넷 사용 기록 읽기";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "최근 탭";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "%@에서 보기";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "알림 표시";
+
 /* vi_password_ui.mm */
 "Show password" = "비밀번호 표시";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "기기 설정(개인 정보 보호)에서 Venetium의 카메라가 꺼져 있습니다";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Chrome 웹 스토어에 연결할 수 없습니다.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "%@에 대한 연결이 중단되었습니다.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "자주 방문하는 사이트가 여기에 표시됩니다. 직접 추가하려면 +를 탭하세요.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "스토어에 이 브라우저용 버전이 없습니다.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "시스템 언어(Venetium에서 지원하는 경우).";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "이 사이트 및 모든 하위 도메인의 인증서 오류는 표시되지 않습니다. 항목을 스와이프하면 삭제됩니다.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "테마와 앱은 지원되지 않습니다.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "이 설정은 Venetium을 다시 시작하면 적용됩니다.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "이 기기는 확장 프로그램에 필요한 기능이 없습니다";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "이 파일에는 비밀번호가 없습니다";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "스토어의 확장 프로그램이 아닙니다.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "웹 주소가 아닙니다.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "이 문제는 잘못된 구성이나 공격자의 연결 가로채기로 인해 발생할 수 있습니다.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "개발자 모드가 필요합니다.";
 
 /* vi_settings.mm */
 "This page" = "현재 페이지";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "전체 기기";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "개발자 모드에서만 작동합니다";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "이 페이지에서 작동함";

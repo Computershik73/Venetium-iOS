@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "封鎖廣告和追蹤器";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "封鎖任何網頁上的內容";
+
 /* vi_settings.mm */
 "Block pop-ups" = "封鎖彈出式視窗";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "取消";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "已取消。";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "無法寫入所選資料夾，因此檔案會存到「下載內容」。";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "憑證例外";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "變更您複製和貼上的資料";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "檢查更新";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "它將能夠：";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "擴充功能的檔案已損毀";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "新版本需要更多權限";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "線上應用程式商店頁面";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "得知您的位置";
 
 /* vi_settings.mm */
 "Language" = "語言";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "已複製記錄檔";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "管理您的擴充功能";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "選單";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda 個人檔案";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "讀取您在所有網站上的所有資料";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "讀取及變更您在所有網站上的所有資料";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "讀取及變更您在下列網站上的資料：";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "讀取您複製和貼上的資料";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "讀取您的瀏覽紀錄";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "最近使用的分頁";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "在 %@ 中顯示";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "顯示通知";
+
 /* vi_password_ui.mm */
 "Show password" = "顯示密碼";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "裝置的設定（隱私權）中已關閉 Venetium 的相機";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "無法連線到 Chrome 線上應用程式商店。";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "與 %@ 的連線中斷。";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "您最常造訪的網站會顯示在這裡。點一下 + 即可自行加入網站。";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "商店中沒有適用於此瀏覽器的版本。";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "系統語言 (如果 Venetium 支援該語言)。";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "不會顯示這些網站及其所有子網域的憑證錯誤。滑動任一項目即可移除。";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "不支援主題和應用程式。";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "這些設定會在 Venetium 重新啟動後生效。";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "此裝置無法滿足擴充功能的需求";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "這個檔案不含任何密碼";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "這不是商店中的擴充功能。";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "這不是網址。";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "這可能是因為設定錯誤，或是有攻擊者攔截了你的連線。";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "這需要開發人員模式。";
 
 /* vi_settings.mm */
 "This page" = "目前的網頁";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "整部裝置";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "僅在開發人員模式下運作";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "在此頁面上運作";

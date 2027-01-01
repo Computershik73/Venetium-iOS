@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "विज्ञापन और ट्रैकर ब्लॉक करें";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "किसी भी पेज पर सामग्री रोकना";
+
 /* vi_settings.mm */
 "Block pop-ups" = "पॉप-अप ब्लॉक करें";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "रद्द करें";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "रद्द किया गया।";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "चुने गए फ़ोल्डर में लिखा नहीं जा सकता, इसलिए फ़ाइल डाउनलोड में जाएगी.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "सर्टिफ़िकेट के अपवाद";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "कॉपी और पेस्ट किया गया आपका डेटा बदलना";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "अपडेट देखें";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "यह कर सकेगा:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "एक्सटेंशन की फ़ाइलें खराब हैं";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "नए वर्शन को और अधिकार चाहिए";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "स्टोर में इसका पेज";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "आपकी जगह जानना";
 
 /* vi_settings.mm */
 "Language" = "भाषा";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "लॉग कॉपी किया गया";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "आपके एक्सटेंशन प्रबंधित करना";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "मेन्यू";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda पर प्रोफ़ाइल";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "सभी वेबसाइटों पर आपका सारा डेटा पढ़ना";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "सभी वेबसाइटों पर आपका सारा डेटा पढ़ना और बदलना";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "इन पर आपका डेटा पढ़ना और बदलना:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "कॉपी और पेस्ट किया गया आपका डेटा पढ़ना";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "आपका ब्राउज़िंग इतिहास पढ़ना";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "हाल ही के टैब";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "%@ में दिखाएं";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "सूचनाएँ दिखाना";
+
 /* vi_password_ui.mm */
 "Show password" = "पासवर्ड दिखाएं";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "डिवाइस की सेटिंग (गोपनीयता) में Venetium के लिए कैमरा बंद है";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Chrome वेब स्टोर से संपर्क नहीं हो सका।";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "%@ से कनेक्शन में रुकावट आई.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "जिन साइटों को आप सबसे ज़्यादा खोलते हैं, वे यहाँ दिखेंगी। खुद कोई साइट जोड़ने के लिए + पर टैप करें।";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "स्टोर में इस ब्राउज़र के लिए इस एक्सटेंशन का कोई वर्शन नहीं है।";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "सिस्टम की भाषा, अगर वह Venetium में उपलब्ध हो.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "इनकी सर्टिफ़िकेट गड़बड़ियां नहीं दिखाई जातीं: साइट की और उसके सभी सबडोमेन की. किसी को हटाने के लिए उस पर स्वाइप करें.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "थीम और ऐप्लिकेशन समर्थित नहीं हैं।";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "ये बदलाव Venetium के फिर से शुरू होने पर लागू होंगे.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "यह डिवाइस वह नहीं कर सकता जो एक्सटेंशन को चाहिए";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "इस फ़ाइल में कोई पासवर्ड नहीं है";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "यह स्टोर का एक्सटेंशन नहीं है।";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "यह वेब पता नहीं है।";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ऐसा गलत कॉन्फ़िगरेशन की वजह से या किसी हमलावर के आपके कनेक्शन में दखल देने की वजह से हो सकता है.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "इसके लिए डेवलपर मोड चाहिए।";
 
 /* vi_settings.mm */
 "This page" = "यह पेज";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "पूरा डिवाइस";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "केवल डेवलपर मोड में काम करता है";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "इस पेज पर काम करता है";

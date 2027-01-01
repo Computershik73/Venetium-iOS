@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Chặn quảng cáo, trình theo dõi";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Chặn nội dung trên bất kỳ trang nào";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Chặn cửa sổ bật lên";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Hủy";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Đã hủy.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Không thể ghi vào thư mục đã chọn nên tệp sẽ được lưu vào Tệp đã tải xuống.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Ngoại lệ chứng chỉ";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Thay đổi dữ liệu bạn sao chép và dán";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Kiểm tra bản cập nhật";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Tiện ích sẽ có thể:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Tệp của tiện ích bị hỏng";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Phiên bản mới cần thêm quyền";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Trang trong cửa hàng";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Biết vị trí của bạn";
 
 /* vi_settings.mm */
 "Language" = "Ngôn ngữ";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Đã sao chép nhật ký";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Quản lý các tiện ích của bạn";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Trình đơn";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Hồ sơ trên 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Đọc mọi dữ liệu của bạn trên mọi trang web";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Đọc và thay đổi mọi dữ liệu của bạn trên mọi trang web";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Đọc và thay đổi dữ liệu của bạn trên:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Đọc dữ liệu bạn sao chép và dán";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Đọc lịch sử duyệt web của bạn";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Thẻ gần đây";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "Hiển thị trong %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Hiện thông báo";
+
 /* vi_password_ui.mm */
 "Show password" = "Hiện mật khẩu";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Camera đang bị tắt đối với Venetium trong cài đặt của thiết bị (Quyền riêng tư)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Không thể kết nối với Cửa hàng Chrome trực tuyến.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Kết nối tới %@ đã bị gián đoạn.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Các trang web bạn truy cập nhiều nhất sẽ xuất hiện ở đây. Chạm vào + để tự thêm trang web.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Cửa hàng không có phiên bản của tiện ích này cho trình duyệt này.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Ngôn ngữ của hệ thống, nếu Venetium có hỗ trợ.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Lỗi chứng chỉ của các trang này sẽ không hiển thị: cả trang web và mọi miền con của nó. Vuốt một mục để xóa.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Không hỗ trợ giao diện và ứng dụng.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Các thay đổi này có hiệu lực khi Venetium khởi động lại.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Thiết bị này không làm được điều tiện ích cần";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Tệp này không có mật khẩu nào";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Đây không phải là tiện ích của cửa hàng.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Đây không phải là địa chỉ web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Điều này có thể do cấu hình sai hoặc do kẻ tấn công đang chặn kết nối của bạn.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Việc này cần chế độ nhà phát triển.";
 
 /* vi_settings.mm */
 "This page" = "Trang này";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Toàn bộ thiết bị";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Chỉ hoạt động trong chế độ nhà phát triển";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Hoạt động trên trang này";

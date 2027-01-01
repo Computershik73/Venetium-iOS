@@ -76,6 +76,11 @@ class ApiProvider : public extensions::ExtensionsAPIProvider {
       extensions::ManifestHandlerRegistry* registry) override {}
 };
 
+// (Marks a text for tools/build-l10n.py; it is looked up by Localized().)
+constexpr const char* Words(const char* text) {
+  return text;
+}
+
 struct Sentence {
   const char* text;
   std::vector<APIPermissionID> any_of;
@@ -84,23 +89,23 @@ struct Sentence {
 // In the order of their weight.
 const std::vector<Sentence>& Sentences() {
   static const base::NoDestructor<std::vector<Sentence>> sentences({
-      {"Read and change all your data on all websites",
+      {Words("Read and change all your data on all websites"),
        {APIPermissionID::kFullAccess, APIPermissionID::kHostsAll,
         APIPermissionID::kDebugger}},
-      {"Read all your data on all websites",
+      {Words("Read all your data on all websites"),
        {APIPermissionID::kHostsAllReadOnly}},
-      {"Read your browsing history",
+      {Words("Read your browsing history"),
        {APIPermissionID::kTab, APIPermissionID::kWebNavigation,
         APIPermissionID::kDeclarativeNetRequestFeedback,
         APIPermissionID::kHistory, APIPermissionID::kProcesses}},
-      {"Block content on any page",
+      {Words("Block content on any page"),
        {APIPermissionID::kDeclarativeNetRequest,
         APIPermissionID::kDeclarativeWebRequest}},
-      {"Know where you are", {APIPermissionID::kGeolocation}},
-      {"Read data you copy and paste", {APIPermissionID::kClipboardRead}},
-      {"Change data you copy and paste", {APIPermissionID::kClipboardWrite}},
-      {"Show notifications", {APIPermissionID::kNotifications}},
-      {"Manage your extensions", {APIPermissionID::kManagement}},
+      {Words("Know where you are"), {APIPermissionID::kGeolocation}},
+      {Words("Read data you copy and paste"), {APIPermissionID::kClipboardRead}},
+      {Words("Change data you copy and paste"), {APIPermissionID::kClipboardWrite}},
+      {Words("Show notifications"), {APIPermissionID::kNotifications}},
+      {Words("Manage your extensions"), {APIPermissionID::kManagement}},
   });
   return *sentences;
 }

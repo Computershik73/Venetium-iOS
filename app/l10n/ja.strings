@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "広告とトラッカーをブロック";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "任意のページのコンテンツのブロック";
+
 /* vi_settings.mm */
 "Block pop-ups" = "ポップアップをブロック";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "キャンセル";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "キャンセルしました。";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "選択したフォルダに書き込めないため、ファイルは「ダウンロード」に保存されます。";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "証明書の例外";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "コピーして貼り付けるデータの変更";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "アップデートを確認";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "次のことができるようになります：";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "拡張機能のファイルが破損しています";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "新しいバージョンには追加の権限が必要です";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "ストアのページ";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "現在地の取得";
 
 /* vi_settings.mm */
 "Language" = "言語";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "ログをコピーしました";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "拡張機能の管理";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "メニュー";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "4pda のプロフィール";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "すべてのウェブサイト上のすべてのデータの読み取り";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "すべてのウェブサイト上のすべてのデータの読み取りと変更";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "次のサイト上のデータの読み取りと変更:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "コピーして貼り付けるデータの読み取り";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "閲覧履歴の読み取り";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "最近使ったタブ";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "%@ で表示";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "通知の表示";
+
 /* vi_password_ui.mm */
 "Show password" = "パスワードを表示";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "端末の設定（プライバシー）で Venetium のカメラがオフになっています";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Chrome ウェブストアに接続できませんでした。";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "%@ への接続が中断されました。";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "よくアクセスするサイトがここに表示されます。+ をタップすると自分で追加できます。";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "このブラウザ用のバージョンはストアにありません。";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "システムの言語（Venetium が対応している場合）。";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "これらのサイトとそのすべてのサブドメインでは、証明書エラーが表示されません。スワイプすると削除できます。";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "テーマとアプリには対応していません。";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "これらの設定は Venetium の再起動後に有効になります。";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "このデバイスは拡張機能の要件を満たしていません";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "このファイルにパスワードはありません";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "これはストアの拡張機能ではありません。";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "ウェブアドレスではありません。";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "これは、設定が間違っているか、悪意のあるユーザーによって接続が妨害されていることが原因であると考えられます。";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "デベロッパー モードが必要です。";
 
 /* vi_settings.mm */
 "This page" = "現在のページ";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "デバイス全体";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "デベロッパー モードでのみ動作します";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "このページで動作中";

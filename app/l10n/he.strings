@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "חסימת מודעות ורכיבי מעקב";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "חסימת תוכן בכל דף";
+
 /* vi_settings.mm */
 "Block pop-ups" = "חסימת חלונות קופצים";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ביטול";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "בוטל.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "לא ניתן לכתוב בתיקייה שנבחרה, ולכן הקובץ נשמר ב\"הורדות\".";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "חריגים לאישורים";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "שינוי נתונים שמעתיקים ומדביקים";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "בדיקת עדכונים";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "הוא יוכל:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "קובצי התוסף פגומים";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "הגרסה החדשה זקוקה להרשאות נוספות";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "הדף שלו בחנות";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "איתור המיקום שלך";
 
 /* vi_settings.mm */
 "Language" = "שפה";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "היומן הועתק";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "ניהול התוספים שלך";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "תפריט";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "פרופיל ב-4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "קריאה של כל הנתונים שלך בכל האתרים";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "קריאה ושינוי של כל הנתונים שלך בכל האתרים";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "קריאה ושינוי של הנתונים שלך ב:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "קריאת נתונים שמעתיקים ומדביקים";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "קריאת היסטוריית הגלישה שלך";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "כרטיסיות אחרונות";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "הצגה ב-%@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "הצגת התראות";
+
 /* vi_password_ui.mm */
 "Show password" = "הצגת הסיסמה";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "המצלמה כבויה עבור Venetium בהגדרות המכשיר (פרטיות)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "אי אפשר להתחבר לחנות האינטרנט של Chrome.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "החיבור אל %@ הופסק.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "האתרים שבהם ביקרת הכי הרבה יופיעו כאן. יש להקיש על + כדי להוסיף אתר.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "אין בחנות גרסה של התוסף הזה לדפדפן הזה.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "שפת המערכת, אם היא קיימת ב-Venetium.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "שגיאות האישור שלהם לא מוצגות: של האתר ושל כל תת-הדומיינים שלו. אפשר להחליק על פריט כדי להסיר אותו.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "אין תמיכה בעיצובים ובאפליקציות.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "השינויים ייכנסו לתוקף כש-Venetium יופעל מחדש.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "המכשיר הזה לא מסוגל למה שהתוסף צריך";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "אין בקובץ הזה סיסמאות";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "זה לא תוסף מהחנות.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "זו אינה כתובת אינטרנט.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "ייתכן שהסיבה לכך היא הגדרה שגויה או תוקף שמיירט את החיבור שלך.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "נדרש לכך מצב מפתח.";
 
 /* vi_settings.mm */
 "This page" = "הדף הזה";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "כל המכשיר";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "פועל רק במצב מפתח";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "פועל בדף הזה";

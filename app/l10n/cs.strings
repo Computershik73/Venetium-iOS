@@ -127,6 +127,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Blokovat reklamy a sledování";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Blokovat obsah na libovolné stránce";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Blokovat vyskakovací okna";
 
@@ -151,6 +154,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Zrušit";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Zrušeno.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Do vybrané složky nelze zapisovat, soubor se proto uloží do Stažených.";
 
@@ -159,6 +165,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Výjimky certifikátů";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Měnit data, která kopírujete a vkládáte";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Zkontrolovat aktualizace";
@@ -412,6 +421,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Bude moci:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Soubory rozšíření jsou poškozené";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Nová verze potřebuje více oprávnění";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Stránka v obchodě";
 
@@ -420,6 +435,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Zjišťovat vaši polohu";
 
 /* vi_settings.mm */
 "Language" = "Jazyk";
@@ -435,6 +453,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Protokol zkopírován";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Spravovat vaše rozšíření";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Nabídka";
@@ -610,6 +631,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profil na 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Číst všechna vaše data na všech webech";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Číst a měnit všechna vaše data na všech webech";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Číst a měnit vaše data na:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Číst data, která kopírujete a vkládáte";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Číst historii prohlížení";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Nedávné karty";
 
@@ -676,6 +712,9 @@
 /* vi_files.mm */
 "Show in %@" = "Zobrazit v %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Zobrazovat oznámení";
+
 /* vi_password_ui.mm */
 "Show password" = "Zobrazit heslo";
 
@@ -708,6 +747,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Kamera je pro Venetium vypnutá v nastavení zařízení (Soukromí)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "K Internetovému obchodu Chrome se nelze připojit.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Připojení k webu %@ bylo přerušeno.";
@@ -772,23 +814,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Zde se objeví weby, které navštěvujete nejčastěji. Klepnutím na + přidáte web sami.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "V obchodě není verze tohoto rozšíření pro tento prohlížeč.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Jazyk systému, pokud jej Venetium podporuje.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Chyby certifikátů těchto webů a všech jejich subdomén se nezobrazují. Přejetím po položce ji odstraníte.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Motivy a aplikace nejsou podporovány.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Tato nastavení se projeví po dalším spuštění Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Toto zařízení neumí, co rozšíření potřebuje";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Tento soubor neobsahuje žádná hesla";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Toto není rozšíření z obchodu.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Toto není webová adresa.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Příčinou může být chybná konfigurace nebo útočník, který zachycuje vaše připojení.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "K tomu je potřeba režim pro vývojáře.";
 
 /* vi_settings.mm */
 "This page" = "Tato stránka";
@@ -936,6 +993,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Celé zařízení";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Funguje jen v režimu pro vývojáře";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Funguje na této stránce";

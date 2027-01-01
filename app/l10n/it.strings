@@ -126,6 +126,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Blocca annunci e tracker";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Bloccare contenuti su qualsiasi pagina";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Blocca popup";
 
@@ -150,6 +153,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Annulla";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Annullato.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Impossibile scrivere nella cartella scelta, quindi il file va in Download.";
 
@@ -158,6 +164,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Eccezioni certificati";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Modificare i dati che copi e incolli";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Cerca aggiornamenti";
@@ -411,6 +420,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Potrà:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "I suoi file sono danneggiati";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "La nuova versione richiede più autorizzazioni";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "La sua pagina nello store";
 
@@ -419,6 +434,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Conoscere la posizione";
 
 /* vi_settings.mm */
 "Language" = "Lingua";
@@ -434,6 +452,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Registro copiato";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Gestire le estensioni";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menu";
@@ -609,6 +630,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profilo su 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Leggere tutti i dati su tutti i siti web";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Leggere e modificare tutti i dati su tutti i siti web";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Leggere e modificare i dati su:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Leggere i dati che copi e incolli";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Leggere la cronologia di navigazione";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Schede recenti";
 
@@ -675,6 +711,9 @@
 /* vi_files.mm */
 "Show in %@" = "Mostra in %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Mostrare notifiche";
+
 /* vi_password_ui.mm */
 "Show password" = "Mostra password";
 
@@ -707,6 +746,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "La fotocamera è disattivata per Venetium nelle impostazioni del dispositivo (Privacy)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Impossibile raggiungere il Chrome Web Store.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "La connessione a %@ è stata interrotta.";
@@ -771,23 +813,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Qui appariranno i siti che visiti più spesso. Tocca + per aggiungerne uno.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Lo store non ha una versione di questa estensione per questo browser.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "La lingua del sistema, se Venetium la include.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Gli errori del certificato di questi siti e di tutti i loro sottodomini non vengono mostrati. Scorri su un’eccezione per rimuoverla.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Temi e app non sono supportati.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Queste impostazioni hanno effetto al prossimo avvio di Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Questo dispositivo non può fare ciò di cui ha bisogno";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Questo file non contiene password";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Questa non è un’estensione dello store.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Questo non è un indirizzo web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Il problema potrebbe essere causato da un’errata configurazione o dall’intercettazione della connessione da parte di un utente malintenzionato.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Serve la modalità sviluppatore.";
 
 /* vi_settings.mm */
 "This page" = "Questa pagina";
@@ -935,6 +992,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Intero dispositivo";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Funziona solo in modalità sviluppatore";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Funziona su questa pagina";

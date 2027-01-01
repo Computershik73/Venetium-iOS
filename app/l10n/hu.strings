@@ -127,6 +127,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Hirdetések és követők letiltása";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Tartalom letiltása bármely oldalon";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Előugró ablakok letiltása";
 
@@ -151,6 +154,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Mégse";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Megszakítva.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "A kiválasztott mappába nem lehet írni, ezért a fájl a Letöltésekbe kerül.";
 
@@ -159,6 +165,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Tanúsítványkivételek";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "A másolt és beillesztett adatok módosítása";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Frissítések keresése";
@@ -412,6 +421,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Képes lesz erre:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "A bővítmény fájljai sérültek";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Az új verzió több jogot kér";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Oldala az áruházban";
 
@@ -420,6 +435,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Az Ön helyének lekérdezése";
 
 /* vi_settings.mm */
 "Language" = "Nyelv";
@@ -435,6 +453,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Napló másolva";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "A bővítmények kezelése";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Menü";
@@ -610,6 +631,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profil a 4pda-n";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Az Ön összes adatának olvasása minden webhelyen";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Az Ön összes adatának olvasása és módosítása minden webhelyen";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Adatainak olvasása és módosítása itt:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "A másolt és beillesztett adatok olvasása";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "A böngészési előzmények olvasása";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "Legutóbbi lapok";
 
@@ -676,6 +712,9 @@
 /* vi_files.mm */
 "Show in %@" = "Megjelenítés: %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Értesítések megjelenítése";
+
 /* vi_password_ui.mm */
 "Show password" = "Jelszó megjelenítése";
 
@@ -708,6 +747,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "A kamera ki van kapcsolva a Venetium számára az eszköz beállításaiban (Adatvédelem)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "A Chrome Webáruház nem érhető el.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "A kapcsolat a(z) %@ webhellyel megszakadt.";
@@ -772,23 +814,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Itt jelennek meg a leggyakrabban felkeresett webhelyek. Koppintson a + jelre, ha saját maga szeretne hozzáadni egyet.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Az áruházban nincs ehhez a böngészőhöz való verzió.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "A rendszer nyelve, ha a Venetium ismeri.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Ezeknek a webhelyeknek és összes aldomainjüknek nem jelennek meg a tanúsítványhibái. Egy elem eltávolításához húzza el.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "A témák és alkalmazások nem támogatottak.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Ezek a Venetium következő indításakor lépnek életbe.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Ez az eszköz nem képes arra, amire a bővítménynek szüksége van";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Ez a fájl nem tartalmaz jelszavakat";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Ez nem az áruházból származó bővítmény.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Ez nem webcím.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Ezt hibás konfiguráció vagy a kapcsolatot lehallgató támadó okozhatja.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Ehhez fejlesztői mód szükséges.";
 
 /* vi_settings.mm */
 "This page" = "Ez az oldal";
@@ -936,6 +993,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Teljes eszköz";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Csak fejlesztői módban működik";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Működik ezen az oldalon";

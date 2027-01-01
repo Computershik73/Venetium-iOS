@@ -127,6 +127,9 @@
 /* vi_settings.mm */
 "Block ads and trackers" = "Blochează anunțuri și trackere";
 
+/* vi_extensions_client.cc */
+"Block content on any page" = "Să blocheze conținut pe orice pagină";
+
 /* vi_settings.mm */
 "Block pop-ups" = "Blochează ferestrele pop-up";
 
@@ -151,6 +154,9 @@
 /* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Anulează";
 
+/* vi_extension_installs.cc */
+"Cancelled." = "Anulat.";
+
 /* vi_downloads.mm */
 "Can’t write to the chosen folder, so the file goes to Downloads." = "Nu se poate scrie în folderul ales, așa că fișierul ajunge în Descărcări.";
 
@@ -159,6 +165,9 @@
 
 /* vi_settings.mm */
 "Certificate exceptions" = "Excepții de certificat";
+
+/* vi_extensions_client.cc */
+"Change data you copy and paste" = "Să modifice datele pe care le copiați și le inserați";
 
 /* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Caută actualizări";
@@ -412,6 +421,12 @@
 /* vi_extensions_ui.mm */
 "It will be able to:" = "Va putea:";
 
+/* vi_extensions.cc */
+"Its files are damaged" = "Fișierele extensiei sunt deteriorate";
+
+/* vi_extensions.cc */
+"Its new version needs more rights" = "Versiunea nouă are nevoie de mai multe drepturi";
+
 /* vi_extensions_ui.mm */
 "Its page in the store" = "Pagina sa din magazin";
 
@@ -420,6 +435,9 @@
 
 /* vi_settings.mm */
 "JavaScript JIT" = "JavaScript JIT";
+
+/* vi_extensions_client.cc */
+"Know where you are" = "Să afle unde vă aflați";
 
 /* vi_settings.mm */
 "Language" = "Limbă";
@@ -435,6 +453,9 @@
 
 /* vi_settings.mm */
 "Log copied" = "Jurnal copiat";
+
+/* vi_extensions_client.cc */
+"Manage your extensions" = "Să gestioneze extensiile dvs.";
 
 /* vi_browser.mm, vi_downloads_ui.mm */
 "Menu" = "Meniu";
@@ -610,6 +631,21 @@
 /* vi_settings.mm */
 "Profile on 4pda" = "Profil pe 4pda";
 
+/* vi_extensions_client.cc */
+"Read all your data on all websites" = "Să citească toate datele dvs. pe toate site-urile";
+
+/* vi_extensions_client.cc */
+"Read and change all your data on all websites" = "Să citească și să modifice toate datele dvs. pe toate site-urile";
+
+/* vi_extensions_client.cc */
+"Read and change your data on:" = "Să citească și să modifice datele dvs. pe:";
+
+/* vi_extensions_client.cc */
+"Read data you copy and paste" = "Să citească datele pe care le copiați și le inserați";
+
+/* vi_extensions_client.cc */
+"Read your browsing history" = "Să citească istoricul de navigare";
+
 /* vi_browser_lists.mm, vi_browser_menu.mm */
 "Recent tabs" = "File recente";
 
@@ -676,6 +712,9 @@
 /* vi_files.mm */
 "Show in %@" = "Arată în %@";
 
+/* vi_extensions_client.cc */
+"Show notifications" = "Să afișeze notificări";
+
 /* vi_password_ui.mm */
 "Show password" = "Afișează parola";
 
@@ -708,6 +747,9 @@
 
 /* vi_capture.mm */
 "The camera is switched off for Venetium in the device’s settings (Privacy)" = "Camera este dezactivată pentru Venetium în setările dispozitivului (Confidențialitate)";
+
+/* vi_extension_installs.cc */
+"The Chrome Web Store could not be reached." = "Magazinul web Chrome nu a putut fi contactat.";
 
 /* vi_error_page.mm */
 "The connection to %@ was interrupted." = "Conexiunea la %@ a fost întreruptă.";
@@ -772,23 +814,38 @@
 /* vi_new_tab_page.mm */
 "The sites you visit most will appear here. Tap + to add one yourself." = "Aici vor apărea site-urile pe care le vizitați cel mai des. Atingeți + pentru a adăuga unul.";
 
+/* vi_extension_installs.cc */
+"The store has no version of this extension for this browser." = "Magazinul nu are o versiune a acestei extensii pentru acest browser.";
+
 /* vi_settings.mm */
 "The system's language, if Venetium has it." = "Limba sistemului, dacă Venetium o are.";
 
 /* vi_settings.mm */
 "Their certificate errors are not shown: the site and all of its subdomains. Swipe one to remove it." = "Erorile lor de certificat nu sunt afișate: pentru site și toate subdomeniile sale. Glisează pe unul pentru a-l elimina.";
 
+/* vi_extension_installs.cc, vi_extension_system.cc */
+"Themes and apps are not supported." = "Temele și aplicațiile nu sunt acceptate.";
+
 /* vi_settings.mm */
 "These take effect when Venetium starts again." = "Acestea se aplică la următoarea pornire a Venetium.";
 
+/* vi_extensions.cc */
+"This device cannot do what it needs" = "Acest dispozitiv nu poate face ce are nevoie extensia";
+
 /* vi_password_ui.mm */
 "This file contains no passwords" = "Acest fișier nu conține parole";
+
+/* vi_extension_installs.cc */
+"This is no extension of the store." = "Aceasta nu este o extensie din magazin.";
 
 /* vi_new_tab_page.mm */
 "This is not a web address." = "Aceasta nu este o adresă web.";
 
 /* vi_error_page.mm */
 "This may be caused by a misconfiguration or by an attacker intercepting your connection." = "Cauza poate fi o configurare greșită sau un atacator care îți interceptează conexiunea.";
+
+/* vi_extensions.cc */
+"This needs the developer mode." = "Este necesar modul pentru dezvoltatori.";
 
 /* vi_settings.mm */
 "This page" = "Această pagină";
@@ -936,6 +993,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Tot dispozitivul";
+
+/* vi_extensions.cc */
+"Works in the developer mode only" = "Funcționează numai în modul pentru dezvoltatori";
 
 /* vi_extensions_ui.mm */
 "Works on this page" = "Funcționează pe această pagină";
