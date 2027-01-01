@@ -72,6 +72,8 @@ UIColor* VIRGB(int rgb);
 // flat one of Chrome 40 (January 2015), the first in Material Design. Its bars
 // have no gradients and no lines of light, its corners hardly a radius.
 BOOL VIFlatLook();
+// Only from iOS 7 on, whose own look is flat; iOS 5 and 6 are not asked about it.
+BOOL VIMayLookFlat();
 
 @interface VIPalette : NSObject
 // The theme the settings ask for (VIStore's darkTheme).

@@ -464,8 +464,12 @@ void Draw(VIIcon icon) {
 
 }  // namespace
 
+BOOL VIMayLookFlat() {
+  return kCFCoreFoundationVersionNumber >= 847.2;  // iOS 7.0
+}
+
 BOOL VIFlatLook() {
-  return [VIStore sharedStore].flatLook;
+  return VIMayLookFlat() && [VIStore sharedStore].flatLook;
 }
 
 UIImage* VIIconImage(VIIcon icon, CGFloat size, UIColor* color) {

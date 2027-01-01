@@ -925,8 +925,7 @@ const std::vector<Section>& Sections() {
     std::vector<Section> all = {
       {kBasics, {kSearchEngine, kHomePage, kLanguage}},
       {kAppearance,
-       {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme,
-        kFlatLook, kPageZoom}},
+       {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme, kPageZoom}},
       {kSiteSettings,
        {kAdBlock, kBlockPopups, kJavaScript, kImages, kDesktopByDefault}},
       {kDownloads, {kDownloadFolder, kAskBeforeDownload}},
@@ -934,6 +933,10 @@ const std::vector<Section>& Sections() {
       {kEngine, {kJit, kHardwareGraphics, kEngineSwitches, kLog}},
       {kAboutSection, {kUpdates, kAbout}},
     };
+    if (VIMayLookFlat()) {
+      std::vector<Row>& rows = all[1].rows;
+      rows.insert(rows.end() - 1, kFlatLook);
+    }
     if (VIHasExtensions()) {
       all[2].rows.push_back(kExtensions);
     }
