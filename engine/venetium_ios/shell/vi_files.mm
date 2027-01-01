@@ -266,8 +266,7 @@ NSString* VIFolderName(NSString* path) {
         cellForRowAtIndexPath:(NSIndexPath*)path {
   VIPalette* palette = [VIPalette current];
   UITableViewCell* cell =
-      [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                             reuseIdentifier:nil];
+      VINewCell(UITableViewCellStyleDefault);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   VIPaintCell(cell);
   if (path.section == 1) {

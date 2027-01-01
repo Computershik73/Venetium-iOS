@@ -1,0 +1,19 @@
+diff --git a/media/renderers/paint_canvas_video_renderer.cc b/media/renderers/paint_canvas_video_renderer.cc
+index e4ad4e42..810a163b 100644
+--- a/media/renderers/paint_canvas_video_renderer.cc
++++ b/media/renderers/paint_canvas_video_renderer.cc
+@@ -91,6 +91,14 @@
+ #error Unexpected Skia ARGB_8888 layout!
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++// (Nothing can be drawn into a BGRA texture through OpenGL ES on iOS. Asked for one,
++// the GPU's side found no way to make it, the channel to it was lost at the first
++// use, and the video whose picture a page drew on a canvas ended.)
++#undef SHARED_IMAGE_FORMAT
++#define SHARED_IMAGE_FORMAT viz::SinglePlaneFormat::kRGBA_8888
++#endif
++
+ namespace media {
+ 
+ namespace {

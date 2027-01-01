@@ -1485,8 +1485,7 @@ void VIAddExtensionsCommands(content::WebContents* contents,
 namespace {
 
 UITableViewCell* NewCell(UITableViewCellStyle style) {
-  UITableViewCell* cell = [[UITableViewCell alloc] initWithStyle:style
-                                                 reuseIdentifier:nil];
+  UITableViewCell* cell = VINewCell(style);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   VIPaintCell(cell);
   if ([VIPalette current].dark) {

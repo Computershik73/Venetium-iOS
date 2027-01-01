@@ -46,8 +46,7 @@ NSString* HostOf(NSString* address) {
 // grouped rows are bold 17, its details blue 17): 16 points, a long title on
 // two lines rather than in smaller letters.
 UITableViewCell* NewCell(UITableViewCellStyle style) {
-  UITableViewCell* cell =
-      [[UITableViewCell alloc] initWithStyle:style reuseIdentifier:nil];
+  UITableViewCell* cell = VINewCell(style);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   cell.textLabel.numberOfLines = 2;
   cell.detailTextLabel.font = [UIFont

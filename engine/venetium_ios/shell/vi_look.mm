@@ -230,6 +230,11 @@ UIControl<VIOnOff>* VINewSwitch() {
 }
 
 BOOL VISystemIsFlat() {
+#if defined(__LP64__)
+  // (Linked for a later iOS, it is never shown as iOS 6's are. And an iPhone XS with
+  // iOS 16 was taken for one that does: a black list with white rows.)
+  return YES;
+#else
   static const BOOL flat = [] {
     BOOL (*legacy)
     () = reinterpret_cast<BOOL (*)()>(
@@ -237,6 +242,7 @@ BOOL VISystemIsFlat() {
     return kCFCoreFoundationVersionNumber >= 847.2 && legacy && !legacy();
   }();
   return flat;
+#endif
 }
 
 CGFloat VIHairline() {

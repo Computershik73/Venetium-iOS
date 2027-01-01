@@ -1068,6 +1068,9 @@ void WatchAddressSpace() {
         venetium::SystemsAddressesCameThrough();
       });
 #endif
+      if (const char* temporary = getenv("VI_TEMPORARY")) {
+        LOG(WARNING) << "vi: " << temporary;
+      }
       // (vi_main.cc's finding.)
       if (const char* anywhere = getenv("VI_JIT_ANYWHERE")) {
         LOG(WARNING) << "vi: the kernel runs code the process writes ("

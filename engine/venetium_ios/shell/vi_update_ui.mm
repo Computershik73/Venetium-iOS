@@ -230,9 +230,7 @@ void VIShowUpdateBar() {
 - (UITableViewCell*)tableView:(UITableView*)table
         cellForRowAtIndexPath:(NSIndexPath*)path {
   VIPalette* palette = [VIPalette current];
-  UITableViewCell* cell =
-      [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
-                             reuseIdentifier:nil];
+  UITableViewCell* cell = VINewCell(UITableViewCellStyleValue1);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   cell.textLabel.numberOfLines = 2;
   cell.detailTextLabel.font = [UIFont systemFontOfSize:16];

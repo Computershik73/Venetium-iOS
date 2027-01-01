@@ -1147,6 +1147,14 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   VIPalette* palette = [VIPalette current];
+  // (What iOS draws by itself goes by the browser's theme and not by the device's:
+  // lists' grounds, sheets, the keyboard. iOS 13 and later: UIUserInterfaceStyle, 1
+  // light, 2 dark.)
+  SEL style = NSSelectorFromString(@"setOverrideUserInterfaceStyle:");
+  if ([_window respondsToSelector:style]) {
+    reinterpret_cast<void (*)(id, SEL, NSInteger)>([_window methodForSelector:style])(
+        _window, style, palette.dark ? 2 : 1);
+  }
   self.view.backgroundColor = palette.frame;
   _statusStrip.backgroundColor = palette.frame;
   _progress.backgroundColor = palette.accent;

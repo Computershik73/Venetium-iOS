@@ -40,6 +40,58 @@ void VIPaintTable(UITableView* table) {
   }
 }
 
+// On iOS 10 a cell with a value at its right (UITableViewCellStyleValue1) has its
+// words at its very edge, in an app that is shown as iOS 6's are: an iPad 4. Where
+// they have their distance nothing is moved.
+@interface VIListCell : UITableViewCell
+@end
+
+@implementation VIListCell
+
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  constexpr CGFloat kEdge = 10;
+  UILabel* title = self.textLabel;
+  UILabel* value = self.detailTextLabel;
+  UIImageView* image = self.imageView.image ? self.imageView : nil;
+  const CGFloat right = self.contentView.bounds.size.width - kEdge;
+  const CGFloat left = image ? CGRectGetMinX(image.frame) : CGRectGetMinX(title.frame);
+  const bool value_beside =
+      value.text.length && CGRectGetMinX(value.frame) > CGRectGetMinX(title.frame) &&
+      fabs(CGRectGetMidY(value.frame) - CGRectGetMidY(title.frame)) < 4;
+  if (!title.text.length || left >= kEdge - 2) {
+    return;
+  }
+  const CGFloat by = kEdge - left;
+  if (image) {
+    image.frame = CGRectOffset(image.frame, by, 0);
+  }
+  CGRect words = CGRectOffset(title.frame, by, 0);
+  CGFloat end = right;
+  if (value_beside) {
+    CGRect frame = value.frame;
+    frame.origin.x = MIN(frame.origin.x, right - frame.size.width);
+    // (Too little room for both: the value gives way.)
+    const CGFloat least = CGRectGetMinX(words) + MIN(words.size.width, right / 2) + 6;
+    if (frame.origin.x < least) {
+      frame.size.width = MAX(0, CGRectGetMaxX(frame) - least);
+      frame.origin.x = least;
+    }
+    value.frame = frame;
+    end = frame.origin.x - 6;
+  } else if (value.text.length) {
+    value.frame = CGRectOffset(value.frame, by, 0);
+  }
+  words.size.width = MIN(words.size.width, end - words.origin.x);
+  title.frame = words;
+}
+
+@end
+
+UITableViewCell* VINewCell(UITableViewCellStyle style) {
+  return [[VIListCell alloc] initWithStyle:style reuseIdentifier:nil];
+}
+
 // (Every cell's colours set: an iOS 6 table's labels are otherwise black on
 // a cell of no colour.)
 void VIPaintCell(UITableViewCell* cell) {

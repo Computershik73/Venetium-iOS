@@ -33,6 +33,8 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/ios/old_processor.h"
 #include "net/base/network_activity_monitor.h"
 #include "venetium_ios/compat/giving_way.h"
@@ -104,6 +106,51 @@ std::string CachesDirectory(const char* executable, const char* home) {
   caches = caches + "/" + id;
   mkdir(caches.c_str(), 0755);
   return caches;
+}
+
+// Whether a directory can be made in |directory|.
+bool TakesDirectories(const std::string& directory) {
+  std::string name = directory + "/venetium.XXXXXX";
+  if (directory.empty() || !mkdtemp(name.data())) {
+    return false;
+  }
+  rmdir(name.c_str());
+  return true;
+}
+
+// Chromium makes a directory for temporary files as it starts, in the place iOS
+// names, and ends where it cannot: so Venetium ended, half a second after it was
+// opened, on an iPhone XS (iOS 16.6, installed by TrollStore). If iOS's place takes
+// none, another is named (base::GetTempDir() asks for this variable first).
+void SetUpTemporaryDirectory(const std::string& home,
+                             const std::string& caches) {
+  base::FilePath given;
+  base::GetTempDir(&given);
+  if (TakesDirectories(given.value())) {
+    return;
+  }
+  const int error = errno;
+  mkdir((home + "/Library").c_str(), 0755);
+  mkdir((home + "/Library/Caches").c_str(), 0755);
+  for (const std::string& other :
+       {caches.empty() ? std::string() : caches + "/Temporary",
+        home + "/tmp", home + "/Documents/Temporary",
+        std::string("/private/var/mobile/Library/Caches/Venetium"),
+        std::string("/private/var/tmp")}) {
+    if (other.empty()) {
+      continue;
+    }
+    mkdir(other.c_str(), 0755);
+    if (TakesDirectories(other)) {
+      setenv("MAC_CHROMIUM_TMPDIR", other.c_str(), 1);
+      setenv("VI_TEMPORARY",
+             ("temporary files go to " + other + ": " + given.value() +
+              " takes none (" + strerror(error) + ")")
+                 .c_str(),
+             1);
+      return;
+    }
+  }
 }
 
 // The device's memory in MB (an iPad 4's 1 GB is 987), or 0.
@@ -932,6 +979,7 @@ int main(int argc, char** argv) {
   if (const char* home = getenv("HOME")) {
     documents = DocumentsDirectory(argv[0], home);
     const std::string caches = CachesDirectory(argv[0], home);
+    SetUpTemporaryDirectory(home, caches);
     // (Seen to go well on iOS 6 and 7 only: an app ended in the background is
     // worse than one that starts later. A file in Venetium's documents turns
     // it: nodrivercache there, drivercache on the others.)

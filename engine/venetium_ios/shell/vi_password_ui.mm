@@ -654,8 +654,7 @@ std::unique_ptr<content::LoginDelegate> AskToSignIn(
 - (UITableViewCell*)tableView:(UITableView*)table
         cellForRowAtIndexPath:(NSIndexPath*)path {
   UITableViewCell* cell =
-      [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                             reuseIdentifier:nil];
+      VINewCell(UITableViewCellStyleDefault);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   VIPaintCell(cell);
   if (path.section == 0) {
@@ -843,10 +842,7 @@ enum ListSection {
 - (UITableViewCell*)tableView:(UITableView*)table
         cellForRowAtIndexPath:(NSIndexPath*)path {
   VIPalette* palette = [VIPalette current];
-  UITableViewCell* cell = [[UITableViewCell alloc]
-        initWithStyle:path.section == kSaved ? UITableViewCellStyleSubtitle
-                                             : UITableViewCellStyleDefault
-      reuseIdentifier:nil];
+  UITableViewCell* cell = VINewCell(path.section == kSaved ? UITableViewCellStyleSubtitle : UITableViewCellStyleDefault);
   cell.textLabel.font = [UIFont systemFontOfSize:16];
   VIPaintCell(cell);
   switch (path.section) {

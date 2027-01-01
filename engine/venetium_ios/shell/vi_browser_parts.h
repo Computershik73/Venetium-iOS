@@ -112,6 +112,8 @@ CGFloat VIStatusBarInset(UIView* view);
 // The lists' look (vi_browser_lists.mm): a table and its cells in the
 // theme's colours, and a list in a navigation controller of the theme.
 void VIPaintTable(UITableView* table);
+// A cell of a list whose words keep their distance from its edges (VIListCell).
+UITableViewCell* VINewCell(UITableViewCellStyle style);
 void VIPaintCell(UITableViewCell* cell);
 // A page's row: its site's icon, its title and its address. And the history as
 // {title: a day, pages}, newest first.
