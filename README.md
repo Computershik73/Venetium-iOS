@@ -51,6 +51,15 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
   day, fetches a newer one over Wi-Fi and, at a tap, installs it and opens
   again. Only a package that is signed with this project's key is installed.
   Both can be turned off in Settings → *Updates*.
+- **Chrome's extensions**, since .29 (menu → *Extensions*): from the **Chrome Web
+  Store**, which the list opens, or with the developer mode on from a folder, a
+  `.zip` or a `.crx`. The browser says in words what one may do before it is
+  installed. Nothing comes into the toolbar: one that is pinned is a row of the
+  menu. They are Chromium's own (Manifest V3), without history, bookmarks,
+  downloads, native programs, themes and apps. Each costs memory and speed
+  ([how much](docs/SPEED.md)); devices of 256 MB have none.
+- **A second look**, flat as Chrome 40 for iOS was, light or black, from iOS 7 on:
+  Settings → *Flat look (Material Design)*. Off at first.
 - **30 interface languages**, the system's or one chosen; pages are asked
   for the same language (Accept-Language).
 - **A built-in ad and tracker blocker** (Venetium's): EasyList and
@@ -86,8 +95,8 @@ A jailbroken device. There are two versions:
 - **iOS 5.0 to 10.x**, on any device: **Venetium** (32 bits), about 140 MB on the
   disk.
 - **iOS 11 and later**: **Venetium (iOS 11+)** (64 bits), about 170 MB. For
-  jailbreaks that install into `/Applications`, not for rootless ones. New, and
-  tried on an iPhone 6s with iOS 14.8 only.
+  jailbreaks that install into `/Applications`, not for rootless ones. Tried on
+  an iPhone 6s with iOS 14.8, and by its owner on an iPhone 6 with iOS 12.5.8.
 
 **Cydia, Sileo or Zebra**: add the source
 
@@ -102,10 +111,10 @@ and install it over SSH:
 
 ```bash
 # iOS 5 to 10
-dpkg -i ru.computershik.venetium_150.7871.222.27_iphoneos-arm.deb
+dpkg -i ru.computershik.venetium_150.7871.222.29_iphoneos-arm.deb
 su mobile -c uicache
 # iOS 11 and later
-dpkg -i ru.computershik.venetium_150.7871.222.27_ios11-arm64.deb
+dpkg -i ru.computershik.venetium_150.7871.222.29_ios11-arm64.deb
 uicache --path /Applications/Venetium.app
 ```
 
@@ -131,7 +140,7 @@ As venetium-w10m's: Chromium's numbers, then Venetium's build.
 major, build and patch numbers; the minor is always 0). Venetium's own
 builds on the same Chromium change only the last number; what each one
 changes is told with its [release](https://github.com/Computershik73/Venetium-iOS/releases).
-(.2 to .9 were test builds, and .21 to .23.)
+(.2 to .9 were test builds, and .21 to .23 and .28.)
 
 ## Tested devices
 
@@ -143,8 +152,9 @@ others are their owners' reports.
 | **iPhone 6s** (iPhone8,1), mine | 14.8, checkra1n | 2 GB | .27, 64 bits | JIT and WebAssembly; habr.com, vc.ru, lenta.ru, theverge.com, GitHub and Wikipedia one after another (some 500 MB of memory at the end); a long page scrolls at 59 pictures a second, 300 moving layers at 60; a film of 720 lines at 60 without a loss, YouTube in 720 lines with 3 of 250 frames lost; full screen, background and back; Speedometer 3.1: 6.1, in another run 5.7 (.26) |
 | **iPad 4** (iPad3,5), mine | 10.3.4, Socket | 1 GB | .27 | habr.com, vc.ru, lenta.ru and Wikipedia one after another; pages at the full resolution; JIT, without WebAssembly; Habr drawn after 4 s and scrolled at 48 to 59 pictures a second (.26) |
 | **iPad 2** (iPad2,2), mine | 6.1.3 | 512 MB | .20 | nine heavy sites one after another; half an hour of YouTube in 1080p with hardware H.264; YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second (.19) |
-| **iPhone 4** (iPhone3,2), mine | 7.1.2 | 512 MB | .24 | Speedometer 3.0, ten iterations, without a crash; nine heavy sites one after another (.20); habr.com scrolls at some 50 pictures a second, also right after a restart of the phone (.19); hardware H.264 of 360 and 720 lines; downloads, passwords and an update of itself |
+| **iPhone 4** (iPhone3,2), mine | 7.1.2 | 512 MB | .29 | lenta.ru, vc.ru, ozon.ru and habr.com one after another (habr.com drawn after 7.5 s, loaded after 17, with .28); uBlock Origin Lite from the store, with which pages are markedly slower; the flat look; Speedometer 3.0, ten iterations, without a crash; nine heavy sites one after another (.20); habr.com scrolls at some 50 pictures a second, also right after a restart of the phone (.19); hardware H.264 of 360 and 720 lines; downloads, passwords and an update of itself |
 | **iPad 1** (iPad1,1), mine | 5.1.1 | 256 MB | an early one | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
+| iPhone 6 | 12.5.8 | 1 GB | .28, 64 bits | runs; .26 and .27 closed at their start on iOS 12 |
 | iPad 4 (iPad3,4) | 10.3.3, h3lix | 1 GB | .25 | claude.ai and the new tab page work, pages are sharp; up to .24 the browser closed on iOS 10 within a second |
 | iPhone 5 | 8 | 1 GB | before .27 | its owner says: it runs with the JIT, but sites' own fonts had only some of their letters and some sites closed the browser: .27 is to mend it, not confirmed yet |
 | iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | .5 | sites work, V8 without its JIT |
@@ -153,8 +163,8 @@ others are their owners' reports.
 | iPad 2 | not told | 512 MB | not told | the `.deb`: videos play without a crash |
 | iPad mini (iPad2,5) | 8.4.1 and 9.3.5 | 512 MB | .1 | two owners: it closed when the keyboard came (mended in .10) |
 
-Not tried by anybody yet, as far as is known: iOS 11 to 13, iOS 15 and later,
-phones with a notch, any 64-bit chip but the A9.
+Not tried by anybody yet, as far as is known: iOS 11 and 13, iOS 15 and later,
+phones with a notch, any 64-bit chip but the A8 and A9.
 
 ## Known problems
 
@@ -184,7 +194,7 @@ phones with a notch, any 64-bit chip but the A9.
 - **No service workers** on devices of 256 and 512 MB, for want of memory: no
   pages without a network, and a few web apps (Telegram's, say) play a video
   only once all of it is there. A line `--vi-service-workers` in a file `flags`
-  in `/var/mobile/Library/Venetium` turns them on.
+  in `/var/mobile/Library/Venetium` turns them on. (Extensions have theirs.)
 - **Videos of 1080 lines at 60 frames a second** lose frames on an iPad 2:
   about every twentieth of YouTube's with .11, every fifth with .10. (Apple
   names 30 a second as that iPad's most for 1080 lines, and its screen has
@@ -200,7 +210,7 @@ phones with a notch, any 64-bit chip but the A9.
 - **No glass** (`backdrop-filter`, bars that blur the page behind them) on A4 to
   A6 devices: blurring took an iPad 2 longer than a picture has. (On an A6 it is
   a guess from the iPad 4's number of pixels, not measured; the iPhone 5 and 5c
-  have it again from the next version on.) Pages show what they have for
+  have it again since .29.) Pages show what they have for
   browsers without it, as a rule a plain colour; YouTube's bar at the bottom has
   nothing and is transparent. `--vi-backdrop-filter=1` in Settings → *Engine
   switches* brings it back.
