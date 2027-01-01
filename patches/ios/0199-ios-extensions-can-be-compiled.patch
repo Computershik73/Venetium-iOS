@@ -1,0 +1,222 @@
+diff --git a/components/sessions/BUILD.gn b/components/sessions/BUILD.gn
+index 9016b77a..0381d1de 100644
+--- a/components/sessions/BUILD.gn
++++ b/components/sessions/BUILD.gn
+@@ -2,6 +2,8 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//build/config/features.gni")
++
+ if (is_android) {
+   import("//build/config/android/config.gni")
+ }
+@@ -10,7 +12,7 @@ config("implementation") {
+   defines = [ "SESSIONS_IMPLEMENTATION" ]
+ }
+ 
+-if (!is_ios) {
++if (!is_ios || use_blink) {
+   component("sessions") {
+     sources = [
+       "content/content_live_tab.cc",
+diff --git a/extensions/BUILD.gn b/extensions/BUILD.gn
+index 6d089de4..36d795ae 100644
+--- a/extensions/BUILD.gn
++++ b/extensions/BUILD.gn
+@@ -61,6 +61,7 @@ grit("extensions_browser_resources") {
+   ]
+ }
+ 
++if (!is_ios) {
+ static_library("test_support") {
+   testonly = true
+   sources = [
+@@ -198,6 +199,7 @@ static_library("test_support") {
+   # enable the diagnostic by removing this line.
+   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+ }
++}
+ 
+ # TODO(crbug.com/40425056): Rename to test_pak.
+ repack("shell_and_test_pak") {
+@@ -252,6 +254,7 @@ repack("shell_and_test_pak") {
+   }
+ }
+ 
++if (!is_ios) {
+ test("extensions_unittests") {
+   use_xvfb = use_xvfb_in_this_config
+ 
+@@ -306,3 +309,4 @@ test("extensions_unittests") {
+     ]
+   }
+ }
++}
+diff --git a/extensions/browser/BUILD.gn b/extensions/browser/BUILD.gn
+index fdec71aa..0fa1be66 100644
+--- a/extensions/browser/BUILD.gn
++++ b/extensions/browser/BUILD.gn
+@@ -10,7 +10,7 @@ import("//rlz/buildflags/buildflags.gni")
+ import("//testing/libfuzzer/fuzzer_test.gni")
+ import("//third_party/protobuf/proto_library.gni")
+ 
+-if (enable_desktop_android_extensions) {
++if (enable_desktop_android_extensions && is_android) {
+   import("//build/config/android/rules.gni")
+ }
+ 
+@@ -695,7 +695,7 @@ source_set("browser_sources") {
+     deps += [ "//rlz:rlz_lib" ]
+   }
+ 
+-  if (!is_android) {
++  if (enable_extensions && !is_android) {
+     deps += [ "//extensions/browser/mime_handler" ]
+   }
+ 
+@@ -746,7 +746,7 @@ source_set("browser_sources") {
+         "guest_view/mime_handler_view/mime_handler_view_guest_delegate.h",
+       ]
+ 
+-      if (!is_android) {
++      if (enable_extensions && !is_android) {
+         deps += [
+           "//extensions/browser/mime_handler:mime_handler_page",
+           "//extensions/browser/mime_handler:stream_container",
+@@ -936,6 +936,7 @@ source_set("webstore_installer") {
+   ]
+ }
+ 
++if (!is_ios) {
+ source_set("test_support") {
+   testonly = true
+   sources = [
+@@ -1039,12 +1040,14 @@ source_set("test_support") {
+   # enable the diagnostic by removing this line.
+   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+ }
++}
+ 
+ # The set of sources that are needed for both browser and unit tests.
+ # The set of all unittests for anything defined under the //extensions/browser
+ # module. Note that, unlike the production build targets above, this is a
+ # monolithic target that includes all tests for both the core system and
+ # relevant APIs.
++if (!is_ios) {
+ source_set("unit_tests") {
+   testonly = true
+   sources = [
+@@ -1222,7 +1225,7 @@ source_set("unit_tests") {
+       "//extensions/browser/api/declarative_net_request/filter_list_converter:unit_tests",
+     ]
+ 
+-    if (!is_android) {
++    if (enable_extensions && !is_android) {
+       sources += [ "api/mime_handler/mime_handler_api_unittest.cc" ]
+       deps += [
+         "//extensions/browser/api/mime_handler",
+@@ -1300,8 +1303,9 @@ source_set("unit_tests") {
+   # enable the diagnostic by removing this line.
+   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+ }
++}
+ 
+-if (enable_desktop_android_extensions) {
++if (enable_desktop_android_extensions && is_android) {
+   java_cpp_enum("extension_action_enums") {
+     sources = [ "extension_action.h" ]
+   }
+diff --git a/extensions/common/BUILD.gn b/extensions/common/BUILD.gn
+index bc3f47ab..b7ff5a1d 100644
+--- a/extensions/common/BUILD.gn
++++ b/extensions/common/BUILD.gn
+@@ -637,6 +637,7 @@ if (is_android) {
+   }
+ }
+ 
++if (!is_ios) {
+ source_set("test_support") {
+   testonly = true
+ 
+@@ -659,7 +660,9 @@ source_set("test_support") {
+     "//testing/gtest",
+   ]
+ }
++}
+ 
++if (!is_ios) {
+ source_set("unit_tests") {
+   testonly = true
+   sources = [
+@@ -788,6 +791,7 @@ source_set("unit_tests") {
+     "//tools/metrics/histograms/metadata/extensions/enums.xml",
+   ]
+ }
++}
+ 
+ # TODO(https://crbug.com/356905053): Gradually include more of these sources
+ # in the desktop-android build.
+diff --git a/extensions/common/api/schema.gni b/extensions/common/api/schema.gni
+index 4c5ca053..d88d191e 100644
+--- a/extensions/common/api/schema.gni
++++ b/extensions/common/api/schema.gni
+@@ -116,6 +116,10 @@ if (enable_extensions) {
+ # the C++ types for certain APIs, since they are used from outside the
+ # extensions layer. These should be removed as we add support for the full
+ # API by moving these entries to the `extensions_api_schema_files_` above.
++if (enable_desktop_android_extensions && is_ios) {
++  # (Of guest_view's, above; the manifest's icons need it.)
++  extensions_types_only_schema_files_ += [ "icon_variants.idl" ]
++}
+ if (enable_desktop_android_extensions) {
+   extensions_types_only_schema_files_ += [
+     "clipboard.webidl",
+diff --git a/extensions/common/command.cc b/extensions/common/command.cc
+index 80bfe171..2607e544 100644
+--- a/extensions/common/command.cc
++++ b/extensions/common/command.cc
+@@ -119,7 +119,7 @@ std::string Command::CommandPlatform() {
+   return ui::kKeybindingPlatformChromeOs;
+ #elif BUILDFLAG(IS_LINUX)
+   return ui::kKeybindingPlatformLinux;
+-#elif BUILDFLAG(IS_DESKTOP_ANDROID)
++#elif BUILDFLAG(IS_DESKTOP_ANDROID) || BUILDFLAG(IS_IOS)
+   // For now, we use linux keybindings on desktop android.
+   return ui::kKeybindingPlatformLinux;
+ #else
+diff --git a/extensions/renderer/BUILD.gn b/extensions/renderer/BUILD.gn
+index b7720401..f87cbc6e 100644
+--- a/extensions/renderer/BUILD.gn
++++ b/extensions/renderer/BUILD.gn
+@@ -250,7 +250,6 @@ source_set("renderer") {
+   deps = [
+     "//build:android_buildflags",
+     "//build:chromeos_buildflags",
+-    "//chrome:resources",
+     "//components/crx_file",
+     "//components/guest_view/buildflags",
+     "//components/version_info",
+@@ -321,6 +320,7 @@ source_set("renderer") {
+   }
+ }
+ 
++if (!is_ios) {
+ static_library("unit_test_support") {
+   # Sources that are shared between chrome-based renderer unit tests and
+   # top-level extensions renderer unit tests.
+@@ -363,7 +363,9 @@ static_library("unit_test_support") {
+     "//third_party/zlib/google:compression_utils",
+   ]
+ }
++}
+ 
++if (!is_ios) {
+ source_set("unit_tests") {
+   testonly = true
+   sources = [
+@@ -451,3 +453,4 @@ source_set("unit_tests") {
+     ]
+   }
+ }
++}
