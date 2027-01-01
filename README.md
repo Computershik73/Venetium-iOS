@@ -10,12 +10,12 @@ Windows tablets) and [venetium-w10m](https://github.com/Computershik73/venetium-
 (the same for Windows 10 Mobile phones) brought to iOS, with the interface of
 Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 
-> **Status: early, usable on 512 MB devices.** An iPhone 4 (iOS 7.1.2) runs
-> Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
-> runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
-> light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.27, has run on an iPad 4 with iOS 10 and, in its new 64-bit
-> version, on an iPhone 6s with iOS 14.8: how it does on yours is [worth telling](#reporting-a-problem). See
+> **Status: early, usable from 512 MB of memory on.** An iPhone 4 (iOS 7.1.2)
+> runs Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
+> and an iPad 4 (iOS 10.3.4) scroll today's news sites at some 50 pictures a
+> second; an iPhone 6s (iOS 14.8), with the 64-bit version, at 60. On 256 MB
+> devices (iPad 1, iPhone 3GS) light pages work, heavy ones run out of memory.
+> How it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 
 ## What it does
@@ -60,8 +60,8 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
   Store** (iOS 5 to 8 know none of today's roots), Chrome's warning pages
   for bad certificates, with a site's errors passed once or always; Chrome's
   error pages.
-- **The GPU**: compositing and rasterization through ANGLE on OpenGL ES 2.0
-  (PowerVR SGX).
+- **The GPU**: compositing and rasterization through ANGLE, on OpenGL ES 2.0
+  and, in the 64-bit version on iOS 13 and later, on Metal.
 - **Video**: H.264 on the hardware decoder (VideoToolbox, iOS 6 and later),
   FFmpeg with its ARM NEON code for the rest (H.264, AAC, MP3).
 - **Calls**: the camera and the microphone for sites that ask for them (WebRTC,
@@ -70,8 +70,10 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 - **JavaScript JIT**: V8's compilers on a jailbroken device. Venetium checks
   at the start how the kernel runs code a process writes: anywhere (code
   pages writable and executable at once, the jailbreaks of iOS 5 to 7),
-  only in one MAP_JIT region (iOS 8 and later: V8 then puts all its code
-  in one region of 64 MB), or not at all (V8 interprets). `jitless` in
+  only in one MAP_JIT region (iOS 8 to 10: V8 then puts all its code in one
+  region of 64 MB), only what was written first and made executable then (iOS
+  14 with checkra1n: pages turn from the one to the other), or not at all (V8
+  interprets). `jitless` in
   Venetium's folder (the settings' switch) turns the JIT off anywhere.
 - **Tabs and history are kept** across starts; tabs behind the selected one
   give their page back to the system when memory runs low, and load it again
@@ -112,9 +114,14 @@ uicache --path /Applications/Venetium.app
 jailbreak keeps the system's partition from giving a program root's rights, as on
 iOS 14 with checkra1n, the browser fetches the file and you open it in Filza.)
 
-It is a `.deb` and not an `.ipa` for two reasons: an app's sandbox denies
-VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs the
-`dynamic-codesigning` entitlement, which only a jailbroken device honours.
+**Without a jailbreak**, with TrollStore (iOS 14.0 to 16.6.1, 16.7 RC and
+17.0), there is a [test build](https://github.com/Computershik73/Venetium-iOS/releases/tag/v150.7871.222.27-trollstore-test)
+of the 64-bit version, a `.tipa`. Nobody has tried it on a device without a
+jailbreak yet: [tell how it goes](https://github.com/Computershik73/Venetium-iOS/issues/8).
+
+For iOS 5 to 10 it is a `.deb` and not an `.ipa` for two reasons: an app's
+sandbox denies VideoToolbox's hardware decoder before iOS 8, and V8's JIT needs
+the `dynamic-codesigning` entitlement, which only a jailbroken device honours.
 (`make ipa` still builds an `.ipa`, with neither.)
 
 ### Versions
@@ -128,18 +135,26 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
 
 ## Tested devices
 
-| Device | iOS | RAM | State |
-|---|---|---|---|
-| iPhone 4 (GSM, iPhone3,2) | 7.1.2 | 512 MB | Speedometer 3.0, ten iterations, without a crash; with .14 hardware H.264 of 360 and 720 lines (black up to .13); with .19 habr.com scrolls at some 50 pictures a second, also right after a restart of the phone; with .20 nine heavy sites one after another; with .24 downloads, passwords and an update of itself |
-| iPad 2 (iPad2,2) | 6.1.3 | 512 MB | everyday sites, YouTube with hardware H.264, JIT; with .9 rutube.ru, lenta.ru, sports.ru and vk.com one after another; with .19 YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second; with .20 nine heavy sites one after another, and half an hour of YouTube in 1080p |
-| iPhone 4S | 6.1.3 | 512 MB | a user's: sites work; Speedometer 3.0 ran out of address space (see below) |
-| iPhone 4S | 7.1.2 | 512 MB | a user's, with .13: YouTube as on a tablet, 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 changes for these is not tried there yet |
-| iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | a user's, with .5: sites work, V8 without its JIT; the JIT for iOS 8 (.7 and later) is not tried yet |
-| iPad 4 (iPad3,6) | 6.1.3 | 1 GB | a user's, with .2: sites work; a page asking for a gamepad ended it (mended in .3) |
-| iPad 4 (iPad3,4) | 10.3.3 | 1 GB | a user's, with .20 and the lock mended by that user: the new tab page and claude.ai work; up to .20 the browser closed on iOS 10 within a second (mended in .24) |
-| iPad 4 (iPad3,5) | 10.3.4 | 1 GB | with .25: starts, pages at the full resolution, JavaScript compiled; Habr drawn after 4 s, scrolled at 48 to 54 pictures a second |
-| iPhone 6s (iPhone8,1) | 14.8 | 2 GB | the 64-bit version, with .26: JIT, WebAssembly, YouTube, six heavy sites one after another, full screen; Speedometer 3.1 with its first, slower build: 5.75 |
-| iPad 1 (iPad1,1) | 5.1.1 | 256 MB | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
+"Mine" are the devices each of these builds was tried on by its author; the
+others are their owners' reports.
+
+| Device | iOS | RAM | Last tried with | State |
+|---|---|---|---|---|
+| **iPhone 6s** (iPhone8,1), mine | 14.8, checkra1n | 2 GB | .27, 64 bits | JIT and WebAssembly; habr.com, vc.ru, lenta.ru, theverge.com, GitHub and Wikipedia one after another (some 500 MB of memory at the end); a long page scrolls at 59 pictures a second, 300 moving layers at 60; a film of 720 lines at 60 without a loss, YouTube in 720 lines with 3 of 250 frames lost; full screen, background and back; Speedometer 3.1: 6.1, in another run 5.7 (.26) |
+| **iPad 4** (iPad3,5), mine | 10.3.4, Socket | 1 GB | .27 | habr.com, vc.ru, lenta.ru and Wikipedia one after another; pages at the full resolution; JIT, without WebAssembly; Habr drawn after 4 s and scrolled at 48 to 59 pictures a second (.26) |
+| **iPad 2** (iPad2,2), mine | 6.1.3 | 512 MB | .20 | nine heavy sites one after another; half an hour of YouTube in 1080p with hardware H.264; YouTube, rutube.ru, habr.com, pikabu.ru, vc.ru, lenta.ru, drom.ru and Wikipedia scroll at some 55 pictures a second (.19) |
+| **iPhone 4** (iPhone3,2), mine | 7.1.2 | 512 MB | .24 | Speedometer 3.0, ten iterations, without a crash; nine heavy sites one after another (.20); habr.com scrolls at some 50 pictures a second, also right after a restart of the phone (.19); hardware H.264 of 360 and 720 lines; downloads, passwords and an update of itself |
+| **iPad 1** (iPad1,1), mine | 5.1.1 | 256 MB | an early one | starts; bing.com, Wikipedia, lenta.ru; heavy pages (rutube.ru) run out of memory |
+| iPad 4 (iPad3,4) | 10.3.3, h3lix | 1 GB | .25 | claude.ai and the new tab page work, pages are sharp; up to .24 the browser closed on iOS 10 within a second |
+| iPhone 5 | 8 | 1 GB | before .27 | its owner says: it runs with the JIT, but sites' own fonts had only some of their letters and some sites closed the browser: .27 is to mend it, not confirmed yet |
+| iPhone 4S (iPhone4,1) | 8.4.1 | 512 MB | .5 | sites work, V8 without its JIT |
+| iPhone 4S | 7.1.2 | 512 MB | .13 | YouTube: 5 s from the tap to the video, 20 s to fullscreen, a crash with 1080p at 60; what .14 and later change for these is not tried there |
+| iPhone 4S | 6.1.3 | 512 MB | an early one | sites work; Speedometer 3.0 ran out of address space (see below) |
+| iPad 2 | not told | 512 MB | not told | the `.deb`: videos play without a crash |
+| iPad mini (iPad2,5) | 8.4.1 and 9.3.5 | 512 MB | .1 | two owners: it closed when the keyboard came (mended in .10) |
+
+Not tried by anybody yet, as far as is known: iOS 11 to 13, iOS 15 and later,
+phones with a notch, any 64-bit chip but the A9.
 
 ## Known problems
 
@@ -157,13 +172,15 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   on an iPad 2, but only 14 on an iPhone 4. A page that takes the last of it is
   closed and loaded again, not the whole browser. Each fix so far is in
   [docs/PORTING-IOS.md](docs/PORTING-IOS.md).
-- **iOS 8 and later** (a user's iPhone 4S on iOS 8.4.1): the kernel runs
-  generated code only in one MAP_JIT region, so V8 puts all its code
-  there; WebAssembly is off on such devices. This is new and not yet run
-  on a device: should Venetium end there, turn *JavaScript JIT* off in the
-  settings (or put an empty file `jitless` into Venetium's folder) and send
-  the log. The log's line "the kernel runs code the process writes only in
-  one MAP_JIT region" (or "does not run code") says which way was taken.
+- **iOS 8 to 10**: the kernel runs generated code only in one MAP_JIT region, so
+  V8 puts all its code there, and WebAssembly is off. It works on an iPad 4 with
+  iOS 10.3.4 (Socket), and by its owner's word on an iPhone 5 with iOS 8. Should Venetium end on yours,
+  turn *JavaScript JIT* off in the settings (or put an empty file `jitless` into
+  Venetium's folder) and send the log: its line "the kernel runs code the process
+  writes only in one region" (or "does not run code") says which way was taken.
+- **Sites' own fonts on iOS 8 and 9** are read by Chrome's engine and not by iOS
+  since .27, for iOS 8 lost letters and closed the browser over them. Not
+  confirmed on these two yet.
 - **No service workers** on devices of 256 and 512 MB, for want of memory: no
   pages without a network, and a few web apps (Telegram's, say) play a video
   only once all of it is there. A line `--vi-service-workers` in a file `flags`
@@ -180,10 +197,13 @@ changes is told with its [release](https://github.com/Computershik73/Venetium-iO
   driver compiles what draws them. It has been compared on an iPhone 4 only:
   should colours or blurs look wrong on yours, `--vi-simple-programs=0` in
   Settings → *Engine switches* is the way it was.
-- **No glass** (`backdrop-filter`, headers that blur the page behind them) on A4
-  and A5 devices since .18: blurring took longer than a picture has. Pages show
-  what they have for browsers without it, as a rule a plain colour.
-  `--vi-backdrop-filter=1` in Settings → *Engine switches* brings it back.
+- **No glass** (`backdrop-filter`, bars that blur the page behind them) on A4 to
+  A6 devices: blurring took an iPad 2 longer than a picture has. (On an A6 it is
+  a guess from the iPad 4's number of pixels, not measured; the iPhone 5 and 5c
+  have it again from the next version on.) Pages show what they have for
+  browsers without it, as a rule a plain colour; YouTube's bar at the bottom has
+  nothing and is transparent. `--vi-backdrop-filter=1` in Settings → *Engine
+  switches* brings it back.
 - **YouTube's fullscreen player** took 20 s to open on an iPhone 4S with .13:
   a page's scripts came first. Since .14 they do not; whether that is all of it
   is not confirmed yet. The log tells how long it took.
