@@ -1,5 +1,6 @@
 // Copyright 2027 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
 
+#include "venetium_ios/extensions/api/vi_management.h"
 #include "venetium_ios/extensions/vi_extensions_browser_client.h"
 
 #include <utility>
@@ -224,6 +225,11 @@ class ApiClient : public extensions::ExtensionsAPIClient {
   std::unique_ptr<extensions::DisplayInfoProvider> CreateDisplayInfoProvider()
       const override {
     return std::make_unique<Display>();
+  }
+
+  extensions::ManagementAPIDelegate* CreateManagementAPIDelegate()
+      const override {
+    return CreateManagementDelegate();
   }
 
   extensions::MessagingDelegate* GetMessagingDelegate() override {

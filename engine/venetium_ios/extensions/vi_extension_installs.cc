@@ -143,11 +143,8 @@ std::vector<std::string> PermissionsInWords(const Extension& extension) {
   std::vector<std::string> words;
   for (const extensions::PermissionMessage& message :
        extension.permissions_data()->GetPermissionMessages()) {
-    std::string line = base::UTF16ToUTF8(message.message());
-    for (const std::u16string& more : message.submessages()) {
-      line += "\n\xE2\x80\xA2 " + base::UTF16ToUTF8(more);
-    }
-    words.push_back(std::move(line));
+    // (The sites are in the sentence itself: PermissionSentences.)
+    words.push_back(base::UTF16ToUTF8(message.message()));
   }
   return words;
 }

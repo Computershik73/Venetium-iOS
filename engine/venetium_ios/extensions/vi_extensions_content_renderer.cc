@@ -188,6 +188,13 @@ class ExtensionsContentRendererClient
 
   // --- the background workers, each on its own thread ------------------------
 
+  // (The scripts that an extension's bindings are made of are V8's "extensions",
+  // which a worker has none of otherwise. A site's worker gets none here either.)
+  bool AllowScriptExtensionForServiceWorker(
+      const url::Origin& script_origin) override {
+    return script_origin.scheme() == extensions::kExtensionScheme ||
+           Base::AllowScriptExtensionForServiceWorker(script_origin);
+  }
   void DidInitializeServiceWorkerContextOnWorkerThread(
       blink::WebServiceWorkerContextProxy* proxy,
       const GURL& scope,

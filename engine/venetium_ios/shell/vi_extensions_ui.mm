@@ -15,7 +15,6 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "base/apple/scoped_cftyperef.h"
-#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -107,20 +106,9 @@ UIImage* ImageOf(const SkBitmap& bitmap) {
   return skia::SkBitmapToUIImageWithColorSpace(bitmap, 1, space.get());
 }
 
-Extensions* Fake();
-
 // (null: this Venetium has none.)
 Extensions* Engine() {
-  if (Extensions* extensions = Extensions::Get()) {
-    return extensions;
-  }
-#if defined(VI_FAKE_EXTENSIONS)
-  static const bool fake =
-      base::CommandLine::ForCurrentProcess()->HasSwitch("vi-fake-extensions");
-  return fake ? Fake() : nullptr;
-#else
-  return nullptr;
-#endif
+  return Extensions::Get();
 }
 
 bool FactsOf(const std::string& name, ExtensionFacts* facts) {
@@ -2136,6 +2124,27 @@ BOOL VIPerformExtensionsCommand(NSString* name) {
                          containsObject:which]];
     return YES;
   }
+  NSString* const install = @"extension-install:";
+  if (Engine() && [name hasPrefix:install]) {
+    // (A folder, a .zip or a .crx, as from the list: the question is asked.)
+    NSString* path = [name substringFromIndex:install.length];
+    Engine()->InstallFrom(
+        base::FilePath(path.fileSystemRepresentation),
+        base::BindOnce([](const std::string& which, const std::string& error) {
+          LOG(WARNING) << "vi: extension installed: " << which
+                       << (error.empty() ? "" : ", " + error);
+        }));
+    return YES;
+  }
+  if (Engine() && [name hasPrefix:@"extension-remove:"]) {
+    Engine()->Uninstall(base::SysNSStringToUTF8(
+        [name substringFromIndex:[@"extension-remove:" length]]));
+    return YES;
+  }
+  if (Engine() && [name hasPrefix:@"extension-developer:"]) {
+    Engine()->SetDeveloperMode([name hasSuffix:@"on"]);
+    return YES;
+  }
   if ([name isEqualToString:@"extension-menu"] && PageInFront()) {
     // (What a long press in the middle of the page has of theirs.)
     content::WebContents* contents = PageInFront();
@@ -2168,7 +2177,3 @@ BOOL VIPerformExtensionsCommand(NSString* name) {
   }
   return NO;
 }
-
-#if defined(VI_FAKE_EXTENSIONS)
-#include "venetium_ios/shell/vi_extensions_fake.inc"
-#endif

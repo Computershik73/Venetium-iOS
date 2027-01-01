@@ -128,3 +128,8 @@ cppgc_enable_object_names = false
 optional_trace_events_enabled = false
 angle_enable_platform_trace_events = false
 rtc_disable_trace_events = true
+
+# Chrome extensions (venetium_ios/extensions).
+enable_desktop_android_extensions = true
+enable_extensions = false
+enable_guest_view = false

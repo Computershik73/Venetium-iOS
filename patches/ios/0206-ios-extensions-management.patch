@@ -1,0 +1,37 @@
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index f5ef0478..82bacda5 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -435,6 +435,8 @@ static_library("content_shell_lib") {
+           "//venetium_ios/extensions/api/vi_api.h",
+           "//venetium_ios/extensions/api/vi_cookies.cc",
+           "//venetium_ios/extensions/api/vi_cookies.h",
++          "//venetium_ios/extensions/api/vi_management.cc",
++          "//venetium_ios/extensions/api/vi_management.h",
+           "//venetium_ios/extensions/api/vi_menus.cc",
+           "//venetium_ios/extensions/api/vi_menus.h",
+           "//venetium_ios/extensions/api/vi_notices.h",
+diff --git a/extensions/common/api/_api_features.json b/extensions/common/api/_api_features.json
+index e8e07eb4..0f1a25f1 100644
+--- a/extensions/common/api/_api_features.json
++++ b/extensions/common/api/_api_features.json
+@@ -334,17 +334,8 @@
+       "chrome://extensions/*",
+       "chrome://settings/*"
+     ]
+-  }, {
+-    "channel": "stable",
+-    "contexts": ["web_page"],
+-    "matches": ["https://chromewebstore.google.com/*"]
+-  }, {
+-    // Used for webstore testing. See comment in
+-    // chrome/common/extensions/webstore_override.cc
+-    "channel": "stable",
+-    "contexts": ["web_page"],
+-    "requires_delegated_availability_check": true,
+-    "matches": ["<all_urls>"]
++    // (Venetium: nothing for the Web Store's pages. What is to be installed is asked
++    // for by the browser, and no site has rights that others have not.)
+   }],
+   "management.getPermissionWarningsByManifest": {
+     "dependencies": [],

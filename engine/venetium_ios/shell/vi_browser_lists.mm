@@ -53,6 +53,25 @@ void VIPaintCell(UITableViewCell* cell) {
 
 @implementation VINavigation
 
+// (The status bar's letters are white over the browser; over a light bar of a list
+// they are dark while it is there.)
+- (void)viewWillAppear:(BOOL)animated {
+  [super viewWillAppear:animated];
+  if (self.navigationBar.barStyle == UIBarStyleDefault &&
+      kCFCoreFoundationVersionNumber >= 847.2 /* iOS 7.0 */) {
+    [[UIApplication sharedApplication]
+        setStatusBarStyle:static_cast<UIStatusBarStyle>(
+                              kCFCoreFoundationVersionNumber >= 1665.15 /* 13 */
+                                  ? 3 /* UIStatusBarStyleDarkContent */
+                                  : 0)];
+  }
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+  [super viewWillDisappear:animated];
+  [[VIBrowserController sharedController] applyTheme];
+}
+
 - (BOOL)shouldAutorotateToInterfaceOrientation:
     (UIInterfaceOrientation)orientation {
   return YES;
