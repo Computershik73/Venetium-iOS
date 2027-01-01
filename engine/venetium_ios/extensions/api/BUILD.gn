@@ -1,0 +1,60 @@
+# Copyright 2027 The Venetium-iOS Authors. GPL-3.0 (see LICENSE).
+#
+# The schemas of chrome.* beyond the core (//extensions/common/api): Chrome's own
+# files, of which Venetium has some, and the features of these. (The functions'
+# code takes its arguments as they are: no C++ types are made of them.)
+
+import("//extensions/buildflags/buildflags.gni")
+import("//tools/json_schema_compiler/json_features.gni")
+import("//tools/json_schema_compiler/json_schema_api.gni")
+
+assert(enable_extensions_core)
+
+group("api") {
+  public_deps = [
+    ":api_features",
+    ":generated_schemas",
+    ":manifest_features",
+    ":permission_features",
+  ]
+}
+
+generated_json_strings("generated_schemas") {
+  sources = [
+    "//chrome/common/extensions/api/action.json",
+    "//chrome/common/extensions/api/browser_action.json",
+    "//chrome/common/extensions/api/commands.json",
+    "//chrome/common/extensions/api/context_menus.json",
+    "//chrome/common/extensions/api/cookies.json",
+    "//chrome/common/extensions/api/extension.json",
+    "//chrome/common/extensions/api/notifications.idl",
+    "//chrome/common/extensions/api/page_action.json",
+    "//chrome/common/extensions/api/permissions.json",
+    "//chrome/common/extensions/api/search.idl",
+    "//chrome/common/extensions/api/tabs.json",
+    "//chrome/common/extensions/api/web_navigation.json",
+    "//chrome/common/extensions/api/windows.json",
+  ]
+  bundle_name = "Venetium"
+  root_namespace = "extensions::api::%(namespace)s"
+  schema_include_rules = "extensions/common/api:extensions::api::%(namespace)s"
+  deps = [ "//extensions/common/api" ]
+}
+
+json_features("api_features") {
+  feature_type = "APIFeature"
+  method_name = "AddVenetiumAPIFeatures"
+  sources = [ "_api_features.json" ]
+}
+
+json_features("permission_features") {
+  feature_type = "PermissionFeature"
+  method_name = "AddVenetiumPermissionFeatures"
+  sources = [ "_permission_features.json" ]
+}
+
+json_features("manifest_features") {
+  feature_type = "ManifestFeature"
+  method_name = "AddVenetiumManifestFeatures"
+  sources = [ "_manifest_features.json" ]
+}

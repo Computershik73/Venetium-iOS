@@ -1,0 +1,53 @@
+// Copyright 2013 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Of chrome/common/extensions/api/_permission_features.json what Venetium has
+// (work/scripts/sh/extfeatures.py).
+
+{
+  "contextMenus": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "platform_app"
+    ]
+  },
+  "cookies": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app"
+    ]
+  },
+  "notifications": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "hosted_app",
+      "platform_app"
+    ]
+  },
+  "search": {
+    "channel": "stable",
+    "extension_types": [
+      "extension"
+    ]
+  },
+  "tabs": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app"
+    ]
+  },
+  "webNavigation": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app"
+    ]
+  }
+}

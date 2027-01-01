@@ -1,6 +1,6 @@
 Package: ru.computershik.venetium
 Name: Venetium
-Version: 150.7871.222.27
+Version: 150.7871.222.28
 Architecture: iphoneos-arm
 Description: Браузер на Chromium 150 (Blink и V8 с JIT) для iOS 5–10 с джейлбрейком: вид Chrome времён iOS 6, загрузки, менеджер паролей, блокировка рекламы, скриншоты сайтов на главной, 30 языков; обновляется сам
 Maintainer: computershik

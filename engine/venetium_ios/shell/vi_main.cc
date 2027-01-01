@@ -230,6 +230,13 @@ constexpr int kJitRegionMB = 256;
 constexpr int kJitRegionMB = 64;
 #endif
 
+// A device of 1 GB has room for far less: iOS gives a program some 2 GB of
+// addresses there, and iOS 11 to 13 know no entitlement to more.
+int JitRegionSizeMB() {
+  const uint64_t memory = MemoryMB();
+  return memory && memory <= 1100 ? 64 : kJitRegionMB;
+}
+
 #ifndef MAP_JIT
 #define MAP_JIT 0x800
 #endif
@@ -1076,11 +1083,11 @@ int main(int argc, char** argv) {
       (!documents.empty() && HasDocument(documents, "jitless"))) {
     js_flags = "--js-flags=--jitless";
   } else if (code_mode == CodeMode::kJitRegion) {
-    js_flags = "--js-flags=--jit-region-mb=" + std::to_string(kJitRegionMB);
-    TakeJitRegion(kJitRegionMB, code_report.compare(0, 16, "mapped rwx: runs") == 0);
+    js_flags = "--js-flags=--jit-region-mb=" + std::to_string(JitRegionSizeMB());
+    TakeJitRegion(JitRegionSizeMB(), code_report.compare(0, 16, "mapped rwx: runs") == 0);
   } else if (code_mode == CodeMode::kTurns) {
     js_flags = "--js-flags=--jit-region-turns,--jit-region-mb=" +
-               std::to_string(kJitRegionMB);
+               std::to_string(JitRegionSizeMB());
   }
   if (!js_flags.empty()) {
     args.push_back(js_flags.c_str());

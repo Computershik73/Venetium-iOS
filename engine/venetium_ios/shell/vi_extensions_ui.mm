@@ -114,9 +114,13 @@ Extensions* Engine() {
   if (Extensions* extensions = Extensions::Get()) {
     return extensions;
   }
+#if defined(VI_FAKE_EXTENSIONS)
   static const bool fake =
       base::CommandLine::ForCurrentProcess()->HasSwitch("vi-fake-extensions");
   return fake ? Fake() : nullptr;
+#else
+  return nullptr;
+#endif
 }
 
 bool FactsOf(const std::string& name, ExtensionFacts* facts) {
@@ -2165,4 +2169,6 @@ BOOL VIPerformExtensionsCommand(NSString* name) {
   return NO;
 }
 
+#if defined(VI_FAKE_EXTENSIONS)
 #include "venetium_ios/shell/vi_extensions_fake.inc"
+#endif

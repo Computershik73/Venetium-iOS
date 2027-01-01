@@ -1,0 +1,64 @@
+diff --git a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
+index 109451f2..c4609908 100644
+--- a/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
++++ b/base/allocator/partition_allocator/src/partition_alloc/partition_address_space.cc
+@@ -35,6 +35,11 @@
+ #include <sys/mman.h>
+ #endif
+ 
++#if PA_BUILDFLAG(IS_IOS)
++#include <mach/mach.h>
++#include <sys/mman.h>
++#endif
++
+ namespace partition_alloc::internal {
+ 
+ #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+@@ -148,12 +153,47 @@ void PartitionAddressSpace::Init() {
+ 
+ #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
+   // (iOS: see kCorePoolMinSizeForIOS.)
++#if PA_BUILDFLAG(IS_IOS)
++  // AllocPages() asks for a few places by chance, then for twice as much as it
++  // needs. Where a program has some 2 GB in all (64 bits and 1 GB of memory, iOS
++  // 11 to 13) both may fail though there is a place: each is looked at.
++  auto look_for_pages = [](const size_t size) -> uintptr_t {
++    for (uintptr_t at = size; at && at + size <= 0x400000000; at += size) {
++      if (at + size <= 0x100000000) {
++        continue;  // (Where nothing may be: the first 4 GB.)
++      }
++      vm_address_t address = at;
++      if (vm_allocate(mach_task_self(), &address, size,
++                      VM_FLAGS_FIXED |
++                          VM_MAKE_TAG(static_cast<int>(
++                              PageTag::kPartitionAlloc))) != KERN_SUCCESS) {
++        continue;
++      }
++      if (mprotect(reinterpret_cast<void*>(address), size, PROT_NONE) == 0) {
++        return address;
++      }
++      vm_deallocate(mach_task_self(), address, size);
++    }
++    return 0;
++  };
++#endif
+   while (!setup_.regular_pool_base_address_ &&
+          core_pool_size > kCorePoolMinSizeForIOS) {
++#if PA_BUILDFLAG(IS_IOS)
++    setup_.regular_pool_base_address_ = look_for_pages(glued_pool_sizes);
++    if (setup_.regular_pool_base_address_) {
++      break;
++    }
++#endif
+     core_pool_size /= 2;
+     glued_pool_sizes = core_pool_size * 2;
+     setup_.regular_pool_base_address_ = map_base_pages(glued_pool_sizes);
+   }
++#if PA_BUILDFLAG(IS_IOS)
++  if (!setup_.regular_pool_base_address_) {
++    setup_.regular_pool_base_address_ = look_for_pages(glued_pool_sizes);
++  }
++#endif
+   core_pool_size_ = core_pool_size;
+ #endif
+ 

@@ -72,13 +72,14 @@ source_set("compat") {
     "compat/tlv_atexit.c",
   ]
 
-  # (64-bit programs are linked for iOS 11, which has all of it.)
+  # (64-bit programs are linked for iOS 11, which has nearly all of it.)
   if (current_cpu == "arm64") {
     sources = []
     sources = [
       "compat/compat.h",
       "compat/giving_way.c",
       "compat/giving_way.h",
+      "compat/newer_than_ios_11.c",
     ]
   }
   frameworks = [

@@ -198,6 +198,12 @@ class Extensions {
                               const ExtensionMenuPlace& place,
                               const ExtensionMenuItem& item) = 0;
 
+  // A notice (ShowExtensionNotice) was touched, or closed by the user.
+  virtual void NoticeTapped(const std::string& id,
+                            const std::string& notice_id) = 0;
+  virtual void NoticeClosed(const std::string& id,
+                            const std::string& notice_id) = 0;
+
   // The interface's tabs: that there is one, that it is in front, moved, gone.
   virtual void TabOpened(content::WebContents* tab) = 0;
   virtual void TabSelected(content::WebContents* tab) = 0;

@@ -1,0 +1,89 @@
+// Copyright 2013 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Of chrome/common/extensions/api/_manifest_features.json what Venetium has
+// (work/scripts/sh/extfeatures.py).
+
+{
+  "browser_action": {
+    "channel": "stable",
+    "extension_types": [
+      "extension"
+    ],
+    "max_manifest_version": 2
+  },
+  "content_scripts": [
+    {
+      "channel": "stable",
+      "extension_types": [
+        "extension",
+        "legacy_packaged_app"
+      ]
+    },
+    {
+      "channel": "stable",
+      "dependencies": [
+        "behavior:imprivata_login_screen_extension"
+      ],
+      "extension_types": [
+        "login_screen_extension"
+      ]
+    }
+  ],
+  "converted_from_user_script": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "hosted_app"
+    ]
+  },
+  "minimum_chrome_version": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "hosted_app",
+      "platform_app",
+      "theme"
+    ]
+  },
+  "omnibox": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app"
+    ]
+  },
+  "optional_permissions": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "hosted_app",
+      "platform_app",
+      "chromeos_system_extension"
+    ]
+  },
+  "platforms": {
+    "channel": "stable",
+    "extension_types": "all"
+  },
+  "side_panel": {
+    "channel": "stable",
+    "extension_types": [
+      "extension"
+    ],
+    "min_manifest_version": 3
+  },
+  "storage": {
+    "channel": "stable",
+    "extension_types": [
+      "extension",
+      "legacy_packaged_app",
+      "platform_app",
+      "login_screen_extension"
+    ]
+  }
+}
