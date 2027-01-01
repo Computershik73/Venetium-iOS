@@ -176,6 +176,7 @@ class WebContents;
 - (void)showLog;
 - (void)showDownloads;
 - (void)showExtensions;
+- (void)showExtension:(NSString*)name;
 // A page of "Recent tabs" in a new tab, which is selected.
 - (void)openRecentTab:(NSString*)url;
 // An address (or a search) in a new tab, which is selected (the links of

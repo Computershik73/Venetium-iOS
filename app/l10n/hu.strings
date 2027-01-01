@@ -52,6 +52,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Az USB-n csatlakoztatott számítógép a Letöltések és az USB-tárhely fájljait látja.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Saját sor a menüben";
+
 /* vi_settings.mm */
 "About" = "Névjegy";
 
@@ -82,7 +85,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Speciális";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Engedélyezés";
 
 /* vi_settings.mm */
@@ -145,7 +148,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gyorsítótárazott képek és fájlok";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Mégse";
 
 /* vi_downloads.mm */
@@ -157,13 +160,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Tanúsítványkivételek";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Frissítések keresése";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Napi frissítéskeresés";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Frissítések keresése…";
 
 /* vi_error_page.mm */
@@ -196,7 +199,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Törli a legutóbbi lapok listáját?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Bezárás";
 
 /* vi_tab_stack.mm */
@@ -225,6 +228,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Nem sikerült letölteni a frissítést";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "A bővítményt nem sikerült telepíteni";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Nem sikerült telepíteni a frissítést";
@@ -265,6 +271,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Alapból asztali webhely";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Fejlesztői mód";
+
 /* vi_files.mm */
 "Documents" = "Dokumentumok";
 
@@ -274,7 +283,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Kész";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Tiltás";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -295,8 +304,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Letöltve: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Letöltés…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Letöltések";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Minden bekapcsolt bővítmény memóriát foglal.";
 
 /* vi_settings.mm */
 "Engine" = "Motor";
@@ -306,6 +321,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Exportálás fájlba";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Bővítmény";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Bővítmények";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "A bővítmények módosítják az oldalakat és kiegészítik a böngészőt: hirdetéseket tiltanak, sötétítik a webhelyeket, fordítanak.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "A fájl nem található a szerveren";
@@ -361,11 +385,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Importálás fájlból";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Telepítés";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Telepítés fájlból";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Telepítés mappából";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Telepíti ezt: „%@”?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Senki által nem ellenőrzött fájlokból és mappákból telepít bővítményeket. Csak a megbízhatóakhoz: a bővítmény elolvashatja, amit beír és lát.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Nem kér különleges engedélyt.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Lehet, hogy áthelyezték, módosították vagy törölték.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Képes lesz erre:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Oldala az áruházban";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -421,6 +466,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Még nincsenek letöltések";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Még nincsenek bővítmények";
+
 /* vi_files.mm */
 "No folders here." = "Itt nincsenek mappák.";
 
@@ -460,13 +508,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Nincs találat";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Nincs mit frissíteni";
+
+/* vi_extensions_ui.mm */
+"Off" = "Kikapcsolva";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Jelszómentés felajánlása";
+
+/* vi_extensions_ui.mm */
+"On" = "Bekapcsolva";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "A bővítmény áruházbeli oldalán a Venetium felajánlja a telepítését.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Soronként egy kapcsoló, például --enable-features=Name. A Venetium a következő indításkor olvassa be őket.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Megnyitás";
 
 /* vi_web_contents_view_delegate.mm */
@@ -478,8 +538,17 @@
 /* vi_files.mm */
 "Open in…" = "Megnyitás itt…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "A Chrome webáruház megnyitása";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Fájl kiválasztásához nyissa meg a bővítmény beállításait";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Megnyitva új lapon";
+
+/* vi_extensions_ui.mm */
+"Options" = "Beállítások";
 
 /* vi_settings.mm */
 "Page zoom" = "Oldalnagyítás";
@@ -514,6 +583,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Szüneteltetve";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Engedélyek";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Kitűzés";
 
@@ -541,11 +613,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Nemrég bezárt";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Újratöltés";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Eltávolítás";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Eltávolítás csak a listából";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Eltávolítja ezt az adataival együtt: „%@”?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Folytatás";
@@ -588,6 +666,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Megosztás";
+
+/* vi_extensions_ui.mm */
+"Show" = "Megjelenítés";
 
 /* vi_files.mm */
 "Show in %@" = "Megjelenítés: %@";
@@ -645,6 +726,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "A motor verziója a Chromiumé, a port verziója a Venetium sajátja.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "A bővítmény telepítése folyik…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "A fájl már nincs ott";
@@ -775,6 +859,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Frissíti a(z) %@ jelszavát?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Frissítve: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Frissítések";
 
@@ -835,6 +922,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Verzió";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "%@ verzió";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Webcím";
 
@@ -843,6 +933,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Teljes eszköz";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Működik ezen az oldalon";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Hibás felhasználónév vagy jelszó.";
@@ -858,3 +951,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Nem sikerült hozzáférni a fájlhoz";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "„%@” nem csinál semmit ezen az oldalon";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "„%@” telepítve van";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "„%@” több engedélyt kér";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "„%@” telepítve. A menüben, a Bővítmények alatt található.";

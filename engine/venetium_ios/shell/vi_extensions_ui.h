@@ -70,6 +70,8 @@ void VIClosePopup();
 
 // |own|: presented by itself, with a way to close it; else within the settings.
 UIViewController* VIExtensionsList(BOOL own);
+// What there is to say of one, and to do with it.
+UIViewController* VIExtensionPage(NSString* name, BOOL own);
 // How many are on, for the settings' row.
 NSString* VIExtensionsCountText();
 

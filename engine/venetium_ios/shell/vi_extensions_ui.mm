@@ -976,7 +976,7 @@ void VIPressExtension(NSString* name) {
   const ExtensionButton button = engine->Button(facts.id, page);
   if (!button.there) {
     // (It works by itself; what there is to say of it.)
-    VIPerformExtensionsCommand([@"extension:" stringByAppendingString:name]);
+    [Browser() showExtension:name];
     return;
   }
   if (!button.enabled) {
@@ -995,7 +995,10 @@ void VIPressExtension(NSString* name) {
 
 @interface VIExtensionNotices : NSObject
 + (VIExtensionNotices*)shared;
-- (void)show:(NSString*)title text:(NSString*)text as:(NSString*)key;
+- (void)show:(NSString*)title
+        text:(NSString*)text
+          as:(const std::string&)notice
+          of:(const std::string&)name;
 @end
 
 @implementation VIExtensionNotices {
@@ -1007,7 +1010,11 @@ void VIPressExtension(NSString* name) {
   return notices;
 }
 
-- (void)show:(NSString*)title text:(NSString*)text as:(NSString*)key {
+- (void)show:(NSString*)title
+        text:(NSString*)text
+          as:(const std::string&)notice
+          of:(const std::string&)name {
+  NSString* key = Text(name + " " + notice);
   if (!_bars) {
     _bars = [NSMutableDictionary dictionary];
   }
@@ -1022,8 +1029,17 @@ void VIPressExtension(NSString* name) {
     bar.wraps = YES;
     [_bars setObject:bar forKey:key];
     NSMutableDictionary* bars = _bars;
+    const std::string whose = name;
+    const std::string which = notice;
+    __weak VIInfoBar* shown = bar;
     bar.closed = ^{
       [bars removeObjectForKey:key];
+      Engine()->NoticeClosed(whose, which);
+    };
+    bar.touched = ^{
+      [Browser() hideInfoBar:shown];
+      [bars removeObjectForKey:key];
+      Engine()->NoticeTapped(whose, which);
     };
   }
   bar.text = title.length ? title : text;
@@ -1138,7 +1154,8 @@ class Interface : public venetium::ExtensionsInterface {
                            const std::string& text) override {
     [[VIExtensionNotices shared] show:Text(title)
                                  text:Text(text)
-                                   as:Text(name + " " + notice)];
+                                   as:notice
+                                   of:name];
   }
 
  private:
@@ -1203,8 +1220,6 @@ void VITellExtensionsOfTab(VIExtensionsTabEvent event,
 + (VIStoreBar*)shared;
 - (void)showFor:(VITab*)tab;
 @end
-
-UIViewController* VIExtensionPage(NSString* name, BOOL own);
 
 @implementation VIStoreBar {
   VIInfoBar* _bar;
@@ -1328,9 +1343,7 @@ UIViewController* VIExtensionPage(NSString* name, BOOL own);
   }
   const std::string name = Plain(_name);
   if (engine->IsInstalled(name)) {
-    [Browser() presentViewController:VIInNavigation(VIExtensionPage(_name, YES))
-                            animated:YES
-                          completion:nil];
+    [Browser() showExtension:_name];
     return;
   }
   _installing = _name;
@@ -2103,13 +2116,7 @@ BOOL VIPerformExtensionsCommand(NSString* name) {
   NSString* const answer = @"extension-answer:";
   NSString* const pin = @"extension-pin:";
   if ([name hasPrefix:page]) {
-    if (VIHasExtensions()) {
-      [Browser()
-          presentViewController:VIInNavigation(VIExtensionPage(
-                                    [name substringFromIndex:page.length], YES))
-                       animated:YES
-                     completion:nil];
-    }
+    [Browser() showExtension:[name substringFromIndex:page.length]];
     return YES;
   }
   if ([name hasPrefix:popup]) {

@@ -3352,6 +3352,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self present:VIDownloadsListOf(self)];
 }
 
+- (void)showExtension:(NSString*)name {
+  if (VIHasExtensions()) {
+    [self present:VIInNavigation(VIExtensionPage(name, /*own=*/YES))];
+  }
+}
+
 - (void)showExtensions {
   if (VIHasExtensions()) {
     [self present:VIInNavigation(VIExtensionsList(/*own=*/YES))];

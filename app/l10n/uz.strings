@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB orqali ulangan kompyuter «Yuklanmalar» va USB xotiradagi fayllarni ko‘radi.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Menyuda alohida qator";
+
 /* vi_settings.mm */
 "About" = "Ilova haqida";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Qo‘shimcha";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Ruxsat berish";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Keshlangan rasm va fayllar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Bekor qilish";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Sertifikat istisnolari";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Yangilanishlarni tekshirish";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Har kuni yangilanishni tekshirish";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Yangilanishlar tekshirilmoqda…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Oxirgi varaqlar ro‘yxati tozalansinmi?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Yopish";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Yangilanish yuklab olinmadi";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Kengaytma o‘rnatilmadi";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Yangilanish o‘rnatilmadi";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Standart: kompyuter versiyasi";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Dasturchi rejimi";
+
 /* vi_files.mm */
 "Documents" = "Hujjatlar";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Tayyor";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Ruxsat berilmasin";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Yuklab olindi: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Yuklab olinmoqda…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Yuklanmalar";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Har bir yoqilgan kengaytma xotira egallaydi.";
 
 /* vi_settings.mm */
 "Engine" = "Dvigatel";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Faylga eksport qilish";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Kengaytma";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Kengaytmalar";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Kengaytmalar sahifalarni o‘zgartiradi va brauzerni to‘ldiradi: reklamani bloklaydi, saytlarni qoraytiradi, tarjima qiladi.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Fayl serverda topilmadi";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Fayldan import qilish";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "O‘rnatish";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Fayldan o‘rnatish";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Jilddan o‘rnatish";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "“%@” o‘rnatilsinmi?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Hech kim tekshirmagan fayl va jildlardan kengaytma o‘rnatadi. Faqat ishonganlaringiz uchun: kengaytma yozgan va ko‘rganlaringizni o‘qiy oladi.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Maxsus ruxsat so‘ramaydi.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "U ko‘chirilgan, tahrirlangan yoki o‘chirilgan bo‘lishi mumkin.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Quyidagilarni qila oladi:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Do‘kondagi sahifasi";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Hozircha yuklanmalar yo‘q";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Hali kengaytmalar yo‘q";
+
 /* vi_files.mm */
 "No folders here." = "Bu yerda jildlar yo‘q.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Hech narsa topilmadi";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Yangilanadigan narsa yo‘q";
+
+/* vi_extensions_ui.mm */
+"Off" = "O‘chiq";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Parollarni saqlashni taklif qilish";
+
+/* vi_extensions_ui.mm */
+"On" = "Yoqilgan";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Do‘kondagi kengaytma sahifasida Venetium uni o‘rnatishni taklif qiladi.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Har satrga bitta kalit, masalan --enable-features=Name. Venetium ularni keyingi safar ishga tushganda o‘qiydi.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Ochish";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Boshqa ilovada ochish…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome do‘konini ochish";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Fayl tanlash uchun kengaytma parametrlarini oching";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Yangi varaqda ochildi";
+
+/* vi_extensions_ui.mm */
+"Options" = "Parametrlar";
 
 /* vi_settings.mm */
 "Page zoom" = "Sahifa masshtabi";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Pauzada";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Ruxsatlar";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Mahkamlash";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Yaqinda yopilgan";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Qayta yuklash";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Olib tashlash";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Faqat ro‘yxatdan olib tashlash";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "“%@” va uning ma’lumotlari olib tashlansinmi?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Davom ettirish";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Ulashish";
+
+/* vi_extensions_ui.mm */
+"Show" = "Ko‘rsatish";
 
 /* vi_files.mm */
 "Show in %@" = "%@ ichida ko‘rsatish";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Dvigatel versiyasi — Chromium versiyasi; port versiyasi — Venetium’ning o‘z versiyasi.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Kengaytma o‘rnatilmoqda…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Fayl endi mavjud emas";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@ uchun parol yangilansinmi?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Yangilandi: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Yangilanishlar";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versiya";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "%@ versiyasi";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Veb-manzil";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Butun qurilma";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Bu sahifada ishlaydi";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Login yoki parol noto‘g‘ri.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Faylingizni ochib bo‘lmadi";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” bu sahifada hech narsa qilmaydi";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” o‘rnatilgan";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” ko‘proq ruxsat so‘raydi";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@” o‘rnatildi. U menyuda, Kengaytmalar ichida.";

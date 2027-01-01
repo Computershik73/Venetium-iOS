@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "رایانه‌ای که با USB وصل شده باشد، فایل‌های «بارگیری‌ها» و «حافظه USB» را می‌بیند.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "ردیفی جداگانه در منو";
+
 /* vi_settings.mm */
 "About" = "درباره";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "پیشرفته";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "اجازه بده";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "تصاویر و فایل‌های حافظه پنهان";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "لغو";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "استثناهای گواهی";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "بررسی وجود به‌روزرسانی";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "بررسی روزانه به‌روزرسانی";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "در حال بررسی به‌روزرسانی…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "فهرست برگه‌های اخیر پاک شود؟";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "بستن";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "به‌روزرسانی بارگیری نشد";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "افزونه نصب نشد";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "به‌روزرسانی نصب نشد";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "سایت دسک‌تاپ به‌طور پیش‌فرض";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "حالت توسعه‌دهنده";
+
 /* vi_files.mm */
 "Documents" = "اسناد";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "تمام";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "اجازه نده";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "بارگیری شد: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "در حال بارگیری…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "بارگیری‌ها";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "هر افزونهٔ روشن حافظه مصرف می‌کند.";
 
 /* vi_settings.mm */
 "Engine" = "موتور";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "برون‌بری به فایل";
+
+/* vi_extensions_ui.mm */
+"Extension" = "افزونه";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "افزونه‌ها";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "افزونه‌ها صفحه‌ها را تغییر می‌دهند و به مرورگر امکانات می‌افزایند: مسدود کردن تبلیغ، تیره کردن سایت‌ها، ترجمه.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "فایل در سرور پیدا نشد";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "درون‌بری از فایل";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "نصب";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "نصب از فایل";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "نصب از پوشه";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "«%@» نصب شود؟";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "افزونه‌ها را از فایل‌ها و پوشه‌هایی نصب می‌کند که کسی بررسی نکرده است. فقط برای آن‌هایی که به آن‌ها اعتماد دارید: افزونه می‌تواند آنچه را می‌نویسید و می‌بینید بخواند.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "مجوز ویژه‌ای نمی‌خواهد.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ممکن است منتقل، ویرایش یا حذف شده باشد.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "خواهد توانست:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "صفحهٔ آن در فروشگاه";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "هنوز چیزی بارگیری نشده است";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "هنوز افزونه‌ای نیست";
+
 /* vi_files.mm */
 "No folders here." = "اینجا پوشه‌ای نیست.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "چیزی پیدا نشد";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "چیزی برای به‌روزرسانی نیست";
+
+/* vi_extensions_ui.mm */
+"Off" = "خاموش";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "پیشنهاد ذخیره گذرواژه‌ها";
+
+/* vi_extensions_ui.mm */
+"On" = "روشن";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "در صفحهٔ هر افزونه در فروشگاه، Venetium پیشنهاد نصب می‌دهد.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "در هر خط یک سوئیچ، مانند --enable-features=Name. این سوئیچ‌ها با راه‌اندازی دوباره Venetium خوانده می‌شوند.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "باز کردن";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "باز کردن در…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "باز کردن فروشگاه Chrome";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "برای انتخاب فایل، گزینه‌های افزونه را باز کنید";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "در برگه جدید باز شد";
+
+/* vi_extensions_ui.mm */
+"Options" = "گزینه‌ها";
 
 /* vi_settings.mm */
 "Page zoom" = "بزرگ‌نمایی صفحه";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "مکث‌شده";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "مجوزها";
+
 /* vi_new_tab_page.mm */
 "Pin" = "سنجاق کردن";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "تازه بسته‌شده";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "بارگیری مجدد";
+
+/* vi_extensions_ui.mm */
+"Remove" = "حذف";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "فقط حذف از فهرست";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "«%@» و داده‌هایش حذف شود؟";
 
 /* vi_downloads_ui.mm */
 "Resume" = "ازسرگیری";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "هم‌رسانی";
+
+/* vi_extensions_ui.mm */
+"Show" = "نمایش";
 
 /* vi_files.mm */
 "Show in %@" = "نمایش در %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "نسخه موتور، نسخه Chromium است؛ نسخه پورت، نسخه خود Venetium است.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "افزونه در حال نصب است…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "فایل دیگر آنجا نیست";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "گذرواژه %@ به‌روز شود؟";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "به‌روزشده: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "به‌روزرسانی‌ها";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "نسخه";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "نسخهٔ %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "نشانی وب";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "کل دستگاه";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "در این صفحه کار می‌کند";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "نام کاربری یا گذرواژه نادرست است.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "دسترسی به فایل شما ممکن نیست";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "«%@» در این صفحه کاری نمی‌کند";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "«%@» نصب است";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "«%@» مجوز بیشتری می‌خواهد";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "«%@» نصب شد. در منو، زیر «افزونه‌ها» است.";

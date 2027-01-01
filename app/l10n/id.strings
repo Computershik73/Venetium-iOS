@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Komputer yang terhubung lewat USB dapat melihat file di Download dan di Penyimpanan USB.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Baris tersendiri di menu";
+
 /* vi_settings.mm */
 "About" = "Tentang";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Lanjutan";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Izinkan";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gambar dan file dalam cache";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Batal";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Pengecualian sertifikat";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Periksa update";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Periksa update tiap hari";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Memeriksa update…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Hapus daftar tab terbaru?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Tutup";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Tidak dapat mendownload update";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Ekstensi tidak dapat dipasang";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Tidak dapat menginstal update";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Situs desktop secara default";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Mode pengembang";
+
 /* vi_files.mm */
 "Documents" = "Dokumen";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Selesai";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Jangan izinkan";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Sudah didownload: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Mengunduh…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Download";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Setiap ekstensi yang aktif memakai memori.";
 
 /* vi_settings.mm */
 "Engine" = "Mesin";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Ekspor ke file";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Ekstensi";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Ekstensi";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Ekstensi mengubah halaman dan menambah kemampuan peramban: memblokir iklan, menggelapkan situs, menerjemahkan.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "File tidak ditemukan di server";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Impor dari file";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Instal";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Pasang dari berkas";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Pasang dari folder";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Pasang “%@”?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Memasang ekstensi dari berkas dan folder yang tidak diperiksa siapa pun. Hanya untuk yang Anda percayai: ekstensi dapat membaca yang Anda ketik dan lihat.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Tidak meminta izin khusus.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "File mungkin telah dipindahkan, diedit, atau dihapus.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Ekstensi ini akan dapat:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Halamannya di toko";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Belum ada download";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Belum ada ekstensi";
+
 /* vi_files.mm */
 "No folders here." = "Tidak ada folder di sini.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Tidak ditemukan";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Tidak ada yang perlu diperbarui";
+
+/* vi_extensions_ui.mm */
+"Off" = "Nonaktif";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Tawarkan simpan sandi";
+
+/* vi_extensions_ui.mm */
+"On" = "Aktif";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Di halaman ekstensi di toko, Venetium menawarkan untuk memasangnya.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Satu parameter per baris, misalnya --enable-features=Name. Venetium membacanya saat dimulai ulang.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Buka";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Buka di…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Buka Chrome Web Store";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Untuk memilih berkas, buka opsi ekstensi";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Dibuka di tab baru";
+
+/* vi_extensions_ui.mm */
+"Options" = "Opsi";
 
 /* vi_settings.mm */
 "Page zoom" = "Zoom halaman";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Dijeda";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Izin";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Sematkan";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Baru saja ditutup";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Muat ulang";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Hapus";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Hapus dari daftar saja";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Hapus “%@” beserta datanya?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Lanjutkan";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Bagikan";
+
+/* vi_extensions_ui.mm */
+"Show" = "Tampilkan";
 
 /* vi_files.mm */
 "Show in %@" = "Tampilkan di %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Versi mesin adalah versi Chromium; versi port adalah milik Venetium sendiri.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Ekstensi sedang dipasang…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "File sudah tidak ada";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Perbarui sandi untuk %@?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Diperbarui: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Update";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versi";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Versi %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Alamat web";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Seluruh perangkat";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Bekerja di halaman ini";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Nama pengguna atau sandi salah.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "File Anda tidak dapat diakses";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” tidak melakukan apa pun di halaman ini";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” terpasang";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” meminta izin lebih";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@” telah dipasang. Ada di menu, di bawah Ekstensi.";

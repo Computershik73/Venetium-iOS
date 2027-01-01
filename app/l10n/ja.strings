@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB で接続したコンピュータから「ダウンロード」と「USB ストレージ」内のファイルを見られます。";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "メニューに専用の行を置く";
+
 /* vi_settings.mm */
 "About" = "情報";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "詳細設定";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "許可";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "キャッシュされた画像とファイル";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "キャンセル";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "証明書の例外";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "アップデートを確認";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "毎日アップデートを確認";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "アップデートを確認中…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "最近使ったタブのリストを削除しますか？";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "閉じる";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "アップデートをダウンロードできませんでした";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "拡張機能をインストールできませんでした";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "アップデートをインストールできませんでした";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "デフォルトで PC 版サイト";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "デベロッパー モード";
+
 /* vi_files.mm */
 "Documents" = "書類";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "完了";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "許可しない";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "ダウンロード完了: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "ダウンロード中…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "ダウンロード";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "オンの拡張機能はそれぞれメモリを使います。";
 
 /* vi_settings.mm */
 "Engine" = "エンジン";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "ファイルに書き出す";
+
+/* vi_extensions_ui.mm */
+"Extension" = "拡張機能";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "拡張機能";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "拡張機能はページを変えたりブラウザに機能を加えたりします。広告のブロック、サイトの暗色化、翻訳など。";
 
 /* vi_downloads.mm */
 "File not found on the server" = "サーバーにファイルがありません";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "ファイルから読み込む";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "インストール";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "ファイルからインストール";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "フォルダからインストール";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "「%@」をインストールしますか？";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "誰も確認していないファイルやフォルダから拡張機能をインストールします。信頼できるものだけにしてください。拡張機能は入力や表示の内容を読み取れます。";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "特別な権限は必要としません。";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ファイルが移動、編集、削除された可能性があります。";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "次のことができるようになります：";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "ストアのページ";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "ダウンロードはまだありません";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "拡張機能はまだありません";
+
 /* vi_files.mm */
 "No folders here." = "フォルダがありません。";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "見つかりませんでした";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "更新はありません";
+
+/* vi_extensions_ui.mm */
+"Off" = "オフ";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "パスワードの保存を提案";
+
+/* vi_extensions_ui.mm */
+"On" = "オン";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "ストアの拡張機能のページで、Venetium がインストールを提案します。";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "1 行に 1 つ、--enable-features=Name のように入力します。Venetium の次回起動時に読み込まれます。";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "開く";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "このアプリで開く…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome ウェブストアを開く";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "ファイルを選ぶには拡張機能のオプションを開いてください";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "新しいタブで開きました";
+
+/* vi_extensions_ui.mm */
+"Options" = "オプション";
 
 /* vi_settings.mm */
 "Page zoom" = "ページのズーム";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "一時停止中";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "権限";
+
 /* vi_new_tab_page.mm */
 "Pin" = "固定";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "最近閉じたタブ";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "再読み込み";
+
+/* vi_extensions_ui.mm */
+"Remove" = "削除";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "一覧からのみ削除";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "「%@」とそのデータを削除しますか？";
 
 /* vi_downloads_ui.mm */
 "Resume" = "再開";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "共有";
+
+/* vi_extensions_ui.mm */
+"Show" = "表示";
 
 /* vi_files.mm */
 "Show in %@" = "%@ で表示";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "エンジンのバージョンは Chromium のもの、移植版のバージョンは Venetium 独自のものです。";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "拡張機能をインストールしています…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "ファイルはもうありません";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@ のパスワードを更新しますか？";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "更新: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "アップデート";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "バージョン";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "バージョン %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "ウェブアドレス";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "デバイス全体";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "このページで動作中";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "ユーザー名またはパスワードが違います。";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "ファイルにアクセスできません";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "「%@」はこのページでは何もしません";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "「%@」はインストール済みです";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "「%@」が追加の権限を求めています";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "「%@」をインストールしました。メニューの「拡張機能」にあります。";

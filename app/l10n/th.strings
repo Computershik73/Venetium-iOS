@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "คอมพิวเตอร์ที่เชื่อมต่อผ่าน USB จะเห็นไฟล์ในรายการดาวน์โหลดและในที่เก็บข้อมูล USB";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "แถวของตัวเองในเมนู";
+
 /* vi_settings.mm */
 "About" = "เกี่ยวกับ";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "ขั้นสูง";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "อนุญาต";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "รูปภาพและไฟล์ที่แคชไว้";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ยกเลิก";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "ข้อยกเว้นใบรับรอง";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "ตรวจหาการอัปเดต";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "ตรวจหาอัปเดตทุกวัน";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "กำลังตรวจหาการอัปเดต…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "ล้างรายการแท็บล่าสุดใช่ไหม";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "ปิด";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "ดาวน์โหลดอัปเดตไม่ได้";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "ติดตั้งส่วนขยายไม่ได้";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "ติดตั้งอัปเดตไม่ได้";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "ใช้เวอร์ชันเดสก์ท็อปเป็นค่าเริ่มต้น";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "โหมดนักพัฒนา";
+
 /* vi_files.mm */
 "Documents" = "เอกสาร";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "เสร็จสิ้น";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "ไม่อนุญาต";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "ดาวน์โหลดแล้ว: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "กำลังดาวน์โหลด…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "ดาวน์โหลด";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "ส่วนขยายที่เปิดอยู่แต่ละรายการใช้หน่วยความจำ";
 
 /* vi_settings.mm */
 "Engine" = "เอนจิน";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "ส่งออกเป็นไฟล์";
+
+/* vi_extensions_ui.mm */
+"Extension" = "ส่วนขยาย";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "ส่วนขยาย";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "ส่วนขยายเปลี่ยนหน้าเว็บและเพิ่มความสามารถให้เบราว์เซอร์ เช่น บล็อกโฆษณา ทำให้เว็บไซต์มืด แปลภาษา";
 
 /* vi_downloads.mm */
 "File not found on the server" = "ไม่พบไฟล์บนเซิร์ฟเวอร์";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "นำเข้าจากไฟล์";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "ติดตั้ง";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "ติดตั้งจากไฟล์";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "ติดตั้งจากโฟลเดอร์";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "ติดตั้ง “%@” ไหม";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "ติดตั้งส่วนขยายจากไฟล์และโฟลเดอร์ที่ไม่มีใครตรวจสอบ ใช้เฉพาะที่คุณเชื่อถือ เพราะส่วนขยายอ่านสิ่งที่คุณพิมพ์และเห็นได้";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "ไม่ได้ขอสิทธิ์พิเศษ";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ไฟล์อาจถูกย้าย แก้ไข หรือลบไปแล้ว";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "จะสามารถ:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "หน้าในร้านค้า";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "ยังไม่มีการดาวน์โหลด";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "ยังไม่มีส่วนขยาย";
+
 /* vi_files.mm */
 "No folders here." = "ไม่มีโฟลเดอร์ที่นี่";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "ไม่พบรายการ";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "ไม่มีอะไรต้องอัปเดต";
+
+/* vi_extensions_ui.mm */
+"Off" = "ปิด";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "เสนอให้บันทึกรหัสผ่าน";
+
+/* vi_extensions_ui.mm */
+"On" = "เปิด";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "ในหน้าของส่วนขยายในร้านค้า Venetium จะเสนอให้ติดตั้ง";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "หนึ่งพารามิเตอร์ต่อบรรทัด เช่น --enable-features=Name โดย Venetium จะอ่านค่าเหล่านี้เมื่อเริ่มทำงานใหม่";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "เปิด";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "เปิดใน…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "เปิด Chrome เว็บสโตร์";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "หากต้องการเลือกไฟล์ ให้เปิดตัวเลือกของส่วนขยาย";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "เปิดในแท็บใหม่แล้ว";
+
+/* vi_extensions_ui.mm */
+"Options" = "ตัวเลือก";
 
 /* vi_settings.mm */
 "Page zoom" = "ซูมหน้าเว็บ";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "หยุดชั่วคราวแล้ว";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "สิทธิ์";
+
 /* vi_new_tab_page.mm */
 "Pin" = "ปักหมุด";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "เพิ่งปิดไป";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "โหลดซ้ำ";
+
+/* vi_extensions_ui.mm */
+"Remove" = "นำออก";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "นำออกจากรายการเท่านั้น";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "นำ “%@” และข้อมูลออกไหม";
 
 /* vi_downloads_ui.mm */
 "Resume" = "ทำต่อ";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "แชร์";
+
+/* vi_extensions_ui.mm */
+"Show" = "แสดง";
 
 /* vi_files.mm */
 "Show in %@" = "แสดงใน %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "เวอร์ชันของเอนจินเป็นของ Chromium ส่วนเวอร์ชันของพอร์ตเป็นของ Venetium เอง";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "กำลังติดตั้งส่วนขยาย…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "ไม่มีไฟล์นี้แล้ว";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "อัปเดตรหัสผ่านสำหรับ %@ ไหม";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "อัปเดตแล้ว: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "การอัปเดต";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "เวอร์ชัน";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "เวอร์ชัน %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "ที่อยู่เว็บ";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "ทั้งอุปกรณ์";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "ทำงานในหน้านี้";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "ไม่สามารถเข้าถึงไฟล์ของคุณได้";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” ไม่ทำอะไรในหน้านี้";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "ติดตั้ง “%@” แล้ว";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” ขอสิทธิ์เพิ่ม";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "ติดตั้ง “%@” แล้ว อยู่ในเมนูใต้ส่วนขยาย";

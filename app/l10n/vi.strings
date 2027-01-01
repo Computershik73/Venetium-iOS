@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Máy tính kết nối qua USB sẽ thấy các tệp trong Tệp đã tải xuống và Bộ nhớ USB.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Một dòng riêng trong menu";
+
 /* vi_settings.mm */
 "About" = "Giới thiệu";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Nâng cao";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Cho phép";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Tệp và hình ảnh được lưu trong bộ nhớ đệm";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Hủy";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Ngoại lệ chứng chỉ";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Kiểm tra bản cập nhật";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Kiểm tra cập nhật hằng ngày";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Đang kiểm tra bản cập nhật…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Xóa danh sách thẻ gần đây?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Đóng";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Không thể tải bản cập nhật xuống";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Không cài đặt được tiện ích";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Không thể cài đặt bản cập nhật";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Mặc định dùng trang cho máy tính";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Chế độ nhà phát triển";
+
 /* vi_files.mm */
 "Documents" = "Tài liệu";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Xong";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Không cho phép";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Đã tải xuống: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Đang tải xuống…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Tệp đã tải xuống";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Mỗi tiện ích đang bật đều chiếm bộ nhớ.";
 
 /* vi_settings.mm */
 "Engine" = "Nhân trình duyệt";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Xuất ra tệp";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Tiện ích";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Tiện ích";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Tiện ích thay đổi trang và bổ sung cho trình duyệt: chặn quảng cáo, làm tối trang web, dịch.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Không tìm thấy tệp trên máy chủ";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Nhập từ tệp";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Cài đặt";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Cài đặt từ tệp";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Cài đặt từ thư mục";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Cài đặt “%@”?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Cài đặt tiện ích từ tệp và thư mục chưa ai kiểm tra. Chỉ dùng với tiện ích bạn tin cậy: tiện ích có thể đọc những gì bạn gõ và thấy.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Không yêu cầu quyền đặc biệt nào.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Tệp có thể đã bị di chuyển, chỉnh sửa hoặc xóa.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Tiện ích sẽ có thể:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Trang trong cửa hàng";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Chưa có tệp nào được tải xuống";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Chưa có tiện ích nào";
+
 /* vi_files.mm */
 "No folders here." = "Không có thư mục nào ở đây.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Không tìm thấy gì";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Không có gì để cập nhật";
+
+/* vi_extensions_ui.mm */
+"Off" = "Tắt";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Đề nghị lưu mật khẩu";
+
+/* vi_extensions_ui.mm */
+"On" = "Bật";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Trên trang của tiện ích trong cửa hàng, Venetium đề nghị cài đặt.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Mỗi dòng một tham số, ví dụ --enable-features=Name. Venetium sẽ đọc chúng khi khởi động lại.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Mở";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Mở trong…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Mở Chrome Web Store";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Để chọn tệp, hãy mở tùy chọn của tiện ích";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Đã mở trong thẻ mới";
+
+/* vi_extensions_ui.mm */
+"Options" = "Tùy chọn";
 
 /* vi_settings.mm */
 "Page zoom" = "Thu phóng trang";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Đã tạm dừng";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Quyền";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Ghim";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Đã đóng gần đây";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Tải lại";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Xóa";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Chỉ xóa khỏi danh sách";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Xóa “%@” cùng dữ liệu?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Tiếp tục";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Chia sẻ";
+
+/* vi_extensions_ui.mm */
+"Show" = "Hiện";
 
 /* vi_files.mm */
 "Show in %@" = "Hiển thị trong %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Phiên bản nhân trình duyệt là của Chromium; phiên bản bản port là của riêng Venetium.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Đang cài đặt tiện ích…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Tệp không còn ở đó";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Cập nhật mật khẩu cho %@?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Đã cập nhật: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Bản cập nhật";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Phiên bản";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Phiên bản %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Địa chỉ web";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Toàn bộ thiết bị";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Hoạt động trên trang này";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Sai tên người dùng hoặc mật khẩu.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Không thể truy cập tệp của bạn";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” không làm gì trên trang này";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” đã được cài đặt";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” muốn thêm quyền";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "Đã cài đặt “%@”. Có trong menu, mục Tiện ích.";

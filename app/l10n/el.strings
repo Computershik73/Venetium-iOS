@@ -52,6 +52,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Ένας υπολογιστής συνδεδεμένος μέσω USB βλέπει τα αρχεία στις Λήψεις και στον χώρο αποθήκευσης USB.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Δική της γραμμή στο μενού";
+
 /* vi_settings.mm */
 "About" = "Σχετικά";
 
@@ -82,7 +85,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Σύνθετες ρυθμίσεις";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Να επιτραπεί";
 
 /* vi_settings.mm */
@@ -145,7 +148,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Αποθηκευμένες εικόνες και αρχεία";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Ακύρωση";
 
 /* vi_downloads.mm */
@@ -157,13 +160,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Εξαιρέσεις πιστοποιητικών";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Έλεγχος για ενημερώσεις";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Καθημερινός έλεγχος";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Έλεγχος για ενημερώσεις…";
 
 /* vi_error_page.mm */
@@ -196,7 +199,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Διαγραφή της λίστας πρόσφατων καρτελών;";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Κλείσιμο";
 
 /* vi_tab_stack.mm */
@@ -225,6 +228,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Δεν ήταν δυνατή η λήψη της ενημέρωσης";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Δεν ήταν δυνατή η εγκατάσταση της επέκτασης";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Δεν ήταν δυνατή η εγκατάσταση της ενημέρωσης";
@@ -265,6 +271,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Ιστότοπος υπολογιστή εξ ορισμού";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Λειτουργία προγραμματιστή";
+
 /* vi_files.mm */
 "Documents" = "Έγγραφα";
 
@@ -274,7 +283,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Τέλος";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Να μην επιτραπεί";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -295,8 +304,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Λήφθηκε: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Λήψη…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Λήψεις";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Κάθε ενεργή επέκταση καταλαμβάνει μνήμη.";
 
 /* vi_settings.mm */
 "Engine" = "Μηχανή";
@@ -306,6 +321,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Εξαγωγή σε αρχείο";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Επέκταση";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Επεκτάσεις";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Οι επεκτάσεις αλλάζουν σελίδες και συμπληρώνουν το πρόγραμμα περιήγησης: αποκλείουν διαφημίσεις, σκουραίνουν ιστότοπους, μεταφράζουν.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Το αρχείο δεν βρέθηκε στον διακομιστή";
@@ -361,11 +385,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Εισαγωγή από αρχείο";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Εγκατάσταση";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Εγκατάσταση από αρχείο";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Εγκατάσταση από φάκελο";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Εγκατάσταση του «%@»;";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Εγκαθιστά επεκτάσεις από αρχεία και φακέλους που κανείς δεν έχει ελέγξει. Μόνο για όσες εμπιστεύεστε: μια επέκταση μπορεί να διαβάζει ό,τι πληκτρολογείτε και βλέπετε.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Δεν ζητά ειδικά δικαιώματα.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Ενδέχεται να έχει μετακινηθεί, τροποποιηθεί ή διαγραφεί.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Θα μπορεί να:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Η σελίδα της στο κατάστημα";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -421,6 +466,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Δεν υπάρχουν ακόμη λήψεις";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Καμία επέκταση ακόμα";
+
 /* vi_files.mm */
 "No folders here." = "Δεν υπάρχουν φάκελοι εδώ.";
 
@@ -460,13 +508,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Δεν βρέθηκε τίποτα";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Δεν υπάρχει κάτι για ενημέρωση";
+
+/* vi_extensions_ui.mm */
+"Off" = "Ανενεργή";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Πρόταση αποθήκευσης κωδικών";
+
+/* vi_extensions_ui.mm */
+"On" = "Ενεργή";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Στη σελίδα μιας επέκτασης στο κατάστημα, το Venetium προτείνει την εγκατάστασή της.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Μία παράμετρος ανά γραμμή, π.χ. --enable-features=Name. Το Venetium τις διαβάζει στην επόμενη εκκίνησή του.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Άνοιγμα";
 
 /* vi_web_contents_view_delegate.mm */
@@ -478,8 +538,17 @@
 /* vi_files.mm */
 "Open in…" = "Άνοιγμα σε…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Άνοιγμα του Chrome Web Store";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Για επιλογή αρχείου, ανοίξτε τις επιλογές της επέκτασης";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Άνοιξε σε νέα καρτέλα";
+
+/* vi_extensions_ui.mm */
+"Options" = "Επιλογές";
 
 /* vi_settings.mm */
 "Page zoom" = "Ζουμ σελίδας";
@@ -514,6 +583,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Σε παύση";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Δικαιώματα";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Καρφίτσωμα";
 
@@ -541,11 +613,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Έκλεισαν πρόσφατα";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Επαναφόρτωση";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Κατάργηση";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Κατάργηση μόνο από τη λίστα";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Κατάργηση του «%@» μαζί με τα δεδομένα του;";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Συνέχιση";
@@ -588,6 +666,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Κοινοποίηση";
+
+/* vi_extensions_ui.mm */
+"Show" = "Εμφάνιση";
 
 /* vi_files.mm */
 "Show in %@" = "Εμφάνιση στο %@";
@@ -645,6 +726,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Η έκδοση της μηχανής είναι του Chromium· η έκδοση της μεταφοράς είναι του ίδιου του Venetium.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Η επέκταση εγκαθίσταται…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Το αρχείο δεν υπάρχει πια";
@@ -775,6 +859,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Ενημέρωση κωδικού για %@;";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Ενημερώθηκαν: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Ενημερώσεις";
 
@@ -835,6 +922,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Έκδοση";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Έκδοση %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Διεύθυνση ιστού";
 
@@ -843,6 +933,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Όλη η συσκευή";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Λειτουργεί σε αυτή τη σελίδα";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Λάθος όνομα χρήστη ή κωδικός πρόσβασης.";
@@ -858,3 +951,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Δεν ήταν δυνατή η πρόσβαση στο αρχείο σας";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "Το «%@» δεν κάνει τίποτα σε αυτή τη σελίδα";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "Το «%@» είναι εγκατεστημένο";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "Το «%@» ζητά περισσότερα δικαιώματα";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "Το «%@» εγκαταστάθηκε. Βρίσκεται στο μενού, στις Επεκτάσεις.";

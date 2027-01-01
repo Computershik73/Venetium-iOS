@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "מחשב המחובר ב-USB רואה את הקבצים שב\"הורדות\" וב\"אחסון USB\".";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "שורה משלה בתפריט";
+
 /* vi_settings.mm */
 "About" = "מידע";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "מתקדם";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "לאפשר";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "תמונות וקבצים שנשמרו במטמון";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "ביטול";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "חריגים לאישורים";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "בדיקת עדכונים";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "בדיקת עדכונים מדי יום";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "מתבצעת בדיקת עדכונים…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "לנקות את רשימת הכרטיסיות האחרונות?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "סגירה";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "לא ניתן היה להוריד את העדכון";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "לא ניתן היה להתקין את התוסף";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "לא ניתן היה להתקין את העדכון";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "אתר למחשב כברירת מחדל";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "מצב מפתחים";
+
 /* vi_files.mm */
 "Documents" = "מסמכים";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "סיום";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "לא לאפשר";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "הקובץ ירד: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "מתבצעת הורדה…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "הורדות";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "כל תוסף פעיל תופס זיכרון.";
 
 /* vi_settings.mm */
 "Engine" = "מנוע";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "ייצוא לקובץ";
+
+/* vi_extensions_ui.mm */
+"Extension" = "תוסף";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "תוספים";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "תוספים משנים דפים ומרחיבים את הדפדפן: חוסמים פרסומות, מכהים אתרים, מתרגמים.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "הקובץ לא נמצא בשרת";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "ייבוא מקובץ";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "התקנה";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "התקנה מקובץ";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "התקנה מתיקייה";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "להתקין את „%@”?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "מתקין תוספים מקבצים ומתיקיות שאיש לא בדק. רק לאלה שבוטחים בהם: תוסף יכול לקרוא את מה שמקלידים ורואים.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "הוא לא מבקש הרשאות מיוחדות.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ייתכן שהוא הועבר, נערך או נמחק.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "הוא יוכל:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "הדף שלו בחנות";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "אין עדיין הורדות";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "אין עדיין תוספים";
+
 /* vi_files.mm */
 "No folders here." = "אין כאן תיקיות.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "לא נמצא דבר";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "אין מה לעדכן";
+
+/* vi_extensions_ui.mm */
+"Off" = "כבוי";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "הצעה לשמור סיסמאות";
+
+/* vi_extensions_ui.mm */
+"On" = "פעיל";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "בדף של תוסף בחנות, Venetium מציע להתקין אותו.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "מתג אחד בכל שורה, למשל --enable-features=Name. המתגים נקראים כש-Venetium מופעל מחדש.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "פתיחה";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "פתיחה ב…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "פתיחת חנות Chrome";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "כדי לבחור קובץ, יש לפתוח את אפשרויות התוסף";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "נפתח בכרטיסייה חדשה";
+
+/* vi_extensions_ui.mm */
+"Options" = "אפשרויות";
 
 /* vi_settings.mm */
 "Page zoom" = "מרחק התצוגה בדף";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "מושהה";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "הרשאות";
+
 /* vi_new_tab_page.mm */
 "Pin" = "הצמדה";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "נסגרו לאחרונה";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "טעינה מחדש";
+
+/* vi_extensions_ui.mm */
+"Remove" = "הסרה";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "הסרה מהרשימה בלבד";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "להסיר את „%@” ואת הנתונים שלו?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "המשך";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "שיתוף";
+
+/* vi_extensions_ui.mm */
+"Show" = "הצגה";
 
 /* vi_files.mm */
 "Show in %@" = "הצגה ב-%@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "גרסת המנוע היא של Chromium; גרסת ההסבה היא של Venetium עצמו.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "התוסף מותקן כעת…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "הקובץ כבר לא שם";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "לעדכן את הסיסמה של %@?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "עודכנו: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "עדכונים";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "גרסה";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "גרסה %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "כתובת אינטרנט";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "כל המכשיר";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "פועל בדף הזה";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "שם משתמש או סיסמה שגויים.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "לא ניתן לגשת לקובץ שלך";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "„%@” לא עושה דבר בדף הזה";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "„%@” מותקן";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "„%@” מבקש הרשאות נוספות";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "„%@” הותקן. הוא בתפריט, תחת „תוספים”.";

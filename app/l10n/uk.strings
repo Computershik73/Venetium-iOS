@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Комп’ютер, під’єднаний через USB, бачить файли в «Завантаженнях» і в USB-сховищі.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Окремий рядок у меню";
+
 /* vi_settings.mm */
 "About" = "Про програму";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Додатково";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Дозволити";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Зображення та файли в кеші";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Скасувати";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Винятки для сертифікатів";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Перевірити оновлення";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Щодня перевіряти оновлення";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Пошук оновлень…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Очистити список нещодавніх вкладок?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Закрити";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Не вдалося завантажити оновлення";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Не вдалося встановити розширення";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Не вдалося встановити оновлення";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Версія для ПК за умовчанням";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Режим розробника";
+
 /* vi_files.mm */
 "Documents" = "Документи";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Готово";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Не дозволяти";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Завантажено: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Завантажується…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Завантаження";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Кожне ввімкнене розширення займає пам’ять.";
 
 /* vi_settings.mm */
 "Engine" = "Рушій";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Експортувати у файл";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Розширення";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Розширення";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Розширення змінюють сторінки й доповнюють браузер: блокують рекламу, затемнюють сайти, перекладають.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Файл не знайдено на сервері";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Імпортувати з файлу";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Установити";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Встановити з файлу";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Встановити з папки";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Встановити «%@»?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Дає змогу ставити розширення з файлів і папок, яких ніхто не перевіряв. Вмикайте лише заради тих, кому довіряєте: розширення може читати все, що ви вводите й бачите.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Особливих дозволів не просить.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Можливо, його переміщено, змінено або видалено.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Зможе:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Сторінка в магазині";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Завантажень ще немає";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Розширень поки немає";
+
 /* vi_files.mm */
 "No folders here." = "Тут немає папок.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Нічого не знайдено";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Оновлювати нічого";
+
+/* vi_extensions_ui.mm */
+"Off" = "Вимкнено";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Пропонувати зберігати паролі";
+
+/* vi_extensions_ui.mm */
+"On" = "Увімкнено";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "На сторінці розширення в магазині Venetium сам запропонує його встановити.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Один ключ на рядок, наприклад --enable-features=Name. Venetium прочитає їх під час наступного запуску.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Відкрити";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Відкрити в…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Відкрити магазин Chrome";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Щоб вибрати файл, відкрийте параметри розширення";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Відкрито в новій вкладці";
+
+/* vi_extensions_ui.mm */
+"Options" = "Параметри";
 
 /* vi_settings.mm */
 "Page zoom" = "Масштаб сторінки";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Призупинено";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Дозволи";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Закріпити";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Нещодавно закриті";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Оновити";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Видалити";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Лише прибрати зі списку";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Видалити «%@» і його дані?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Продовжити";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Поділитися";
+
+/* vi_extensions_ui.mm */
+"Show" = "Показати";
 
 /* vi_files.mm */
 "Show in %@" = "Показати в %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Версія рушія — це версія Chromium; версія порту — власна версія Venetium.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Розширення встановлюється…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Файлу вже немає";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Оновити пароль для %@?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Оновлено: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Оновлення";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Версія";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Версія %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Веб-адреса";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Увесь пристрій";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Працює на цій сторінці";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Неправильне ім’я користувача або пароль.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Не вдалося отримати доступ до файлу";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "На цій сторінці «%@» нічого не робить";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "«%@» встановлено";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "«%@» просить більше прав";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "«%@» встановлено. Воно в меню, у пункті «Розширення».";

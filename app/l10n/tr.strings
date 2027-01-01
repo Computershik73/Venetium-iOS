@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB ile bağlanan bir bilgisayar, İndirilenler ve USB depolama alanındaki dosyaları görür.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Menüde kendi satırı";
+
 /* vi_settings.mm */
 "About" = "Hakkında";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Gelişmiş";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "İzin ver";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Önbelleğe alınan resimler ve dosyalar";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "İptal";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Sertifika istisnaları";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Güncellemeleri denetle";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Her gün güncelleme ara";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Güncellemeler denetleniyor…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Son sekmeler listesi temizlensin mi?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Kapat";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Güncelleme indirilemedi";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Uzantı yüklenemedi";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Güncelleme yüklenemedi";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Varsayılan olarak masaüstü sitesi";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Geliştirici modu";
+
 /* vi_files.mm */
 "Documents" = "Belgeler";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Bitti";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "İzin verme";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "İndirildi: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "İndiriliyor…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "İndirilenler";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Açık olan her uzantı bellek kullanır.";
 
 /* vi_settings.mm */
 "Engine" = "Motor";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Dosyaya aktar";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Uzantı";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Uzantılar";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Uzantılar sayfaları değiştirir ve tarayıcıya eklemeler yapar: reklamları engeller, siteleri karartır, çevirir.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Dosya sunucuda bulunamadı";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Dosyadan içe aktar";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Yükle";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Dosyadan yükle";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Klasörden yükle";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "“%@” yüklensin mi?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Kimsenin denetlemediği dosya ve klasörlerden uzantı yükler. Yalnızca güvendikleriniz için kullanın: uzantı yazdıklarınızı ve gördüklerinizi okuyabilir.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Özel bir izin istemiyor.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Taşınmış, düzenlenmiş veya silinmiş olabilir.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Şunları yapabilecek:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Mağazadaki sayfası";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Henüz indirilen dosya yok";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Henüz uzantı yok";
+
 /* vi_files.mm */
 "No folders here." = "Burada klasör yok.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Sonuç bulunamadı";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Güncellenecek bir şey yok";
+
+/* vi_extensions_ui.mm */
+"Off" = "Kapalı";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Şifre kaydetmeyi öner";
+
+/* vi_extensions_ui.mm */
+"On" = "Açık";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Mağazada bir uzantının sayfasında Venetium onu yüklemeyi önerir.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Her satıra bir parametre, örneğin --enable-features=Name. Venetium bunları yeniden başladığında okur.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Aç";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Şunda aç…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome Web Mağazası’nı aç";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Dosya seçmek için uzantının seçeneklerini açın";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Yeni sekmede açıldı";
+
+/* vi_extensions_ui.mm */
+"Options" = "Seçenekler";
 
 /* vi_settings.mm */
 "Page zoom" = "Sayfa yakınlaştırma";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Duraklatıldı";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "İzinler";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Sabitle";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Son kapatılanlar";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Yeniden yükle";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Kaldır";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Yalnızca listeden kaldır";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "“%@” ve verileri kaldırılsın mı?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Devam ettir";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Paylaş";
+
+/* vi_extensions_ui.mm */
+"Show" = "Göster";
 
 /* vi_files.mm */
 "Show in %@" = "%@ içinde göster";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Motor sürümü Chromium'a, port sürümü ise Venetium'un kendisine aittir.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Uzantı yükleniyor…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Dosya artık orada değil";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@ için şifre güncellensin mi?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Güncellendi: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Güncellemeler";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Sürüm";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Sürüm %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Web adresi";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Tüm cihaz";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Bu sayfada çalışıyor";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Kullanıcı adı veya şifre yanlış.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Dosyanıza erişilemedi";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” bu sayfada bir şey yapmıyor";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” yüklü";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” daha fazla izin istiyor";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@” yüklendi. Menüde, Uzantılar altında.";

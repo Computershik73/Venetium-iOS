@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB арқылы қосылған компьютер «Жүктеп алынғандар» мен USB жадындағы файлдарды көреді.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Мәзірдегі жеке жол";
+
 /* vi_settings.mm */
 "About" = "Бағдарлама туралы";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Қосымша";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Рұқсат беру";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Кэштелген суреттер мен файлдар";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Бас тарту";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Сертификат ерекшеліктері";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Жаңартуларды тексеру";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Жаңартуларды күн сайын тексеру";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Жаңартулар тексерілуде…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Соңғы қойындылар тізімі тазалансын ба?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Жабу";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Жаңарту жүктеп алынбады";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Кеңейтімді орнату мүмкін болмады";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Жаңарту орнатылмады";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Әдепкіде компьютерлік нұсқа";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Әзірлеуші режимі";
+
 /* vi_files.mm */
 "Documents" = "Құжаттар";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Дайын";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Рұқсат бермеу";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Жүктеп алынды: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Жүктелуде…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Жүктеп алынғандар";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Әрбір қосулы кеңейтім жадты алады.";
 
 /* vi_settings.mm */
 "Engine" = "Қозғалтқыш";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Файлға экспорттау";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Кеңейтім";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Кеңейтімдер";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Кеңейтімдер беттерді өзгертеді және браузерді толықтырады: жарнаманы бұғаттайды, сайттарды қараңғылайды, аударады.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Файл серверден табылмады";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Файлдан импорттау";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Орнату";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Файлдан орнату";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Қалтадан орнату";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "«%@» орнатылсын ба?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Ешкім тексермеген файлдар мен қалталардан кеңейтім орнатады. Тек сенетіндеріңіз үшін қолданыңыз: кеңейтім теріп, көріп отырғаныңызды оқи алады.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Ерекше рұқсат сұрамайды.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Ол жылжытылған, өзгертілген немесе жойылған болуы мүмкін.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Мыналарды істей алады:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Дүкендегі беті";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Әзірге жүктеп алынған файл жоқ";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Әзірге кеңейтімдер жоқ";
+
 /* vi_files.mm */
 "No folders here." = "Мұнда қалта жоқ.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Ештеңе табылмады";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Жаңартатын ештеңе жоқ";
+
+/* vi_extensions_ui.mm */
+"Off" = "Өшірулі";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Құпия сөздерді сақтауды ұсыну";
+
+/* vi_extensions_ui.mm */
+"On" = "Қосулы";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Дүкендегі кеңейтім бетінде Venetium оны орнатуды ұсынады.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Әр жолға бір кілт, мысалы --enable-features=Name. Venetium оларды келесі іске қосылғанда оқиды.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Ашу";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "Басқа қолданбада ашу…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome дүкенін ашу";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Файл таңдау үшін кеңейтім параметрлерін ашыңыз";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Жаңа қойындыда ашылды";
+
+/* vi_extensions_ui.mm */
+"Options" = "Параметрлер";
 
 /* vi_settings.mm */
 "Page zoom" = "Бет масштабы";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Кідіртілген";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Рұқсаттар";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Бекіту";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Жақында жабылған";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Қайта жүктеу";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Жою";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Тек тізімнен алып тастау";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "«%@» және оның деректері жойылсын ба?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Жалғастыру";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Бөлісу";
+
+/* vi_extensions_ui.mm */
+"Show" = "Көрсету";
 
 /* vi_files.mm */
 "Show in %@" = "%@ ішінде көрсету";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "Қозғалтқыш нұсқасы — Chromium нұсқасы; порт нұсқасы — Venetium-ның өз нұсқасы.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "Кеңейтім орнатылуда…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Файл енді жоқ";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@ үшін құпия сөз жаңартылсын ба?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Жаңартылды: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Жаңартулар";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Нұсқа";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "%@ нұсқасы";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Веб-мекенжай";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Бүкіл құрылғы";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Осы бетте жұмыс істейді";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Пайдаланушы аты немесе құпия сөз қате.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Файлға қол жеткізу мүмкін болмады";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "«%@» бұл бетте ештеңе істемейді";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "«%@» орнатылған";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "«%@» көбірек рұқсат сұрайды";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "«%@» орнатылды. Ол мәзірде, «Кеңейтімдер» ішінде.";

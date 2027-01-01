@@ -164,6 +164,11 @@ class FakeExtensions : public Extensions {
     interface_->ShowExtensionNotice(item.extension_id, "1", item.extension_name,
                                     "Chosen: " + item.title);
   }
+  void NoticeTapped(const std::string& id, const std::string& notice) override {
+    Say(@"The notice was touched");
+  }
+  void NoticeClosed(const std::string& id, const std::string& notice) override {
+  }
   void TabOpened(content::WebContents* tab) override { Tell("opened", tab); }
   void TabSelected(content::WebContents* tab) override {
     Tell("selected", tab);

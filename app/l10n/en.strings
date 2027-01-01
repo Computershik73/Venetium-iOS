@@ -58,6 +58,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "A computer connected over USB sees the files in Downloads and in USB storage.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "A row of its own in the menu";
+
 /* vi_settings.mm */
 "About" = "About";
 
@@ -88,7 +91,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Advanced";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Allow";
 
 /* vi_settings.mm */
@@ -151,7 +154,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Cached images and files";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Cancel";
 
 /* vi_downloads.mm */
@@ -163,13 +166,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Certificate exceptions";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Check for updates";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Check for updates daily";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Checking for updates…";
 
 /* vi_error_page.mm */
@@ -202,7 +205,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Clear the list of recent tabs?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Close";
 
 /* vi_tab_stack.mm */
@@ -231,6 +234,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Couldn’t download the update";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "Couldn’t install the extension";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Couldn’t install the update";
@@ -271,6 +277,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Desktop site by default";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Developer mode";
+
 /* vi_files.mm */
 "Documents" = "Documents";
 
@@ -280,7 +289,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Done";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Don’t allow";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -301,8 +310,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Downloaded: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Downloading…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Downloads";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Each one takes memory while it is on.";
 
 /* vi_settings.mm */
 "Engine" = "Engine";
@@ -312,6 +327,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Export to a file";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Extension";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Extensions";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Extensions change pages and add to the browser: they block ads, darken sites, translate.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "File not found on the server";
@@ -367,11 +391,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Import from a file";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Install";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Install from a file";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Install from a folder";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "Install “%@”?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "It asks for no special permissions.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "It may have been moved, edited or deleted.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "It will be able to:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "Its page in the store";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -427,6 +472,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "No downloads yet";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "No extensions yet";
+
 /* vi_files.mm */
 "No folders here." = "No folders here.";
 
@@ -466,13 +514,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Nothing found";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Nothing to update";
+
+/* vi_extensions_ui.mm */
+"Off" = "Off";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Offer to save passwords";
+
+/* vi_extensions_ui.mm */
+"On" = "On";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "On an extension’s page there, Venetium offers to install it.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "One switch a line, as --enable-features=Name. Venetium reads them when it starts again.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Open";
 
 /* vi_web_contents_view_delegate.mm */
@@ -484,8 +544,17 @@
 /* vi_files.mm */
 "Open in…" = "Open in…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Open the Chrome Web Store";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Open the extension’s options to choose a file";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Opened in a new tab";
+
+/* vi_extensions_ui.mm */
+"Options" = "Options";
 
 /* vi_settings.mm */
 "Page zoom" = "Page zoom";
@@ -520,6 +589,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Paused";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Permissions";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Pin";
 
@@ -547,11 +619,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Recently closed";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Reload";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Remove";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Remove from the list only";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "Remove “%@” and what it keeps?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Resume";
@@ -594,6 +672,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Share";
+
+/* vi_extensions_ui.mm */
+"Show" = "Show";
 
 /* vi_files.mm */
 "Show in %@" = "Show in %@";
@@ -651,6 +732,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "The engine's version is Chromium's; the port's is Venetium's own.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "The extension is being installed…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "The file is no longer there";
@@ -781,6 +865,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Update the password for %@?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Updated: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Updates";
 
@@ -841,6 +928,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Version";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Version %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Web address";
 
@@ -849,6 +939,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Whole device";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Works on this page";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Wrong user name or password.";
@@ -864,3 +957,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Your file couldn’t be accessed";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” does nothing on this page";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” is installed";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” wants to do more";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@” was installed. It is in the menu, under Extensions.";

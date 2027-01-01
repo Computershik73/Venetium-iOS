@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB से जुड़े कंप्यूटर को डाउनलोड और USB स्टोरेज की फ़ाइलें दिखती हैं.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "मेन्यू में अपनी अलग पंक्ति";
+
 /* vi_settings.mm */
 "About" = "जानकारी";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "बेहतर";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "अनुमति दें";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "कैश की गई इमेज और फ़ाइलें";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "रद्द करें";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "सर्टिफ़िकेट के अपवाद";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "अपडेट देखें";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "हर दिन अपडेट देखें";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "अपडेट देखे जा रहे हैं…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "हाल ही के टैब की सूची मिटानी है?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "बंद करें";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "अपडेट डाउनलोड नहीं हो सका";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "एक्सटेंशन इंस्टॉल नहीं हो सका";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "अपडेट इंस्टॉल नहीं हो सका";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "डिफ़ॉल्ट रूप से डेस्कटॉप साइट";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "डेवलपर मोड";
+
 /* vi_files.mm */
 "Documents" = "दस्तावेज़";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "हो गया";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "अनुमति न दें";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "डाउनलोड हो गया: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "डाउनलोड हो रहा है…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "डाउनलोड";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "हर चालू एक्सटेंशन मेमोरी लेता है।";
 
 /* vi_settings.mm */
 "Engine" = "इंजन";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "फ़ाइल में एक्सपोर्ट करें";
+
+/* vi_extensions_ui.mm */
+"Extension" = "एक्सटेंशन";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "एक्सटेंशन";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "एक्सटेंशन पेजों को बदलते और ब्राउज़र में जोड़ते हैं: विज्ञापन रोकते हैं, साइटों को गहरा करते हैं, अनुवाद करते हैं।";
 
 /* vi_downloads.mm */
 "File not found on the server" = "सर्वर पर फ़ाइल नहीं मिली";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "फ़ाइल से इंपोर्ट करें";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "इंस्टॉल करें";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "फ़ाइल से इंस्टॉल करें";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "फ़ोल्डर से इंस्टॉल करें";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "“%@” इंस्टॉल करें?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "उन फ़ाइलों और फ़ोल्डरों से एक्सटेंशन इंस्टॉल करता है जिन्हें किसी ने नहीं जाँचा। केवल भरोसेमंद के लिए: एक्सटेंशन आपका लिखा और देखा सब पढ़ सकता है।";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "यह कोई विशेष अनुमति नहीं माँगता।";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "हो सकता है कि उसे कहीं और ले जाया गया हो, उसमें बदलाव किया गया हो या उसे मिटा दिया गया हो.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "यह कर सकेगा:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "स्टोर में इसका पेज";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "अभी तक कोई डाउनलोड नहीं है";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "अभी कोई एक्सटेंशन नहीं";
+
 /* vi_files.mm */
 "No folders here." = "यहां कोई फ़ोल्डर नहीं है.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "कुछ नहीं मिला";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "अपडेट करने को कुछ नहीं";
+
+/* vi_extensions_ui.mm */
+"Off" = "बंद";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "पासवर्ड सेव करने को पूछें";
+
+/* vi_extensions_ui.mm */
+"On" = "चालू";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "स्टोर में एक्सटेंशन के पेज पर Venetium उसे इंस्टॉल करने की पेशकश करता है।";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "हर लाइन में एक स्विच, जैसे --enable-features=Name. Venetium अगली बार शुरू होने पर इन्हें पढ़ता है.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "खोलें";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "इसमें खोलें…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome वेब स्टोर खोलें";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "फ़ाइल चुनने के लिए एक्सटेंशन के विकल्प खोलें";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "नए टैब में खोला गया";
+
+/* vi_extensions_ui.mm */
+"Options" = "विकल्प";
 
 /* vi_settings.mm */
 "Page zoom" = "पेज ज़ूम";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "रुका हुआ";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "अनुमतियाँ";
+
 /* vi_new_tab_page.mm */
 "Pin" = "पिन करें";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "हाल ही में बंद किए गए";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "फिर से लोड करें";
+
+/* vi_extensions_ui.mm */
+"Remove" = "हटाएँ";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "सिर्फ़ सूची से हटाएं";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "“%@” और उसका डेटा हटाएँ?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "फिर शुरू करें";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "शेयर करें";
+
+/* vi_extensions_ui.mm */
+"Show" = "दिखाएँ";
 
 /* vi_files.mm */
 "Show in %@" = "%@ में दिखाएं";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "इंजन का वर्शन Chromium का है; पोर्ट का वर्शन Venetium का अपना है.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "एक्सटेंशन इंस्टॉल हो रहा है…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "फ़ाइल अब वहां नहीं है";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@ का पासवर्ड अपडेट करें?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "अपडेट हुए: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "अपडेट";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "वर्शन";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "संस्करण %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "वेब पता";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "पूरा डिवाइस";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "इस पेज पर काम करता है";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "उपयोगकर्ता नाम या पासवर्ड गलत है.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "आपकी फ़ाइल ऐक्सेस नहीं की जा सकी";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@” इस पेज पर कुछ नहीं करता";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@” इंस्टॉल है";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@” और अनुमतियाँ चाहता है";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@” इंस्टॉल हो गया। यह मेन्यू में एक्सटेंशन के अंतर्गत है।";

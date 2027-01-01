@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "يرى الكمبيوتر المتصل عبر USB الملفات في «التنزيلات» وفي «وحدة تخزين USB».";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "سطر خاص في القائمة";
+
 /* vi_settings.mm */
 "About" = "حول";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "إعدادات متقدمة";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "سماح";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "الصور والملفات المخزّنة مؤقتًا";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "إلغاء";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "استثناءات الشهادات";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "التحقق من وجود تحديثات";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "التحقق من التحديثات يوميًا";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "جارٍ التحقق من التحديثات…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "هل تريد محو قائمة علامات التبويب الأخيرة؟";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "إغلاق";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "تعذّر تنزيل التحديث";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "تعذّر تثبيت الإضافة";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "تعذّر تثبيت التحديث";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "موقع سطح المكتب افتراضيًا";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "وضع المطوّر";
+
 /* vi_files.mm */
 "Documents" = "المستندات";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "تم";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "عدم السماح";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "تم تنزيل: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "جارٍ التنزيل…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "التنزيلات";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "كل إضافة مفعّلة تستهلك ذاكرة.";
 
 /* vi_settings.mm */
 "Engine" = "المحرك";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "تصدير إلى ملف";
+
+/* vi_extensions_ui.mm */
+"Extension" = "إضافة";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "الإضافات";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "الإضافات تغيّر الصفحات وتوسّع المتصفح: تحظر الإعلانات وتعتّم المواقع وتترجم.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "الملف غير موجود على الخادم";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "استيراد من ملف";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "تثبيت";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "التثبيت من ملف";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "التثبيت من مجلد";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "هل تريد تثبيت «%@»؟";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "يثبّت إضافات من ملفات ومجلدات لم يفحصها أحد. استخدمه فقط لما تثق به: يمكن للإضافة قراءة ما تكتبه وتراه.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "لا تطلب أذونات خاصة.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "ربما تم نقله أو تعديله أو حذفه.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "ستتمكن من:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "صفحتها في المتجر";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "لا توجد تنزيلات بعد";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "لا توجد إضافات بعد";
+
 /* vi_files.mm */
 "No folders here." = "لا توجد مجلدات هنا.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "لم يتم العثور على شيء";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "لا شيء للتحديث";
+
+/* vi_extensions_ui.mm */
+"Off" = "متوقفة";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "عرض حفظ كلمات المرور";
+
+/* vi_extensions_ui.mm */
+"On" = "مفعّلة";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "في صفحة الإضافة في المتجر يعرض Venetium تثبيتها.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "مفتاح واحد في كل سطر، مثل --enable-features=Name. يقرأها Venetium عند إعادة تشغيله.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "فتح";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "فتح في…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "فتح متجر Chrome";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "لاختيار ملف، افتح خيارات الإضافة";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "تم الفتح في علامة تبويب جديدة";
+
+/* vi_extensions_ui.mm */
+"Options" = "الخيارات";
 
 /* vi_settings.mm */
 "Page zoom" = "تكبير/تصغير الصفحة";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "متوقف مؤقتًا";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "الأذونات";
+
 /* vi_new_tab_page.mm */
 "Pin" = "تثبيت";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "المغلقة مؤخرًا";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "إعادة التحميل";
+
+/* vi_extensions_ui.mm */
+"Remove" = "إزالة";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "إزالة من القائمة فقط";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "هل تريد إزالة «%@» وبياناتها؟";
 
 /* vi_downloads_ui.mm */
 "Resume" = "استئناف";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "مشاركة";
+
+/* vi_extensions_ui.mm */
+"Show" = "عرض";
 
 /* vi_files.mm */
 "Show in %@" = "إظهار في %@";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "إصدار المحرك هو إصدار Chromium؛ أما إصدار النسخة المنقولة فخاص بـ Venetium.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "جارٍ تثبيت الإضافة…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "لم يعد الملف موجودًا";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "هل تريد تحديث كلمة المرور لـ %@؟";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "تم التحديث: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "التحديثات";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "الإصدار";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "الإصدار %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "عنوان الويب";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "الجهاز بأكمله";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "تعمل في هذه الصفحة";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "اسم المستخدم أو كلمة المرور غير صحيحة.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "يتعذّر الوصول إلى ملفك";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "«%@» لا تفعل شيئًا في هذه الصفحة";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "«%@» مثبّتة";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "«%@» تطلب أذونات أكثر";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "تم تثبيت «%@». تجدها في القائمة ضمن الإضافات.";

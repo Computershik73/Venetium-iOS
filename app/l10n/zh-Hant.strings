@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "透過 USB 連接的電腦可看到「下載內容」和「USB 儲存空間」中的檔案。";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "在選單中單獨佔一列";
+
 /* vi_settings.mm */
 "About" = "關於";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "進階";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "允許";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "快取圖片和檔案";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "取消";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "憑證例外";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "檢查更新";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "每天檢查更新";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "正在檢查更新…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "要清除最近使用的分頁清單嗎？";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "關閉";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "無法下載更新";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "無法安裝擴充功能";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "無法安裝更新";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "預設使用電腦版網站";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "開發人員模式";
+
 /* vi_files.mm */
 "Documents" = "文件";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "完成";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "不允許";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "已下載：%@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "正在下載…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "下載內容";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "每個啟用的擴充功能都會佔用記憶體。";
 
 /* vi_settings.mm */
 "Engine" = "引擎";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "匯出至檔案";
+
+/* vi_extensions_ui.mm */
+"Extension" = "擴充功能";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "擴充功能";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "擴充功能可以變更網頁並擴充瀏覽器：封鎖廣告、調暗網站、翻譯。";
 
 /* vi_downloads.mm */
 "File not found on the server" = "伺服器上找不到該檔案";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "從檔案匯入";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "安裝";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "從檔案安裝";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "從資料夾安裝";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "要安裝「%@」嗎？";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "從未經任何人檢查的檔案和資料夾安裝擴充功能。僅用於您信任的擴充功能：它能讀取您輸入和看到的內容。";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "不需要特殊權限。";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "這個檔案可能已遭到移動、編輯或刪除。";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "它將能夠：";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "線上應用程式商店頁面";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "尚無下載內容";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "還沒有擴充功能";
+
 /* vi_files.mm */
 "No folders here." = "這裡沒有資料夾。";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "找不到任何項目";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "沒有可更新的內容";
+
+/* vi_extensions_ui.mm */
+"Off" = "已關閉";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "詢問是否儲存密碼";
+
+/* vi_extensions_ui.mm */
+"On" = "已啟用";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "在商店的擴充功能頁面上，Venetium 會提供安裝。";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "每行一個參數，例如 --enable-features=Name。Venetium 會在下次啟動時讀取這些參數。";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "開啟";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "打開檔案…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "開啟 Chrome 線上應用程式商店";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "若要選擇檔案，請開啟擴充功能的選項";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "已在新分頁中開啟";
+
+/* vi_extensions_ui.mm */
+"Options" = "選項";
 
 /* vi_settings.mm */
 "Page zoom" = "頁面縮放";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "已暫停";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "權限";
+
 /* vi_new_tab_page.mm */
 "Pin" = "固定";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "最近關閉的分頁";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "重新載入";
+
+/* vi_extensions_ui.mm */
+"Remove" = "移除";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "僅從清單中移除";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "要移除「%@」及其資料嗎？";
 
 /* vi_downloads_ui.mm */
 "Resume" = "繼續";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "分享";
+
+/* vi_extensions_ui.mm */
+"Show" = "顯示";
 
 /* vi_files.mm */
 "Show in %@" = "在 %@ 中顯示";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "引擎版本即 Chromium 的版本；移植版本則是 Venetium 本身的版本。";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "正在安裝擴充功能…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "該檔案已不存在";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "要更新 %@ 的密碼嗎？";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "已更新：%d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "更新";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "版本";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "版本 %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "網址";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "整部裝置";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "在此頁面上運作";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "使用者名稱或密碼錯誤。";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "無法存取你的檔案";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "「%@」在此頁面上沒有作用";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "「%@」已安裝";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "「%@」需要更多權限";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "已安裝「%@」。它在選單的「擴充功能」中。";

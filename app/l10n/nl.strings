@@ -52,6 +52,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "Een via USB verbonden computer ziet de bestanden in Downloads en in de USB-opslag.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "Een eigen regel in het menu";
+
 /* vi_settings.mm */
 "About" = "Over";
 
@@ -82,7 +85,7 @@
 /* vi_error_page.mm */
 "Advanced" = "Geavanceerd";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "Toestaan";
 
 /* vi_settings.mm */
@@ -145,7 +148,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "Gecachte afbeeldingen en bestanden";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "Annuleren";
 
 /* vi_downloads.mm */
@@ -157,13 +160,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "Certificaatuitzonderingen";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "Controleren op updates";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "Dagelijks op updates controleren";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "Controleren op updates…";
 
 /* vi_error_page.mm */
@@ -196,7 +199,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "Lijst met recente tabbladen wissen?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "Sluiten";
 
 /* vi_tab_stack.mm */
@@ -225,6 +228,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "Kan de update niet downloaden";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "De extensie kon niet worden geïnstalleerd";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "Kan de update niet installeren";
@@ -265,6 +271,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "Standaard desktopsite";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "Ontwikkelaarsmodus";
+
 /* vi_files.mm */
 "Documents" = "Documenten";
 
@@ -274,7 +283,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "Gereed";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "Niet toestaan";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -295,8 +304,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "Gedownload: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "Downloaden…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "Downloads";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "Elke ingeschakelde extensie gebruikt geheugen.";
 
 /* vi_settings.mm */
 "Engine" = "Engine";
@@ -306,6 +321,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "Exporteren naar bestand";
+
+/* vi_extensions_ui.mm */
+"Extension" = "Extensie";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "Extensies";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "Extensies veranderen pagina’s en breiden de browser uit: ze blokkeren advertenties, maken sites donker, vertalen.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "Bestand niet gevonden op de server";
@@ -361,11 +385,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "Importeren uit bestand";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "Installeer";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "Installeren uit een bestand";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "Installeren uit een map";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "‘%@’ installeren?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "Installeert extensies uit bestanden en mappen die niemand heeft gecontroleerd. Alleen voor extensies die u vertrouwt: een extensie kan lezen wat u typt en ziet.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "Vraagt geen bijzondere rechten.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "Het bestand is mogelijk verplaatst, bewerkt of verwijderd.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "Kan dan:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "De pagina in de store";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -421,6 +466,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "Nog geen downloads";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "Nog geen extensies";
+
 /* vi_files.mm */
 "No folders here." = "Hier zijn geen mappen.";
 
@@ -460,13 +508,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "Niets gevonden";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "Niets bij te werken";
+
+/* vi_extensions_ui.mm */
+"Off" = "Uit";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "Wachtwoorden opslaan aanbieden";
+
+/* vi_extensions_ui.mm */
+"On" = "Aan";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "Op de pagina van een extensie in de store biedt Venetium aan die te installeren.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "Eén optie per regel, zoals --enable-features=Naam. Venetium leest ze bij de volgende start.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "Openen";
 
 /* vi_web_contents_view_delegate.mm */
@@ -478,8 +538,17 @@
 /* vi_files.mm */
 "Open in…" = "Open in…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome Web Store openen";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "Open de opties van de extensie om een bestand te kiezen";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "Geopend in een nieuw tabblad";
+
+/* vi_extensions_ui.mm */
+"Options" = "Opties";
 
 /* vi_settings.mm */
 "Page zoom" = "Paginazoom";
@@ -514,6 +583,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "Gepauzeerd";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "Rechten";
+
 /* vi_new_tab_page.mm */
 "Pin" = "Vastzetten";
 
@@ -541,11 +613,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "Recent gesloten";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "Opnieuw laden";
+
+/* vi_extensions_ui.mm */
+"Remove" = "Verwijderen";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "Alleen uit de lijst verwijderen";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "‘%@’ en de gegevens ervan verwijderen?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "Hervatten";
@@ -588,6 +666,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "Delen";
+
+/* vi_extensions_ui.mm */
+"Show" = "Tonen";
 
 /* vi_files.mm */
 "Show in %@" = "Toon in %@";
@@ -645,6 +726,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "De versie van de engine is die van Chromium; die van de port is van Venetium zelf.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "De extensie wordt geïnstalleerd…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "Het bestand is er niet meer";
@@ -775,6 +859,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "Wachtwoord voor %@ bijwerken?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "Bijgewerkt: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "Updates";
 
@@ -835,6 +922,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "Versie";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "Versie %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "Webadres";
 
@@ -843,6 +933,9 @@
 
 /* vi_files.mm */
 "Whole device" = "Hele apparaat";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "Werkt op deze pagina";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "Onjuiste gebruikersnaam of onjuist wachtwoord.";
@@ -858,3 +951,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "Je bestand kan niet worden geopend";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "‘%@’ doet niets op deze pagina";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "‘%@’ is geïnstalleerd";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "‘%@’ wil meer rechten";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "‘%@’ is geïnstalleerd. U vindt de extensie in het menu onder Extensies.";

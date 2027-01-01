@@ -51,6 +51,9 @@
 /* vi_files.mm */
 "A computer connected over USB sees the files in Downloads and in USB storage." = "USB로 연결한 컴퓨터에서 ‘다운로드’와 ‘USB 저장공간’의 파일을 볼 수 있습니다.";
 
+/* vi_extensions_ui.mm */
+"A row of its own in the menu" = "메뉴에 별도의 줄";
+
 /* vi_settings.mm */
 "About" = "정보";
 
@@ -81,7 +84,7 @@
 /* vi_error_page.mm */
 "Advanced" = "고급";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Allow" = "허용";
 
 /* vi_settings.mm */
@@ -144,7 +147,7 @@
 /* vi_settings.mm */
 "Cached images and files" = "캐시된 이미지 및 파일";
 
-/* vi_browser.mm, vi_browser_lists.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
+/* vi_browser.mm, vi_browser_lists.mm, vi_extensions_ui.mm, vi_files.mm, vi_new_tab_page.mm, vi_password_ui.mm, vi_settings.mm */
 "Cancel" = "취소";
 
 /* vi_downloads.mm */
@@ -156,13 +159,13 @@
 /* vi_settings.mm */
 "Certificate exceptions" = "인증서 예외";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Check for updates" = "업데이트 확인";
 
 /* vi_update_ui.mm */
 "Check for updates daily" = "매일 업데이트 확인";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Checking for updates…" = "업데이트 확인 중…";
 
 /* vi_error_page.mm */
@@ -195,7 +198,7 @@
 /* vi_browser_lists.mm */
 "Clear the list of recent tabs?" = "최근 탭 목록을 삭제하시겠습니까?";
 
-/* vi_browser.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
+/* vi_browser.mm, vi_extensions_ui.mm, vi_info_bar.mm, vi_tab_stack.mm, vi_tab_strip.mm */
 "Close" = "닫기";
 
 /* vi_tab_stack.mm */
@@ -224,6 +227,9 @@
 
 /* vi_update.mm */
 "Couldn’t download the update" = "업데이트를 다운로드할 수 없음";
+
+/* vi_extensions_ui.mm */
+"Couldn’t install the extension" = "확장 프로그램을 설치하지 못했습니다";
 
 /* vi_update.mm */
 "Couldn’t install the update" = "업데이트를 설치할 수 없음";
@@ -264,6 +270,9 @@
 /* vi_settings.mm */
 "Desktop site by default" = "데스크톱 사이트 기본 사용";
 
+/* vi_extensions_ui.mm */
+"Developer mode" = "개발자 모드";
+
 /* vi_files.mm */
 "Documents" = "문서";
 
@@ -273,7 +282,7 @@
 /* vi_browser_lists.mm, vi_tab_stack.mm */
 "Done" = "완료";
 
-/* vi_capture.mm */
+/* vi_capture.mm, vi_extensions_ui.mm */
 "Don’t allow" = "허용 안 함";
 
 /* vi_downloads_ui.mm, vi_update_ui.mm */
@@ -294,8 +303,14 @@
 /* vi_downloads.mm, vi_downloads_ui.mm */
 "Downloaded: %@" = "다운로드됨: %@";
 
+/* vi_extensions_ui.mm */
+"Downloading…" = "다운로드 중…";
+
 /* vi_browser_menu.mm, vi_downloads_ui.mm, vi_files.mm, vi_settings.mm */
 "Downloads" = "다운로드";
+
+/* vi_extensions_ui.mm */
+"Each one takes memory while it is on." = "켜진 확장 프로그램은 각각 메모리를 사용합니다.";
 
 /* vi_settings.mm */
 "Engine" = "엔진";
@@ -305,6 +320,15 @@
 
 /* vi_password_ui.mm */
 "Export to a file" = "파일로 내보내기";
+
+/* vi_extensions_ui.mm */
+"Extension" = "확장 프로그램";
+
+/* vi_browser_menu.mm, vi_extensions_ui.mm, vi_settings.mm */
+"Extensions" = "확장 프로그램";
+
+/* vi_extensions_ui.mm */
+"Extensions change pages and add to the browser: they block ads, darken sites, translate." = "확장 프로그램은 페이지를 바꾸고 브라우저에 기능을 더합니다. 광고 차단, 사이트 어둡게 하기, 번역 등이 있습니다.";
 
 /* vi_downloads.mm */
 "File not found on the server" = "서버에서 파일을 찾을 수 없음";
@@ -360,11 +384,32 @@
 /* vi_password_ui.mm */
 "Import from a file" = "파일에서 가져오기";
 
-/* vi_update_ui.mm */
+/* vi_extensions_ui.mm, vi_update_ui.mm */
 "Install" = "설치";
+
+/* vi_extensions_ui.mm */
+"Install from a file" = "파일에서 설치";
+
+/* vi_extensions_ui.mm */
+"Install from a folder" = "폴더에서 설치";
+
+/* vi_extensions_ui.mm */
+"Install “%@”?" = "“%@”을(를) 설치할까요?";
+
+/* vi_extensions_ui.mm */
+"Installs extensions from files and folders, which nobody has checked. Use it only for those you trust: an extension can read what you type and see." = "아무도 확인하지 않은 파일과 폴더에서 확장 프로그램을 설치합니다. 믿을 수 있는 것에만 사용하세요. 확장 프로그램은 입력하고 보는 내용을 읽을 수 있습니다.";
+
+/* vi_extensions_ui.mm */
+"It asks for no special permissions." = "특별한 권한을 요청하지 않습니다.";
 
 /* vi_error_page.mm */
 "It may have been moved, edited or deleted." = "파일이 이동, 수정 또는 삭제되었을 수 있습니다.";
+
+/* vi_extensions_ui.mm */
+"It will be able to:" = "다음을 할 수 있게 됩니다:";
+
+/* vi_extensions_ui.mm */
+"Its page in the store" = "스토어의 페이지";
 
 /* vi_settings.mm */
 "JavaScript" = "JavaScript";
@@ -420,6 +465,9 @@
 /* vi_downloads_ui.mm */
 "No downloads yet" = "아직 다운로드한 항목이 없습니다";
 
+/* vi_extensions_ui.mm */
+"No extensions yet" = "아직 확장 프로그램이 없습니다";
+
 /* vi_files.mm */
 "No folders here." = "폴더가 없습니다.";
 
@@ -459,13 +507,25 @@
 /* vi_password_ui.mm */
 "Nothing found" = "검색 결과 없음";
 
+/* vi_extensions_ui.mm */
+"Nothing to update" = "업데이트할 것이 없습니다";
+
+/* vi_extensions_ui.mm */
+"Off" = "꺼짐";
+
 /* vi_password_ui.mm */
 "Offer to save passwords" = "비밀번호 저장 제안";
+
+/* vi_extensions_ui.mm */
+"On" = "켜짐";
+
+/* vi_extensions_ui.mm */
+"On an extension’s page there, Venetium offers to install it." = "스토어의 확장 프로그램 페이지에서 Venetium이 설치를 제안합니다.";
 
 /* vi_settings.mm */
 "One switch a line, as --enable-features=Name. Venetium reads them when it starts again." = "한 줄에 하나씩 --enable-features=Name 형식으로 입력합니다. Venetium을 다시 시작할 때 읽어 들입니다.";
 
-/* vi_downloads_ui.mm, vi_web_contents_view_delegate.mm */
+/* vi_downloads_ui.mm, vi_extensions_ui.mm, vi_web_contents_view_delegate.mm */
 "Open" = "열기";
 
 /* vi_web_contents_view_delegate.mm */
@@ -477,8 +537,17 @@
 /* vi_files.mm */
 "Open in…" = "다음에서 열기…";
 
+/* vi_extensions_ui.mm */
+"Open the Chrome Web Store" = "Chrome 웹 스토어 열기";
+
+/* vi_extensions_ui.mm */
+"Open the extension’s options to choose a file" = "파일을 선택하려면 확장 프로그램의 옵션을 여세요";
+
 /* vi_browser.mm */
 "Opened in a new tab" = "새 탭에서 열림";
+
+/* vi_extensions_ui.mm */
+"Options" = "옵션";
 
 /* vi_settings.mm */
 "Page zoom" = "페이지 확대/축소";
@@ -513,6 +582,9 @@
 /* vi_downloads_ui.mm */
 "Paused" = "일시중지됨";
 
+/* vi_extensions_ui.mm */
+"Permissions" = "권한";
+
 /* vi_new_tab_page.mm */
 "Pin" = "고정";
 
@@ -540,11 +612,17 @@
 /* vi_new_tab_page.mm */
 "Recently closed" = "최근에 닫은 탭";
 
-/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm */
+/* vi_browser.mm, vi_browser_menu.mm, vi_error_page.mm, vi_extensions_ui.mm */
 "Reload" = "새로고침";
+
+/* vi_extensions_ui.mm */
+"Remove" = "삭제";
 
 /* vi_downloads_ui.mm */
 "Remove from the list only" = "목록에서만 삭제";
+
+/* vi_extensions_ui.mm */
+"Remove “%@” and what it keeps?" = "“%@”과(와) 그 데이터를 삭제할까요?";
 
 /* vi_downloads_ui.mm */
 "Resume" = "재개";
@@ -587,6 +665,9 @@
 
 /* vi_browser_menu.mm, vi_files.mm, vi_settings.mm */
 "Share" = "공유";
+
+/* vi_extensions_ui.mm */
+"Show" = "보기";
 
 /* vi_files.mm */
 "Show in %@" = "%@에서 보기";
@@ -644,6 +725,9 @@
 
 /* vi_settings.mm */
 "The engine's version is Chromium's; the port's is Venetium's own." = "엔진 버전은 Chromium의 버전이며, 포팅 버전은 Venetium 자체의 버전입니다.";
+
+/* vi_extensions_ui.mm */
+"The extension is being installed…" = "확장 프로그램을 설치하는 중…";
 
 /* vi_downloads_ui.mm */
 "The file is no longer there" = "파일이 더 이상 없습니다";
@@ -774,6 +858,9 @@
 /* vi_password_ui.mm */
 "Update the password for %@?" = "%@의 비밀번호를 업데이트하시겠습니까?";
 
+/* vi_extensions_ui.mm */
+"Updated: %d" = "업데이트됨: %d";
+
 /* vi_settings.mm, vi_update_ui.mm */
 "Updates" = "업데이트";
 
@@ -834,6 +921,9 @@
 /* vi_settings.mm, vi_update_ui.mm */
 "Version" = "버전";
 
+/* vi_extensions_ui.mm */
+"Version %@" = "버전 %@";
+
 /* vi_new_tab_page.mm, vi_settings.mm */
 "Web address" = "웹 주소";
 
@@ -842,6 +932,9 @@
 
 /* vi_files.mm */
 "Whole device" = "전체 기기";
+
+/* vi_extensions_ui.mm */
+"Works on this page" = "이 페이지에서 작동함";
 
 /* vi_password_ui.mm */
 "Wrong user name or password." = "사용자 이름 또는 비밀번호가 잘못되었습니다.";
@@ -857,3 +950,15 @@
 
 /* vi_error_page.mm */
 "Your file couldn’t be accessed" = "파일에 액세스할 수 없음";
+
+/* vi_extensions_ui.mm */
+"“%@” does nothing on this page" = "“%@”은(는) 이 페이지에서 아무것도 하지 않습니다";
+
+/* vi_extensions_ui.mm */
+"“%@” is installed" = "“%@”이(가) 설치되어 있습니다";
+
+/* vi_extensions_ui.mm */
+"“%@” wants to do more" = "“%@”이(가) 더 많은 권한을 원합니다";
+
+/* vi_extensions_ui.mm */
+"“%@” was installed. It is in the menu, under Extensions." = "“%@”이(가) 설치되었습니다. 메뉴의 확장 프로그램에 있습니다.";
