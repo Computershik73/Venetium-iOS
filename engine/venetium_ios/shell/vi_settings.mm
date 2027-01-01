@@ -10,6 +10,7 @@
 #include "venetium_ios/shell/vi_ad_block.h"
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
+#import "venetium_ios/shell/vi_extensions_ui.h"
 #import "venetium_ios/shell/vi_files.h"
 #import "venetium_ios/shell/vi_icons.h"
 #import "venetium_ios/shell/vi_password_ui.h"
@@ -891,6 +892,7 @@ enum Row {
   kDesktopByDefault,
   kDownloadFolder,
   kAskBeforeDownload,
+  kExtensions,
   kPasswords,
   kClearBrowsingData,
   kCertExceptions,
@@ -918,7 +920,8 @@ struct Section {
 };
 
 const std::vector<Section>& Sections() {
-  static const std::vector<Section> sections = {
+  static const std::vector<Section> sections = [] {
+    std::vector<Section> all = {
       {kBasics, {kSearchEngine, kHomePage, kLanguage}},
       {kAppearance,
        {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme, kPageZoom}},
@@ -928,7 +931,12 @@ const std::vector<Section>& Sections() {
       {kPrivacy, {kPasswords, kClearBrowsingData, kCertExceptions}},
       {kEngine, {kJit, kHardwareGraphics, kEngineSwitches, kLog}},
       {kAboutSection, {kUpdates, kAbout}},
-  };
+    };
+    if (VIHasExtensions()) {
+      all[2].rows.push_back(kExtensions);
+    }
+    return all;
+  }();
   return sections;
 }
 
@@ -1109,6 +1117,10 @@ const std::vector<Section>& Sections() {
       cell.textLabel.text = L(@"Ask before downloading");
       cell.accessoryView = [self switchFor:row on:store.asksBeforeDownload];
       break;
+    case kExtensions:
+      cell.textLabel.text = L(@"Extensions");
+      opens(VIExtensionsCountText());
+      break;
     case kPasswords:
       cell.textLabel.text = L(@"Passwords");
       opens(nil);
@@ -1239,6 +1251,9 @@ const std::vector<Section>& Sections() {
                      ^(NSString* folder) {
                        [VIStore sharedStore].downloadFolder = folder;
                      });
+      break;
+    case kExtensions:
+      [self push:VIExtensionsList(/*own=*/NO)];
       break;
     case kPasswords:
       [self push:VIPasswords()];

@@ -11,6 +11,15 @@
 @class VIBrowserController;
 @class VIPage;
 
+// A box with a shadow, and an arrow out of its top (or its bottom) to what it
+// belongs to, if it has one. What is in it is put into |inside|.
+@interface VICard : UIView
+@property(nonatomic, readonly, strong) UIView* inside;
+// |box| in the view's superview; the arrow's point |at| there, over the box or
+// under it (not a number: none).
+- (void)placeBox:(CGRect)box arrowAt:(CGPoint)at;
+@end
+
 // The menu (vi_browser_menu.mm), as Chrome for iOS's on iOS 6: a card that points
 // to the menu's button (down from it, or up from a toolbar at the bottom), a
 // phone's with what its toolbar has no room for as icons in a first row, then

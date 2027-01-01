@@ -27,6 +27,7 @@ class GURL;
 namespace content {
 class BrowserContext;
 class Shell;
+class WebContents;
 }
 
 @class VIInfoBar;
@@ -108,6 +109,14 @@ class Shell;
 // "Open in new tab": a tab after the selected one, its page loaded when it
 // is chosen.
 - (void)openInNewTab:(const GURL&)url;
+// A tab for an extension (vi_extensions_ui.mm), its page loaded at once: at
+// |index| among the tabs (-1: after the one in front), in front if |select|. Nil
+// if there can be none.
+- (VITab*)openTab:(const GURL&)url select:(BOOL)select at:(NSInteger)index;
+- (void)moveTab:(VITab*)tab to:(NSUInteger)index;
+- (VITab*)tabOfContents:(content::WebContents*)contents;
+// Where the menu's button is in the controller's view.
+- (CGRect)menuButtonFrame;
 // The page's menu (VIContextMenu) at |point| of |view|, the page's.
 - (void)showContextMenuAt:(CGPoint)point
                    ofView:(UIView*)view
@@ -166,6 +175,7 @@ class Shell;
 - (void)showAbout;
 - (void)showLog;
 - (void)showDownloads;
+- (void)showExtensions;
 // A page of "Recent tabs" in a new tab, which is selected.
 - (void)openRecentTab:(NSString*)url;
 // An address (or a search) in a new tab, which is selected (the links of
@@ -197,6 +207,9 @@ class Shell;
 // command of the toolbar or the menu by its name (menu, tabs, newtab, home,
 // back, forward, history, bookmarks, settings, find, bookmark, desktop,
 // adblock, address, recent, cleardata, about, log, downloads, close, dismiss),
+// extensions (their list), extension:ID (what there is to say of one),
+// extension-popup:ID, extension-pin:ID, extension-answer:yes (or no: the question before one is
+// installed),
 // bar:N (the N-th button of the bar at the page's bottom, or bar:close), and
 // settings: bottom and top (the toolbar's place), dark and light, language:CODE
 // (language: alone for the system's); type:WORDS and enter (the address bar),

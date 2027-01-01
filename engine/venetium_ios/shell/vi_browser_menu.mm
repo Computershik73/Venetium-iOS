@@ -9,6 +9,7 @@
 
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
+#import "venetium_ios/shell/vi_extensions_ui.h"
 #import "venetium_ios/shell/vi_icons.h"
 #import "venetium_ios/shell/vi_look.h"
 #import "venetium_ios/shell/vi_strings.h"
@@ -22,6 +23,7 @@ constexpr CGFloat kIconRowHeight = 48;
 constexpr CGFloat kSide = 14;
 constexpr CGFloat kCheck = 18;
 constexpr CGFloat kRadius = 5;
+constexpr CGFloat kExtensionIcon = 22;
 // The card's arrow, to the menu's button.
 constexpr CGFloat kArrow = 10;
 // The card keeps off the screen's edges (and the status bar) by this.
@@ -102,15 +104,6 @@ void ShowCard(UIView* card) {
 }  // namespace
 
 // --- A card -----------------------------------------------------------------
-
-// A box with a shadow, and an arrow out of its top (or its bottom) to what it
-// belongs to, if it has one. What is in it is put into |inside|.
-@interface VICard : UIView
-@property(nonatomic, readonly, strong) UIView* inside;
-// |box| in the view's superview; the arrow's point |at| there, over the box or
-// under it (not a number: none).
-- (void)placeBox:(CGRect)box arrowAt:(CGPoint)at;
-@end
 
 @implementation VICard {
   CAShapeLayer* _shape;
@@ -283,6 +276,8 @@ void ShowCard(UIView* card) {
     SEL action;
     BOOL enabled;
     int check;  // -1: none
+    // (An extension that is pinned.)
+    VIExtensionRow* extension = nil;
   };
   std::vector<Item> items = {
       {L(@"New tab"), @selector(newTab), YES, -1},
@@ -306,6 +301,16 @@ void ShowCard(UIView* card) {
       {L(@"About Venetium"), @selector(about), YES, -1},
   };
   items.insert(items.end(), std::begin(others), std::end(others));
+  if (VIHasExtensions()) {
+    // (Below "Block ads", the last of what is done with the page; the pinned
+    // ones under it.)
+    std::vector<Item> rows = {
+        {L(@"Extensions"), @selector(extensions), YES, -1}};
+    for (VIExtensionRow* row in VIPinnedExtensionRows()) {
+      rows.push_back({row.title, @selector(extension:), row.enabled, -1, row});
+    }
+    items.insert(items.end() - 3, rows.begin(), rows.end());
+  }
   NSMutableArray* titles = [NSMutableArray array];
   for (const Item& item : items) {
     [titles addObject:item.title];
@@ -329,8 +334,28 @@ void ShowCard(UIView* card) {
                   action:item.action
         forControlEvents:UIControlEventTouchUpInside];
     row.enabled = item.enabled;
+    const CGFloat badge = item.extension ? item.extension.badgeWidth : 0;
     UILabel* title = RowTitle(
         item.title, width - (item.check >= 0 ? kCheck + 8 : 0), palette);
+    if (item.extension) {
+      const CGFloat left = kSide + kExtensionIcon + 10;
+      title.frame = CGRectMake(
+          left, 0, width - left - kSide - (badge ? badge + 8 : 0), RowHeight());
+      UIImageView* icon =
+          [[UIImageView alloc] initWithImage:item.extension.icon];
+      icon.frame =
+          CGRectMake(kSide, floor((RowHeight() - kExtensionIcon) / 2),
+                     kExtensionIcon, kExtensionIcon);
+      icon.alpha = item.enabled ? 1 : 0.4;
+      [row addSubview:icon];
+      if (badge) {
+        UIView* mark = [item.extension badgeView];
+        mark.center = CGPointMake(width - kSide - badge / 2,
+                                  floor(RowHeight() / 2));
+        [row addSubview:mark];
+      }
+      row.accessibilityIdentifier = item.extension.extensionId;
+    }
     if (!item.enabled) {
       title.textColor = palette.disabledIcon;
     }
@@ -485,6 +510,20 @@ void ShowCard(UIView* card) {
   VIBrowserController* browser = _browser;
   [self dismissThen:^{
     [browser toggleAdBlockForSite];
+  }];
+}
+
+- (void)extensions {
+  VIBrowserController* browser = _browser;
+  [self dismissThen:^{
+    [browser showExtensions];
+  }];
+}
+
+- (void)extension:(UIButton*)row {
+  NSString* name = row.accessibilityIdentifier;
+  [self dismissThen:^{
+    VIPressExtension(name);
   }];
 }
 

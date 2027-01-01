@@ -18,12 +18,14 @@
 void VIPaintTable(UITableView* table) {
   VIPalette* palette = [VIPalette current];
   // (A plain list's ground is the theme's: iOS 7 takes nil for clear, and
-  // the window under it is black. A grouped one keeps iOS's own in the
-  // light theme.)
+  // the window under it is black. A grouped one keeps iOS 6's own in the
+  // light theme, and has iOS 7's gray from then on.)
   if (table.style == UITableViewStylePlain) {
     table.backgroundColor = palette.dark ? palette.ground : palette.menu;
   } else {
-    table.backgroundColor = palette.dark ? palette.ground : nil;
+    table.backgroundColor = palette.dark        ? palette.ground
+                            : VISystemIsFlat() ? VIRGB(0xefeff4)
+                                                : nil;
   }
   if (palette.dark) {
     table.backgroundView = nil;

@@ -239,6 +239,35 @@ void Draw(VIIcon icon) {
       [strokes addObject:Wide(Polyline(head, 3), 2.6)];
       break;
     }
+    case VIIconExtension: {
+      // (A tongue at its top and one at its right; a notch in its left side.)
+      UIBezierPath* piece = [UIBezierPath bezierPath];
+      [piece moveToPoint:CGPointMake(3.5, 8)];
+      [piece addLineToPoint:CGPointMake(8.2, 8)];
+      [piece addArcWithCenter:CGPointMake(10, 5.9)
+                       radius:2.75
+                   startAngle:0.72 * M_PI
+                     endAngle:0.28 * M_PI
+                    clockwise:YES];
+      [piece addLineToPoint:CGPointMake(16.5, 8)];
+      [piece addLineToPoint:CGPointMake(16.5, 12.4)];
+      [piece addArcWithCenter:CGPointMake(18.6, 14.2)
+                       radius:2.75
+                   startAngle:1.22 * M_PI
+                     endAngle:0.78 * M_PI
+                    clockwise:YES];
+      [piece addLineToPoint:CGPointMake(16.5, 21)];
+      [piece addLineToPoint:CGPointMake(3.5, 21)];
+      [piece addLineToPoint:CGPointMake(3.5, 16.6)];
+      [piece addArcWithCenter:CGPointMake(4.7, 14.4)
+                       radius:2.3
+                   startAngle:0.62 * M_PI
+                     endAngle:1.38 * M_PI
+                    clockwise:NO];
+      [piece closePath];
+      [fills addObject:piece];
+      break;
+    }
     case VIIconGrid:
       for (CGFloat y : {5, 13}) {
         for (CGFloat x : {1, 9, 17}) {

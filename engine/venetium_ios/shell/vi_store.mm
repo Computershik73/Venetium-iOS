@@ -35,6 +35,7 @@ NSString* const kDownloadsNotAskedKey = @"VIDownloadsNotAsked";
 NSString* const kPasswordsNotOfferedKey = @"VIPasswordsNotOffered";
 NSString* const kPasswordsNotFilledKey = @"VIPasswordsNotFilled";
 NSString* const kSitesWithoutPasswordsKey = @"VISitesWithoutPasswords";
+NSString* const kPinnedExtensionsKey = @"VIPinnedExtensions";
 NSString* const kNoLookForUpdatesKey = @"VINoLookForUpdates";
 NSString* const kUpdatesNotFetchedKey = @"VIUpdatesNotFetched";
 
@@ -471,6 +472,22 @@ NSString* HostOf(NSString* url) {
   }
   [[NSUserDefaults standardUserDefaults] setObject:sites
                                             forKey:kSitesWithoutPasswordsKey];
+}
+
+- (NSArray*)pinnedExtensions {
+  return [[NSUserDefaults standardUserDefaults]
+             arrayForKey:kPinnedExtensionsKey]
+             ?: @[];
+}
+
+- (void)setExtension:(NSString*)name pinned:(BOOL)pinned {
+  NSMutableArray* names = [[self pinnedExtensions] mutableCopy];
+  [names removeObject:name];
+  if (pinned) {
+    [names addObject:name];
+  }
+  [[NSUserDefaults standardUserDefaults] setObject:names
+                                            forKey:kPinnedExtensionsKey];
 }
 
 - (BOOL)looksForUpdates {

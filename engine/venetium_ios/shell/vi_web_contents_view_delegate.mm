@@ -31,6 +31,7 @@
 
 #import "venetium_ios/shell/vi_browser.h"
 #import "venetium_ios/shell/vi_downloads.h"
+#import "venetium_ios/shell/vi_extensions_ui.h"
 #import "venetium_ios/shell/vi_files.h"
 #import "venetium_ios/shell/vi_strings.h"
 
@@ -180,6 +181,7 @@ void ShellWebContentsViewDelegate::ShowContextMenu(
       }
     });
   }
+  VIAddExtensionsCommands(web_contents_, params, view, add);
   [[VIBrowserController sharedController]
       showContextMenuAt:CGPointMake(params.x, params.y)
                  ofView:view

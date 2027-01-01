@@ -78,6 +78,7 @@
 #include "url/scheme_host_port.h"
 #import "venetium_ios/shell/vi_browser_parts.h"
 #import "venetium_ios/shell/vi_downloads.h"
+#import "venetium_ios/shell/vi_extensions_ui.h"
 #import "venetium_ios/shell/vi_icons.h"
 #import "venetium_ios/shell/vi_info_bar.h"
 #import "venetium_ios/shell/vi_look.h"
@@ -1754,6 +1755,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   _reload.enabled = !tab.ntp;
   [self layoutProgress];
+  VIShowStoreBarFor(tab);
 }
 
 // The address as one reads it: its server dark, the rest paler, with a lock if
@@ -2017,6 +2019,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   if (!_blank) {
     _blank = shell;
     contents->WasHidden();
+    VIStartExtensions();
     [self applyPageZoom];
     // (After content_shell has made it: the tabs make windows of their own.)
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -2035,6 +2038,7 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   tab.shell = shell;
   [tab observe];
+  VITellExtensionsOfTab(VIExtensionsTabOpened, contents);
   [self refreshTab:tab];
   if (popup) {
     [self selectTab:tab];
@@ -2054,6 +2058,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   [tab stopObserving];
+  VITellExtensionsOfTab(VIExtensionsTabClosing, shell->web_contents());
   tab.shell = nullptr;
   if (_lockShell == shell) {
     [self lockOrientations:0 forShell:shell];
@@ -2123,6 +2128,7 @@ CGFloat VIStatusBarInset(UIView* view) {
     return;
   }
   [tab stopObserving];
+  VITellExtensionsOfTab(VIExtensionsTabClosing, shell->web_contents());
   tab.shell = nullptr;
   tab.capturing = NO;
   [PageView(shell) removeFromSuperview];
@@ -2235,6 +2241,9 @@ CGFloat VIStatusBarInset(UIView* view) {
   }
   [self refreshChrome];
   [_tabStrip refresh];
+  if (tab.shell && !tab.ntp) {
+    VITellExtensionsOfTab(VIExtensionsTabSelected, tab.shell->web_contents());
+  }
 }
 
 - (void)selectTab:(VITab*)tab {
@@ -2552,6 +2561,48 @@ CGFloat VIStatusBarInset(UIView* view) {
   [_tabs insertObject:tab atIndex:MIN(at, _tabs.count)];
   [self tabsChanged];
   [self showNotice:L(@"Opened in a new tab")];
+}
+
+- (VITab*)openTab:(const GURL&)url select:(BOOL)select at:(NSInteger)index {
+  if (!url.is_valid() || !_restored) {
+    return nil;
+  }
+  VITab* tab = [[VITab alloc] init];
+  tab.url = SpecOf(url);
+  tab.title = DisplayURL(tab.url);
+  NSUInteger at = index >= 0  ? static_cast<NSUInteger>(index)
+                  : _selected ? [_tabs indexOfObject:_selected] + 1
+                              : _tabs.count;
+  [_tabs insertObject:tab atIndex:MIN(at, _tabs.count)];
+  [self makeShellForTab:tab url:url];
+  if (select) {
+    [self hideTabSwitcher];
+    [self selectTab:tab];
+  } else {
+    tab.lastShown = [NSDate timeIntervalSinceReferenceDate];
+    [self discardIfNeeded];
+    [self tabsChanged];
+  }
+  return tab.shell ? tab : nil;
+}
+
+- (void)moveTab:(VITab*)tab to:(NSUInteger)index {
+  const NSUInteger from = [_tabs indexOfObject:tab];
+  if (from == NSNotFound) {
+    return;
+  }
+  [_tabs removeObjectAtIndex:from];
+  [_tabs insertObject:tab atIndex:MIN(index, _tabs.count)];
+  [self tabsChanged];
+}
+
+- (VITab*)tabOfContents:(content::WebContents*)contents {
+  for (VITab* tab in _tabs) {
+    if (tab.shell && tab.shell->web_contents() == contents) {
+      return tab;
+    }
+  }
+  return nil;
 }
 
 - (void)openInNewTabAndSelect:(NSString*)url {
@@ -3098,6 +3149,10 @@ CGFloat VIStatusBarInset(UIView* view) {
              browser:self];
 }
 
+- (CGRect)menuButtonFrame {
+  return [self.view convertRect:_menu.frame fromView:_toolbar];
+}
+
 - (void)showContextMenuAt:(CGPoint)point
                    ofView:(UIView*)view
                     title:(NSString*)title
@@ -3297,6 +3352,12 @@ CGFloat VIStatusBarInset(UIView* view) {
   [self present:VIDownloadsListOf(self)];
 }
 
+- (void)showExtensions {
+  if (VIHasExtensions()) {
+    [self present:VIInNavigation(VIExtensionsList(/*own=*/YES))];
+  }
+}
+
 // A list's page in a new tab ("Recent tabs" reopens a tab so).
 - (void)openRecentTab:(NSString*)url {
   [[VIStore sharedStore] removeRecentlyClosed:url];
@@ -3462,6 +3523,7 @@ CGFloat VIStatusBarInset(UIView* view) {
         [view removeFromSuperview];
       }
     }
+    VIClosePopup();
     [self hideTabSwitcher];
     [self hideFindBar];
     [self cancelEditing];
@@ -3490,9 +3552,13 @@ CGFloat VIStatusBarInset(UIView* view) {
     @"about" : @"showAbout",
     @"log" : @"showLog",
     @"downloads" : @"showDownloads",
+    @"extensions" : @"showExtensions",
   };
   if ([name isEqualToString:@"alone"]) {
     [self setPageAlone:!_alone];
+    return;
+  }
+  if (VIPerformExtensionsCommand(name)) {
     return;
   }
   if ([name isEqualToString:@"close"]) {

@@ -48,6 +48,8 @@ typedef NS_ENUM(NSInteger, VIIcon) {
   VIIconGoOn,
   VIIconKey,
   VIIconUpdate,
+  // An extension (a piece of a puzzle).
+  VIIconExtension,
 };
 
 constexpr int kVIRecordColor = 0xd93025;

@@ -95,6 +95,11 @@
 - (NSArray*)sitesWithoutPasswords;
 - (void)setSavesPasswords:(BOOL)saves forSite:(NSString*)site;
 
+// The extensions that the menu has a row of its own for, by their ids, in the order
+// they were pinned.
+- (NSArray*)pinnedExtensions;
+- (void)setExtension:(NSString*)name pinned:(BOOL)pinned;
+
 // A newer Venetium (vi_update.h): looked for once a day, and fetched over Wi-Fi
 // without a question.
 @property(nonatomic, assign) BOOL looksForUpdates;
