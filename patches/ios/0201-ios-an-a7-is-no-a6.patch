@@ -1,0 +1,47 @@
+diff --git a/base/ios/old_processor.h b/base/ios/old_processor.h
+index c8750bd8..f15ae300 100644
+--- a/base/ios/old_processor.h
++++ b/base/ios/old_processor.h
+@@ -7,6 +7,8 @@
+ 
+ #include <mach/machine.h>
+ #include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
+ #include <sys/sysctl.h>
+ 
+ #include "base/time/time.h"
+@@ -21,8 +23,33 @@ enum class OldProcessor {
+   kA6,    // Two of Apple's own: iPhone 5 and 5c, iPad 4.
+ };
+ 
++// Whether the device is one with an A7 or later, by its name ("iPhone6,1", an
++// iPhone 5s). To a program of 32 bits iOS calls these processors an ARMv7s,
++// which an A6 is, so they had what an A6 needs: no glass, for one.
++inline bool IsA7OrLater() {
++  char machine[32] = {};
++  size_t size = sizeof(machine) - 1;
++  if (sysctlbyname("hw.machine", machine, &size, nullptr, 0)) {
++    return false;
++  }
++  constexpr struct {
++    const char* name;
++    int first;
++  } kFirst[] = {{"iPhone", 6}, {"iPad", 4}, {"iPod", 7}};
++  for (const auto& kind : kFirst) {
++    const size_t length = strlen(kind.name);
++    if (!strncmp(machine, kind.name, length)) {
++      return atoi(machine + length) >= kind.first;
++    }
++  }
++  return false;
++}
++
+ inline OldProcessor GetOldProcessor() {
+   static const OldProcessor processor = [] {
++    if (IsA7OrLater()) {
++      return OldProcessor::kNone;
++    }
+     cpu_type_t type = 0;
+     cpu_subtype_t subtype = 0;
+     size_t size = sizeof(type);

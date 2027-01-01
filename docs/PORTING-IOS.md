@@ -1056,7 +1056,9 @@ the content layer) as one executable, `Venetium`:
     A4 or an A5, where iOS 7's bars are plain. There CSS has no such property
     here either (patch 0158): `@supports` says so, and pages have a plain colour
     for that. `--vi-backdrop-filter=1` gives it back. (Nor on an A6 since patch
-    0178: an iPad 4 has four times an iPad 2's pixels);
+    0178: an iPad 4 has four times an iPad 2's pixels. An iPhone 5s on iOS 8 was taken
+    for an A6 until the patch "an A7 is no A6": to a program of 32 bits iOS calls an A7 an
+    ARMv7s. Its YouTube had a bar at the bottom that one saw through);
   - tiles that are not drawn yet. A frame that has one waits for it on the
     graphics chip's thread, and for all that was asked for before it: 224 ms
     behind 35 tiles, which the page at rest had asked for ahead. Chromium keeps
