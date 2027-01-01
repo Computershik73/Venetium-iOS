@@ -137,6 +137,98 @@ void VILookAsPhone(BOOL phone) {
 
 // (Its own word for it, where there is one to ask: iOS 7 and later keep the
 // look of iOS 6 for an app linked for an SDK before 7, as Venetium is.)
+@interface UISwitch (VIOnOff) <VIOnOff>
+@end
+
+// Chrome 40's: a thin bar with a round handle over it, in the accent's colour when
+// it is on.
+@interface VIFlatSwitch : UIControl <VIOnOff>
+@end
+
+@implementation VIFlatSwitch {
+  UIView* _track;
+  UIView* _knob;
+}
+
+@synthesize on = _on;
+
+- (instancetype)initWithFrame:(CGRect)frame {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 44, 32)])) {
+    _track = [[UIView alloc] initWithFrame:CGRectMake(4, 9, 36, 14)];
+    _track.layer.cornerRadius = 7;
+    _knob = [[UIView alloc] initWithFrame:CGRectMake(0, 6, 20, 20)];
+    _knob.layer.cornerRadius = 10;
+    _knob.layer.shadowOpacity = 0.35;
+    _knob.layer.shadowRadius = 1;
+    _knob.layer.shadowOffset = CGSizeMake(0, 1);
+    _knob.layer.shadowPath =
+        [UIBezierPath bezierPathWithOvalInRect:_knob.bounds].CGPath;
+    for (UIView* view in @[ _track, _knob ]) {
+      view.userInteractionEnabled = NO;
+      [self addSubview:view];
+    }
+    self.isAccessibilityElement = YES;
+    [self addTarget:self
+                  action:@selector(tapped)
+        forControlEvents:UIControlEventTouchUpInside];
+    [self show];
+  }
+  return self;
+}
+
+- (void)show {
+  VIPalette* palette = [VIPalette current];
+  UIColor* knob = _on ? palette.accent
+                      : [UIColor colorWithWhite:palette.dark ? 0.74 : 0.98
+                                          alpha:1];
+  _track.backgroundColor =
+      _on ? [palette.accent colorWithAlphaComponent:0.5]
+          : [UIColor colorWithWhite:palette.dark ? 1 : 0 alpha:0.26];
+  _knob.backgroundColor = knob;
+  _knob.center = CGPointMake(_on ? 32 : 12, 16);
+}
+
+- (void)setOn:(BOOL)on {
+  _on = on;
+  [self show];
+}
+
+- (void)setEnabled:(BOOL)enabled {
+  [super setEnabled:enabled];
+  self.alpha = enabled ? 1 : 0.45;
+}
+
+- (void)tapped {
+  _on = !_on;
+  [UIView animateWithDuration:0.15
+                   animations:^{
+                     [self show];
+                   }];
+  [self sendActionsForControlEvents:UIControlEventValueChanged];
+}
+
+- (UIAccessibilityTraits)accessibilityTraits {
+  return UIAccessibilityTraitButton;
+}
+
+- (NSString*)accessibilityValue {
+  return _on ? @"1" : @"0";
+}
+
+- (BOOL)accessibilityActivate {
+  [self tapped];
+  return YES;
+}
+
+@end
+
+UIControl<VIOnOff>* VINewSwitch() {
+  if (VIFlatLook() && !VISystemIsFlat()) {
+    return [[VIFlatSwitch alloc] initWithFrame:CGRectZero];
+  }
+  return [[UISwitch alloc] init];
+}
+
 BOOL VISystemIsFlat() {
   static const BOOL flat = [] {
     BOOL (*legacy)

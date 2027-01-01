@@ -523,10 +523,10 @@ static __weak VIExtensionQuestion* g_question = nil;
   std::move(answer).Run(yes);
 }
 
-// (The list it was over was closed: nobody can answer any more.)
-- (void)willMoveToWindow:(UIWindow*)window {
-  [super willMoveToWindow:window];
-  if (!window && _answer) {
+// (What it was over was closed: nobody can answer any more. Only covered by a list,
+// it waits.)
+- (void)dealloc {
+  if (_answer) {
     base::OnceCallback<void(bool)> answer = std::move(_answer);
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(answer), false));
@@ -1497,8 +1497,8 @@ UITableViewCell* NewCell(UITableViewCellStyle style) {
   return cell;
 }
 
-UISwitch* Switch(BOOL on, id target, SEL action) {
-  UISwitch* toggle = [[UISwitch alloc] init];
+UIControl<VIOnOff>* Switch(BOOL on, id target, SEL action) {
+  UIControl<VIOnOff>* toggle = VINewSwitch();
   toggle.on = on;
   [toggle addTarget:target
                 action:action
@@ -1754,11 +1754,11 @@ CGFloat WordsHeight(NSString* text, CGFloat width) {
   return cell;
 }
 
-- (void)onToggled:(UISwitch*)toggle {
+- (void)onToggled:(UIControl<VIOnOff>*)toggle {
   Engine()->SetEnabled(_facts.id, toggle.on);
 }
 
-- (void)pinToggled:(UISwitch*)toggle {
+- (void)pinToggled:(UIControl<VIOnOff>*)toggle {
   [[VIStore sharedStore] setExtension:_name pinned:toggle.on];
 }
 
@@ -1960,7 +1960,7 @@ enum {
     if (!facts.enabled && !facts.problem.empty()) {
       cell.detailTextLabel.textColor = VIRGB(kVIRecordColor);
     }
-    UISwitch* toggle = Switch(facts.enabled, self, @selector(toggled:));
+    UIControl<VIOnOff>* toggle = Switch(facts.enabled, self, @selector(toggled:));
     toggle.tag = path.row;
     toggle.accessibilityLabel = cell.textLabel.text;
     cell.accessoryView = toggle;
@@ -1992,13 +1992,13 @@ enum {
   return cell;
 }
 
-- (void)toggled:(UISwitch*)toggle {
+- (void)toggled:(UIControl<VIOnOff>*)toggle {
   if (toggle.tag < static_cast<NSInteger>(_all.size())) {
     Engine()->SetEnabled(_all[toggle.tag].id, toggle.on);
   }
 }
 
-- (void)developerToggled:(UISwitch*)toggle {
+- (void)developerToggled:(UIControl<VIOnOff>*)toggle {
   Engine()->SetDeveloperMode(toggle.on);
   // (After the switch has moved.)
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4),

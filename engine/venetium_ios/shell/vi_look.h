@@ -57,6 +57,13 @@ UIImage* VIColorImage(UIColor* color);
 // |image| drawn |size| points large (a site's icon, which comes in any size).
 UIImage* VIImageOfSize(UIImage* image, CGFloat size);
 
+// A switch of a list: iOS's, or a flat one where iOS's is still the glossy one of
+// iOS 6 and the flat look is on.
+@protocol VIOnOff <NSObject>
+@property(nonatomic, getter=isOn) BOOL on;
+@end
+UIControl<VIOnOff>* VINewSwitch();
+
 // One pixel of the screen, in points.
 CGFloat VIHairline();
 

@@ -13,6 +13,7 @@
 #import "venetium_ios/shell/vi_extensions_ui.h"
 #import "venetium_ios/shell/vi_files.h"
 #import "venetium_ios/shell/vi_icons.h"
+#import "venetium_ios/shell/vi_look.h"
 #import "venetium_ios/shell/vi_password_ui.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
@@ -1040,8 +1041,8 @@ const std::vector<Section>& Sections() {
   return Sections()[section].rows.size();
 }
 
-- (UISwitch*)switchFor:(Row)row on:(BOOL)on {
-  UISwitch* toggle = [[UISwitch alloc] init];
+- (UIControl<VIOnOff>*)switchFor:(Row)row on:(BOOL)on {
+  UIControl<VIOnOff>* toggle = VINewSwitch();
   toggle.on = on;
   toggle.tag = row;
   [toggle addTarget:self
@@ -1147,7 +1148,7 @@ const std::vector<Section>& Sections() {
     case kJit: {
       const BOOL unavailable = getenv("VI_NO_JIT") != nullptr;
       cell.textLabel.text = L(@"JavaScript JIT");
-      UISwitch* toggle =
+      UIControl<VIOnOff>* toggle =
           [self switchFor:row
                        on:!unavailable && ![store hasEngineFile:@"jitless"]];
       toggle.enabled = !unavailable;
@@ -1180,7 +1181,7 @@ const std::vector<Section>& Sections() {
   return cell;
 }
 
-- (void)toggled:(UISwitch*)toggle {
+- (void)toggled:(UIControl<VIOnOff>*)toggle {
   VIStore* store = [VIStore sharedStore];
   switch (static_cast<Row>(toggle.tag)) {
     case kToolbarAtBottom:

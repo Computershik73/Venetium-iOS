@@ -856,7 +856,7 @@ enum ListSection {
       cell.textLabel.numberOfLines = 2;
       cell.textLabel.text = path.row == 0 ? L(@"Offer to save passwords")
                                           : L(@"Fill in passwords");
-      UISwitch* toggle = [[UISwitch alloc] init];
+      UIControl<VIOnOff>* toggle = VINewSwitch();
       toggle.on = path.row == 0 ? store.offersToSavePasswords
                                 : store.fillsInPasswords;
       toggle.tag = path.row;
@@ -896,7 +896,7 @@ enum ListSection {
   return cell;
 }
 
-- (void)toggled:(UISwitch*)toggle {
+- (void)toggled:(UIControl<VIOnOff>*)toggle {
   if (toggle.tag == 0) {
     [VIStore sharedStore].offersToSavePasswords = toggle.on;
   } else {

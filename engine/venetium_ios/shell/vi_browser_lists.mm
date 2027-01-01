@@ -107,12 +107,25 @@ void PaintFlatBar(UINavigationBar* bar, BOOL flat) {
                                forState:UIControlStateNormal
                              barMetrics:UIBarMetricsDefault];
   }
-  [items setTitleTextAttributes:flat ? @{
-    UITextAttributeTextColor : palette.accent,
-    UITextAttributeTextShadowColor : [UIColor clearColor],
+  // (Nothing asked for does not take back what was: the words stayed blue, on a blue
+  // button. So what iOS 6 has is asked for.)
+  static BOOL was_flat = NO;
+  was_flat = was_flat || flat;
+  NSDictionary* words = nil;
+  if (flat) {
+    words = @{
+      UITextAttributeTextColor : palette.accent,
+      UITextAttributeTextShadowColor : [UIColor clearColor],
+    };
+  } else if (was_flat && !VISystemIsFlat()) {
+    words = @{
+      UITextAttributeTextColor : [UIColor whiteColor],
+      UITextAttributeTextShadowColor : [UIColor colorWithWhite:0 alpha:0.5],
+      UITextAttributeTextShadowOffset :
+          [NSValue valueWithUIOffset:UIOffsetMake(0, -1)],
+    };
   }
-                                     : nil
-                       forState:UIControlStateNormal];
+  [items setTitleTextAttributes:words forState:UIControlStateNormal];
   if (!flat) {
     return;
   }

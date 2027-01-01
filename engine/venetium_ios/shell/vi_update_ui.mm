@@ -8,6 +8,7 @@
 #import "venetium_ios/shell/vi_downloads.h"
 #import "venetium_ios/shell/vi_icons.h"
 #import "venetium_ios/shell/vi_info_bar.h"
+#import "venetium_ios/shell/vi_look.h"
 #import "venetium_ios/shell/vi_store.h"
 #import "venetium_ios/shell/vi_strings.h"
 #import "venetium_ios/shell/vi_update.h"
@@ -241,7 +242,7 @@ void VIShowUpdateBar() {
     VIStore* store = [VIStore sharedStore];
     cell.textLabel.text = path.row == 0 ? L(@"Check for updates daily")
                                         : L(@"Download updates over Wi-Fi");
-    UISwitch* toggle = [[UISwitch alloc] init];
+    UIControl<VIOnOff>* toggle = VINewSwitch();
     toggle.on = path.row == 0 ? store.looksForUpdates : store.fetchesUpdates;
     toggle.tag = path.row;
     [toggle addTarget:self
@@ -277,7 +278,7 @@ void VIShowUpdateBar() {
   return cell;
 }
 
-- (void)toggled:(UISwitch*)toggle {
+- (void)toggled:(UIControl<VIOnOff>*)toggle {
   if (toggle.tag == 0) {
     [VIStore sharedStore].looksForUpdates = toggle.on;
   } else {
