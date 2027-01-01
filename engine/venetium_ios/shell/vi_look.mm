@@ -15,6 +15,9 @@ UIImage* Drawn(NSString* name, CGSize size, UIEdgeInsets caps, DrawBlock draw) {
   static NSMutableDictionary* images = [[NSMutableDictionary alloc] init];
   VIPalette* palette = [VIPalette current];
   NSString* key = palette.dark ? [name stringByAppendingString:@" dark"] : name;
+  if (VIFlatLook()) {
+    key = [key stringByAppendingString:@" flat"];
+  }
   if (UIImage* image = [images objectForKey:key]) {
     return image;
   }
@@ -64,6 +67,18 @@ void Fill(UIColor* color, CGRect rect) {
 // A tab's outline, |width| wide, its top at 0 and its feet at |height|.
 UIBezierPath* TabPath(CGFloat width, CGFloat height) {
   UIBezierPath* path = [UIBezierPath bezierPath];
+  if (VIFlatLook()) {
+    // (Straight sides, the upper corners hardly rounded.)
+    [path moveToPoint:CGPointMake(0, height)];
+    [path addLineToPoint:CGPointMake(14.2, 1.6)];
+    [path addQuadCurveToPoint:CGPointMake(17, 0)
+                 controlPoint:CGPointMake(15, 0)];
+    [path addLineToPoint:CGPointMake(width - 17, 0)];
+    [path addQuadCurveToPoint:CGPointMake(width - 14.2, 1.6)
+                 controlPoint:CGPointMake(width - 15, 0)];
+    [path addLineToPoint:CGPointMake(width, height)];
+    return path;
+  }
   [path moveToPoint:CGPointMake(0, height)];
   [path addCurveToPoint:CGPointMake(3.2, height - 3)
           controlPoint1:CGPointMake(1.7, height)
@@ -178,7 +193,7 @@ UIImage* VITabImage(BOOL front) {
         const CGFloat line = VIHairline();
         UIBezierPath* path = TabPath(width, height);
         // (Its edge against the tab behind it.)
-        [[UIColor colorWithWhite:0 alpha:0.45] setStroke];
+        [[UIColor colorWithWhite:0 alpha:VIFlatLook() ? 0.22 : 0.45] setStroke];
         path.lineWidth = 2 * line;
         [path stroke];
         CGContextSaveGState(context);
@@ -225,6 +240,16 @@ UIImage* VINewTabImage(BOOL pressed) {
   return Drawn(pressed ? @"new tab pressed" : @"new tab", CGSizeMake(34, 22),
                UIEdgeInsetsZero, ^(CGContextRef context, VIPalette* palette) {
                  UIBezierPath* path = [UIBezierPath bezierPath];
+                 if (VIFlatLook()) {
+                   [path moveToPoint:CGPointMake(2, 2)];
+                   [path addLineToPoint:CGPointMake(24, 2)];
+                   [path addLineToPoint:CGPointMake(32, 20)];
+                   [path addLineToPoint:CGPointMake(10, 20)];
+                   [path closePath];
+                   [(pressed ? palette.backTabEdge : palette.backTabTop) setFill];
+                   [path fill];
+                   return;
+                 }
                  [path moveToPoint:CGPointMake(3, 1)];
                  [path addLineToPoint:CGPointMake(21, 1)];
                  [path addCurveToPoint:CGPointMake(25.5, 4)
@@ -263,6 +288,11 @@ UIImage* VIFieldImage() {
       UIEdgeInsetsMake(height / 2, 6, height / 2 - 1, 6),
       ^(CGContextRef context, VIPalette* palette) {
         const CGFloat line = VIHairline();
+        if (VIFlatLook()) {
+          DrawBox(context, CGRectMake(0, 0, 13, height), 2, palette.fieldEdgeTop,
+                  palette.fieldEdge, palette.field, palette.fieldBottom);
+          return;
+        }
         // (Light falls on the bar below the box.)
         [[palette.iconLight colorWithAlphaComponent:palette.dark ? 0 : 0.35]
             setFill];
@@ -284,6 +314,13 @@ UIImage* VIPressedImage() {
                UIEdgeInsetsMake(height / 2, 6, height / 2 - 1, 6),
                ^(CGContextRef context, VIPalette* palette) {
                  const BOOL dark = palette.dark;
+                 if (VIFlatLook()) {
+                   [[UIColor colorWithWhite:dark ? 1 : 0 alpha:0.12] setFill];
+                   [[UIBezierPath
+                       bezierPathWithRoundedRect:CGRectMake(0, 0, 13, height)
+                                    cornerRadius:2] fill];
+                   return;
+                 }
                  DrawBox(context, CGRectMake(0, 0, 13, height), 4,
                          VIRGB(dark ? 0x101010 : 0x707070),
                          VIRGB(dark ? 0x4e4e4e : 0x969696),
@@ -299,6 +336,14 @@ UIImage* VIButtonImage(BOOL wanted, BOOL pressed) {
       name, CGSizeMake(13, kHeight), UIEdgeInsetsMake(15, 6, 16, 6),
       ^(CGContextRef context, VIPalette* palette) {
         const CGRect box = CGRectMake(0, 0, 13, kHeight);
+        if (VIFlatLook()) {
+          UIColor* color = wanted ? VIRGB(pressed ? 0x3367d6 : 0x4285f4)
+                           : palette.dark ? VIRGB(pressed ? 0x5c5c5c : 0x6a6a6a)
+                                          : VIRGB(pressed ? 0xcfcfcf : 0xe2e2e2);
+          [color setFill];
+          [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:2] fill];
+          return;
+        }
         if (wanted) {
           DrawBox(context, box, 4, VIRGB(pressed ? 0x2a5f9e : 0x3f7ec9),
                   VIRGB(0x2a5f9e), VIRGB(pressed ? 0x2f68ac : 0x5a99e3),
@@ -335,6 +380,10 @@ UIImage* VITileImage() {
 UIImage* VICardHeadImage() {
   return Drawn(@"card head", CGSizeMake(3, 32), UIEdgeInsetsMake(16, 1, 15, 1),
                ^(CGContextRef context, VIPalette* palette) {
+                 if (VIFlatLook()) {
+                   Fill(palette.page, CGRectMake(0, 0, 3, 32));
+                   return;
+                 }
                  FillGradient(context, CGRectMake(0, 0, 3, 32),
                               VIRGB(palette.dark ? 0x2c2c2c : 0xf6f6f6),
                               VIRGB(palette.dark ? 0x232323 : 0xededed));
@@ -346,6 +395,11 @@ UIImage* VICardHeadImage() {
 UIImage* VIStackImage() {
   return Drawn(@"stack", CGSizeMake(3, 260), UIEdgeInsetsMake(259, 1, 0, 1),
                ^(CGContextRef context, VIPalette* palette) {
+                 if (VIFlatLook()) {
+                   Fill(VIRGB(palette.dark ? 0x121212 : 0x1f2024),
+                        CGRectMake(0, 0, 3, 260));
+                   return;
+                 }
                  FillGradient(context, CGRectMake(0, 0, 3, 260),
                               VIRGB(palette.dark ? 0x1c1c1c : 0x373737),
                               VIRGB(palette.dark ? 0x0c0c0c : 0x222222));
@@ -357,6 +411,11 @@ UIImage* VICardImage() {
       @"card", CGSizeMake(17, 48), UIEdgeInsetsMake(40, 8, 7, 8),
       ^(CGContextRef context, VIPalette* palette) {
         const CGRect all = CGRectMake(0, 0, 17, 60);
+        if (VIFlatLook()) {
+          [palette.tabTop setFill];
+          [[UIBezierPath bezierPathWithRoundedRect:all cornerRadius:2] fill];
+          return;
+        }
         UIBezierPath* path = [UIBezierPath bezierPathWithRoundedRect:all
                                                         cornerRadius:5];
         CGContextSaveGState(context);
@@ -376,6 +435,11 @@ UIImage* VICardTitleImage() {
   return Drawn(
       @"card title", CGSizeMake(34, height), UIEdgeInsetsMake(14, 28, 14, 4),
       ^(CGContextRef context, VIPalette* palette) {
+        if (VIFlatLook()) {
+          // (A band over the whole card: VITabCard.)
+          Fill(palette.tabTop, CGRectMake(0, 0, 34, height));
+          return;
+        }
         // The page's picture ends along its left side, which slants, and its
         // foot.
         UIBezierPath* path = [UIBezierPath bezierPath];

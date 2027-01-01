@@ -339,6 +339,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "在網頁中尋找";
 
+/* vi_settings.mm */
+"Flat look (Material Design)" = "扁平風格（Material Design）";
+
 /* vi_files.mm, vi_settings.mm */
 "Folder" = "資料夾";
 

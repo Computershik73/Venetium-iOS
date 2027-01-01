@@ -59,6 +59,8 @@
 // The black theme (an AMOLED screen's, as Venetium for Windows 10 Mobile
 // has it).
 @property(nonatomic, assign) BOOL darkTheme;
+// The flat look of Chrome 40 for iOS, not that of iOS 6's (VIFlatLook()).
+@property(nonatomic, assign) BOOL flatLook;
 
 // The toolbar at the bottom of the screen ("Address bar at the bottom"), and
 // sliding away while a page scrolls down ("Hide the toolbar when

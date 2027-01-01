@@ -117,13 +117,13 @@ void ShowCard(UIView* card) {
     _shape.strokeColor = palette.menuEdge.CGColor;
     _shape.lineWidth = VIHairline();
     _shape.shadowColor = [UIColor blackColor].CGColor;
-    _shape.shadowOpacity = palette.dark ? 0.7 : 0.45;
+    _shape.shadowOpacity = palette.dark ? 0.7 : VIFlatLook() ? 0.35 : 0.45;
     _shape.shadowRadius = 7;
     _shape.shadowOffset = CGSizeMake(0, 3);
     [self.layer addSublayer:_shape];
     _inside = [[UIView alloc] init];
     _inside.clipsToBounds = YES;
-    _inside.layer.cornerRadius = kRadius;
+    _inside.layer.cornerRadius = VIFlatLook() ? 2 : kRadius;
     [self addSubview:_inside];
   }
   return self;
@@ -135,8 +135,11 @@ void ShowCard(UIView* card) {
   const CGFloat width = box.size.width;
   const CGFloat height = box.size.height;
   UIBezierPath* path = [UIBezierPath bezierPathWithRoundedRect:self.bounds
-                                                  cornerRadius:kRadius];
-  if (!isnan(at.x)) {
+                                                  cornerRadius:VIFlatLook()
+                                                                   ? 2
+                                                                   : kRadius];
+  // (No arrow on a sheet of the flat look.)
+  if (!isnan(at.x) && !VIFlatLook()) {
     const BOOL over = at.y < CGRectGetMidY(box);
     const CGFloat x = MAX(kRadius + kArrow,
                           MIN(at.x - box.origin.x, width - kRadius - kArrow));

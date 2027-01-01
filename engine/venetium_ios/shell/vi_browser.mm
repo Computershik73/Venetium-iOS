@@ -1456,7 +1456,10 @@ CGFloat VIStatusBarInset(UIView* view) {
     left = wide                       ? @[ _back, _forward, _reload, _home ]
            : HasRoomForForward(width) ? @[ _back, _forward, _reload ]
                                       : @[ _back ];
-    right = [self stripHeight] > 0 ? @[ _menu ] : @[ _menu, _tabsButton ];
+    // (The flat look's menu is the last, as Chrome 40's was.)
+    right = [self stripHeight] > 0 ? @[ _menu ]
+            : VIFlatLook()         ? @[ _tabsButton, _menu ]
+                                   : @[ _menu, _tabsButton ];
   }
   for (UIView* button in [self toolbarButtons]) {
     button.hidden =
@@ -3659,6 +3662,10 @@ CGFloat VIStatusBarInset(UIView* view) {
   } else if ([name isEqualToString:@"dark"] ||
              [name isEqualToString:@"light"]) {
     [VIStore sharedStore].darkTheme = [name isEqualToString:@"dark"];
+    [self applyTheme];
+  } else if ([name isEqualToString:@"flat"] ||
+             [name isEqualToString:@"ios6"]) {
+    [VIStore sharedStore].flatLook = [name isEqualToString:@"flat"];
     [self applyTheme];
   } else if ([name isEqualToString:@"addsite"]) {
     [_ntp askForSite:nil];

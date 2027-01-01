@@ -68,6 +68,11 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light);
 
 UIColor* VIRGB(int rgb);
 
+// Two looks: that of Chrome for iOS on iOS 6, and, if the settings ask for it, the
+// flat one of Chrome 40 (January 2015), the first in Material Design. Its bars
+// have no gradients and no lines of light, its corners hardly a radius.
+BOOL VIFlatLook();
+
 @interface VIPalette : NSObject
 // The theme the settings ask for (VIStore's darkTheme).
 + (VIPalette*)current;

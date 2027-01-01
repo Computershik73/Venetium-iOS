@@ -340,6 +340,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Zoeken op pagina";
 
+/* vi_settings.mm */
+"Flat look (Material Design)" = "Plat uiterlijk (Material Design)";
+
 /* vi_files.mm, vi_settings.mm */
 "Folder" = "Map";
 

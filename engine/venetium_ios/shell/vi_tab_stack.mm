@@ -77,7 +77,8 @@ constexpr CGFloat kMostDown = 168;
       [self addSubview:_record];
     }
     _title = [[UILabel alloc] init];
-    _title.font = [UIFont boldSystemFontOfSize:14];
+    _title.font = VIFlatLook() ? [UIFont systemFontOfSize:15]
+                               : [UIFont boldSystemFontOfSize:14];
     _title.backgroundColor = [UIColor clearColor];
     _title.textColor = front ? palette.accent : palette.text;
     _title.text = [tab displayTitle];
@@ -109,6 +110,26 @@ constexpr CGFloat kMostDown = 168;
     _picture.frame =
         CGRectMake(kEdge, kEdge - 1, width,
                    MIN(height + 1, picture.height * width / picture.width));
+  }
+  if (VIFlatLook()) {
+    // (Its title over the whole width, the page's picture below it.)
+    _titleGround.frame =
+        CGRectMake(1, 1, size.width - 2, kVICardTitleHeight - 1);
+    _picture.frame = CGRectOffset(_picture.frame, 0, kVICardTitleHeight - kEdge);
+    const CGFloat most = size.height - kEdge - _picture.frame.origin.y;
+    if (_picture.frame.size.height > most) {
+      const CGRect shown = _picture.layer.contentsRect;
+      _picture.layer.contentsRect = CGRectMake(
+          0, 0, 1, shown.size.height * most / _picture.frame.size.height);
+      CGRect frame = _picture.frame;
+      frame.size.height = most;
+      _picture.frame = frame;
+    }
+    _icon.frame = CGRectMake(10, 8, 16, 16);
+    _record.center = CGPointMake(25, 22);
+    _title.frame = CGRectMake(34, 2, size.width - 34 - 42, 28);
+    _close.frame = CGRectMake(size.width - 40, 0, 40, 32);
+    return;
   }
   const CGFloat title = MAX(170, floor(size.width * 0.58));
   const CGFloat x = size.width - title;

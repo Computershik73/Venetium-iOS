@@ -884,6 +884,7 @@ enum Row {
   kToolbarAtBottom,
   kHideToolbarOnScroll,
   kDarkTheme,
+  kFlatLook,
   kPageZoom,
   kAdBlock,
   kBlockPopups,
@@ -924,7 +925,8 @@ const std::vector<Section>& Sections() {
     std::vector<Section> all = {
       {kBasics, {kSearchEngine, kHomePage, kLanguage}},
       {kAppearance,
-       {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme, kPageZoom}},
+       {kToolbarAtBottom, kHideToolbarOnScroll, kDarkTheme,
+        kFlatLook, kPageZoom}},
       {kSiteSettings,
        {kAdBlock, kBlockPopups, kJavaScript, kImages, kDesktopByDefault}},
       {kDownloads, {kDownloadFolder, kAskBeforeDownload}},
@@ -1084,6 +1086,10 @@ const std::vector<Section>& Sections() {
       cell.textLabel.text = L(@"Black theme");
       cell.accessoryView = [self switchFor:row on:store.darkTheme];
       break;
+    case kFlatLook:
+      cell.textLabel.text = L(@"Flat look (Material Design)");
+      cell.accessoryView = [self switchFor:row on:store.flatLook];
+      break;
     case kPageZoom:
       cell.textLabel.text = L(@"Page zoom");
       opens([NSString stringWithFormat:@"%ld%%", (long)store.pageZoom]);
@@ -1182,8 +1188,13 @@ const std::vector<Section>& Sections() {
       store.hideToolbarOnScroll = toggle.on;
       [_browser applyToolbarSettings];
       break;
+    case kFlatLook:
     case kDarkTheme: {
-      store.darkTheme = toggle.on;
+      if (toggle.tag == kFlatLook) {
+        store.flatLook = toggle.on;
+      } else {
+        store.darkTheme = toggle.on;
+      }
       [_browser applyTheme];
       // (The settings too, in the new colours.)
       VIBrowserController* browser = _browser;

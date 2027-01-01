@@ -376,9 +376,15 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
     NSString* name = [names objectAtIndex:i];
     button.accessibilityLabel = name;
     [button setTitle:wide ? name : nil forState:UIControlStateNormal];
-    [button setTitleColor:palette.dark ? palette.text : VIRGB(0x6b6b6b)
+    // (The flat look has no ground under the chosen one: its word is blue.)
+    const BOOL blue = VIFlatLook() && i == _panel;
+    [button setTitleColor:blue           ? palette.accent
+                          : palette.dark ? palette.text
+                                         : VIRGB(0x6b6b6b)
                  forState:UIControlStateNormal];
-    [button setImage:wide ? nil : VIIconImage(icons[i], 24, palette.icon)
+    [button setImage:wide ? nil
+                          : VIIconImage(icons[i], 24,
+                                        blue ? palette.accent : palette.icon)
             forState:UIControlStateNormal];
   }
 }
@@ -404,6 +410,7 @@ CGFloat WidthOf(NSString* text, UIFont* font) {
     return;
   }
   _panel = static_cast<Panel>(panel);
+  [self paintPanelButtons];
   if (_panel != kMostVisited) {
     [self reloadList];
     [_list setContentOffset:CGPointZero animated:NO];

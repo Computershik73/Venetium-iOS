@@ -60,8 +60,71 @@ UIBezierPath* Star() {
   return path;
 }
 
+// The icons of the flat look that are not the other's: thinner, with sharp
+// ends. NO if |icon| is the same in both.
+BOOL DrawFlat(VIIcon icon) {
+  NSMutableArray* strokes = [NSMutableArray array];
+  switch (icon) {
+    case VIIconBack: {
+      [strokes addObject:Line(CGPointMake(20, 12), CGPointMake(5.5, 12))];
+      const CGPoint head[] = {{12, 4.7}, {4.7, 12}, {12, 19.3}};
+      [strokes addObject:Polyline(head, 3)];
+      break;
+    }
+    case VIIconForward: {
+      [strokes addObject:Line(CGPointMake(4, 12), CGPointMake(18.5, 12))];
+      const CGPoint head[] = {{12, 4.7}, {19.3, 12}, {12, 19.3}};
+      [strokes addObject:Polyline(head, 3)];
+      break;
+    }
+    case VIIconReload: {
+      UIBezierPath* arc = [UIBezierPath bezierPath];
+      [arc addArcWithCenter:CGPointMake(12, 12)
+                     radius:7
+                 startAngle:0.09 * M_PI
+                   endAngle:1.74 * M_PI
+                  clockwise:YES];
+      [strokes addObject:arc];
+      const CGPoint head[] = {{20, 4}, {20, 11}, {13, 11}};
+      UIBezierPath* tip = Polyline(head, 3);
+      [tip closePath];
+      [tip fill];
+      break;
+    }
+    case VIIconClose:
+      [strokes addObject:Line(CGPointMake(5.5, 5.5), CGPointMake(18.5, 18.5))];
+      [strokes addObject:Line(CGPointMake(18.5, 5.5), CGPointMake(5.5, 18.5))];
+      break;
+    case VIIconPlus:
+      [strokes addObject:Line(CGPointMake(12, 4.5), CGPointMake(12, 19.5))];
+      [strokes addObject:Line(CGPointMake(4.5, 12), CGPointMake(19.5, 12))];
+      break;
+    case VIIconSearch:
+      [strokes addObject:Circle(9.5, 9.5, 5.5)];
+      [strokes addObject:Line(CGPointMake(13.6, 13.6), CGPointMake(20, 20))];
+      break;
+    case VIIconMenu:
+      for (CGFloat y : {6.0, 12.0, 18.0}) {
+        [Circle(12, y, 2) fill];
+      }
+      break;
+    default:
+      return NO;
+  }
+  for (UIBezierPath* path in strokes) {
+    path.lineWidth = 2;
+    path.lineCapStyle = kCGLineCapButt;
+    path.lineJoinStyle = kCGLineJoinMiter;
+    [path stroke];
+  }
+  return YES;
+}
+
 // Strokes and fills of one icon, on the 24-point grid.
 void Draw(VIIcon icon) {
+  if (VIFlatLook() && DrawFlat(icon)) {
+    return;
+  }
   NSMutableArray* strokes = [NSMutableArray array];
   NSMutableArray* fills = [NSMutableArray array];
   switch (icon) {
@@ -401,6 +464,10 @@ void Draw(VIIcon icon) {
 
 }  // namespace
 
+BOOL VIFlatLook() {
+  return [VIStore sharedStore].flatLook;
+}
+
 UIImage* VIIconImage(VIIcon icon, CGFloat size, UIColor* color) {
   return VIBarIconImage(icon, size, color, nil);
 }
@@ -416,8 +483,8 @@ UIImage* VIBarIconImage(VIIcon icon,
     a = 1;
   }
   NSString* key =
-      [NSString stringWithFormat:@"%d %.1f %.3f %.3f %.3f %.3f %d", (int)icon,
-                                 size, r, g, b, a, light != nil];
+      [NSString stringWithFormat:@"%d %.1f %.3f %.3f %.3f %.3f %d %d", (int)icon,
+                                 size, r, g, b, a, light != nil, VIFlatLook()];
   if (UIImage* image = [cache objectForKey:key]) {
     return image;
   }
@@ -452,9 +519,22 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light) {
       count >= 100 ? @":D"
                    : [NSString stringWithFormat:@"%lu", (unsigned long)count];
   UIFont* font = [UIFont boldSystemFontOfSize:count >= 10 ? 10 : 12];
+  const BOOL flat = VIFlatLook();
   void (^draw)(UIColor*) = ^(UIColor* paint) {
     [paint setStroke];
     [paint setFill];
+    if (flat) {
+      UIBezierPath* box =
+          [UIBezierPath bezierPathWithRoundedRect:CGRectMake(4, 4, 18, 18)
+                                     cornerRadius:1.5];
+      box.lineWidth = 2;
+      [box stroke];
+      const CGSize size = [text sizeWithFont:font];
+      [text drawAtPoint:CGPointMake(round(13 - size.width / 2),
+                                    round(13 - size.height / 2))
+               withFont:font];
+      return;
+    }
     UIBezierPath* front =
         [UIBezierPath bezierPathWithRoundedRect:CGRectMake(7, 7, 16, 16)
                                    cornerRadius:2.5];
@@ -536,15 +616,83 @@ UIImage* VITabCountImage(NSUInteger count, UIColor* color, UIColor* light) {
 @implementation VIPalette
 
 + (VIPalette*)current {
-  static VIPalette* light = [VIPalette paletteDark:NO];
-  static VIPalette* dark = [VIPalette paletteDark:YES];
+  static VIPalette* light = [VIPalette paletteDark:NO flat:NO];
+  static VIPalette* dark = [VIPalette paletteDark:YES flat:NO];
+  static VIPalette* flatLight = [VIPalette paletteDark:NO flat:YES];
+  static VIPalette* flatDark = [VIPalette paletteDark:YES flat:YES];
+  if (VIFlatLook()) {
+    return [VIStore sharedStore].darkTheme ? flatDark : flatLight;
+  }
   return [VIStore sharedStore].darkTheme ? dark : light;
 }
 
-+ (VIPalette*)paletteDark:(BOOL)dark {
++ (VIPalette*)paletteDark:(BOOL)dark flat:(BOOL)flat {
   VIPalette* p = [[VIPalette alloc] init];
   p.dark = dark;
-  if (dark) {
+  if (flat && dark) {
+    p.frame = VIRGB(0x000000);
+    p.frameBottom = VIRGB(0x000000);
+    p.tabLine = p.tabTop = p.tabBottom = VIRGB(0x505050);
+    p.backTabLine = p.backTabTop = p.backTabBottom = VIRGB(0x3d3d3d);
+    p.backTabEdge = VIRGB(0x2c2c2c);
+    p.barLine = p.barTop = p.barBottom = VIRGB(0x505050);
+    p.barEdge = VIRGB(0x323232);
+    p.field = p.fieldBottom = VIRGB(0x747474);
+    p.fieldEdgeTop = p.fieldEdge = VIRGB(0x6a6a6a);
+    p.icon = VIRGB(0xf1f1f1);
+    p.disabledIcon = VIRGB(0x868686);
+    p.iconLight = nil;
+    p.fieldIcon = VIRGB(0xdcdcdc);
+    p.lock = VIRGB(0x9be29b);
+    p.text = VIRGB(0xf1f1f1);
+    p.secondaryText = VIRGB(0xb4b4b4);
+    p.placeholder = VIRGB(0xbdbdbd);
+    p.accent = VIRGB(0x4fb7f0);
+    p.divider = VIRGB(0x444444);
+    p.page = VIRGB(0x232323);
+    p.tileEdge = VIRGB(0x3d3d3d);
+    p.tile = p.tileBottom = VIRGB(0x2e2e2e);
+    p.pageBar = VIRGB(0x232323);
+    p.pageBarEdge = VIRGB(0x3a3a3a);
+    p.chosen = VIRGB(0x232323);
+    p.link = VIRGB(0x4fb7f0);
+    p.ground = VIRGB(0x1b1b1b);
+    p.menu = VIRGB(0x323232);
+    p.menuEdge = VIRGB(0x1b1b1b);
+    p.highlight = VIRGB(0x4a4a4a);
+  } else if (flat) {
+    p.frame = VIRGB(0x000000);
+    p.frameBottom = VIRGB(0x000000);
+    p.tabLine = p.tabTop = p.tabBottom = VIRGB(0xf2f2f2);
+    p.backTabLine = p.backTabTop = p.backTabBottom = VIRGB(0xcfcfcf);
+    p.backTabEdge = VIRGB(0xb4b4b4);
+    p.barLine = p.barTop = p.barBottom = VIRGB(0xf2f2f2);
+    p.barEdge = VIRGB(0xd4d4d4);
+    p.field = p.fieldBottom = VIRGB(0xffffff);
+    p.fieldEdgeTop = VIRGB(0xe4e4e4);
+    p.fieldEdge = VIRGB(0xcccccc);
+    p.icon = VIRGB(0x5a5a5a);
+    p.disabledIcon = VIRGB(0xc8c8c8);
+    p.iconLight = nil;
+    p.fieldIcon = VIRGB(0x757575);
+    p.lock = VIRGB(0x0f9d58);
+    p.text = VIRGB(0x333333);
+    p.secondaryText = VIRGB(0x757575);
+    p.placeholder = VIRGB(0xb0b0b0);
+    p.accent = VIRGB(0x4285f4);
+    p.divider = VIRGB(0xe3e3e3);
+    p.page = VIRGB(0xffffff);
+    p.tileEdge = VIRGB(0xe0e0e0);
+    p.tile = p.tileBottom = VIRGB(0xffffff);
+    p.pageBar = VIRGB(0xffffff);
+    p.pageBarEdge = VIRGB(0xdcdcdc);
+    p.chosen = VIRGB(0xffffff);
+    p.link = VIRGB(0x4285f4);
+    p.ground = VIRGB(0xffffff);
+    p.menu = VIRGB(0xffffff);
+    p.menuEdge = VIRGB(0xd0d0d0);
+    p.highlight = VIRGB(0xe4e4e4);
+  } else if (dark) {
     p.frame = VIRGB(0x000000);
     p.frameBottom = VIRGB(0x1a1a1a);
     p.tabLine = VIRGB(0x606060);

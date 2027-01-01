@@ -18,6 +18,7 @@ NSString* const kDesktopByDefaultKey = @"VIDesktopByDefault";
 NSString* const kDesktopSitesKey = @"VIDesktopSites";
 NSString* const kPhoneSitesKey = @"VIPhoneSites";
 NSString* const kDarkThemeKey = @"VIDarkTheme";
+NSString* const kFlatLookKey = @"VIFlatLook";
 NSString* const kAdBlockOffKey = @"VIAdBlockOff";
 NSString* const kAdsAllowedHostsKey = @"VIAdsAllowedHosts";
 NSString* const kCertExceptionsKey = @"VICertExceptions";
@@ -320,6 +321,14 @@ NSString* HostOf(NSString* url) {
   [sites removeObject:site];
   [[NSUserDefaults standardUserDefaults] setObject:sites
                                             forKey:kCertExceptionsKey];
+}
+
+- (BOOL)flatLook {
+  return [[NSUserDefaults standardUserDefaults] boolForKey:kFlatLookKey];
+}
+
+- (void)setFlatLook:(BOOL)flatLook {
+  [[NSUserDefaults standardUserDefaults] setBool:flatLook forKey:kFlatLookKey];
 }
 
 - (BOOL)darkTheme {

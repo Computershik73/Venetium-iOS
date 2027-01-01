@@ -339,6 +339,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Localizar na página";
 
+/* vi_settings.mm */
+"Flat look (Material Design)" = "Visual plano (Material Design)";
+
 /* vi_files.mm, vi_settings.mm */
 "Folder" = "Pasta";
 

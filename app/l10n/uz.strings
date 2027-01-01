@@ -339,6 +339,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Sahifadan topish";
 
+/* vi_settings.mm */
+"Flat look (Material Design)" = "Yassi ko‘rinish (Material Design)";
+
 /* vi_files.mm, vi_settings.mm */
 "Folder" = "Jild";
 

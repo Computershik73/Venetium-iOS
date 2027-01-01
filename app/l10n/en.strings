@@ -346,6 +346,9 @@
 /* vi_browser.mm, vi_browser_menu.mm */
 "Find in page" = "Find in page";
 
+/* vi_settings.mm */
+"Flat look (Material Design)" = "Flat look (Material Design)";
+
 /* vi_files.mm, vi_settings.mm */
 "Folder" = "Folder";
 

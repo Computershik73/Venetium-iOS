@@ -24,10 +24,11 @@ void VIPaintTable(UITableView* table) {
     table.backgroundColor = palette.dark ? palette.ground : palette.menu;
   } else {
     table.backgroundColor = palette.dark        ? palette.ground
+                            : VIFlatLook()      ? VIRGB(0xfafafa)
                             : VISystemIsFlat() ? VIRGB(0xefeff4)
                                                 : nil;
   }
-  if (palette.dark) {
+  if (palette.dark || VIFlatLook()) {
     table.backgroundView = nil;
   }
   table.separatorColor = palette.divider;
@@ -69,12 +70,76 @@ void VIPaintCell(UITableViewCell* cell) {
 
 // (Before iOS 7 Chrome's own were black in either theme, as the window's
 // frame.)
+namespace {
+
+// The flat look's bar: one grey, its words dark, its buttons' blue, without boxes.
+// The buttons go by UIKit's appearance, which is asked for with every new bar; in
+// the other look it is UIKit's own again.
+void PaintFlatBar(UINavigationBar* bar, BOOL flat) {
+  VIPalette* palette = [VIPalette current];
+  UIBarButtonItem* items =
+      [UIBarButtonItem appearanceWhenContainedIn:[VINavigation class], nil];
+  UIImage* clear = flat ? VIColorImage([UIColor clearColor]) : nil;
+  [items setBackgroundImage:clear
+                   forState:UIControlStateNormal
+                 barMetrics:UIBarMetricsDefault];
+  if (!VISystemIsFlat()) {
+    [items setBackButtonBackgroundImage:clear
+                               forState:UIControlStateNormal
+                             barMetrics:UIBarMetricsDefault];
+  }
+  [items setTitleTextAttributes:flat ? @{
+    UITextAttributeTextColor : palette.accent,
+    UITextAttributeTextShadowColor : [UIColor clearColor],
+  }
+                                     : nil
+                       forState:UIControlStateNormal];
+  if (!flat) {
+    return;
+  }
+  [bar setBackgroundImage:VIColorImage(palette.barTop)
+            forBarMetrics:UIBarMetricsDefault];
+  if ([bar respondsToSelector:@selector(setShadowImage:)]) {
+    bar.shadowImage = VIColorImage(palette.barEdge);
+  }
+  if (VISystemIsFlat()) {
+    bar.tintColor = palette.accent;
+  }
+  bar.titleTextAttributes = @{
+    UITextAttributeTextColor : palette.text,
+    UITextAttributeTextShadowColor : [UIColor clearColor],
+  };
+}
+
+}  // namespace
+
+// (The sections' heads, blue in the flat look; for our own lists only. iOS 6 and
+// later ask for this.)
+@implementation UITableViewController (VIFlatHeads)
+
+- (void)tableView:(UITableView*)table
+    willDisplayHeaderView:(UIView*)view
+               forSection:(NSInteger)section {
+  if (!VIFlatLook() ||
+      ![self.navigationController isKindOfClass:[VINavigation class]] ||
+      ![view respondsToSelector:@selector(textLabel)]) {
+    return;
+  }
+  UILabel* label = [static_cast<UITableViewHeaderFooterView*>(view) textLabel];
+  label.textColor = [VIPalette current].accent;
+  label.shadowColor = [UIColor clearColor];
+}
+
+@end
+
 UINavigationController* VIInNavigation(UIViewController* root) {
   UINavigationController* navigation =
       [[VINavigation alloc] initWithRootViewController:root];
-  if ([VIPalette current].dark || !VISystemIsFlat()) {
+  const BOOL flat = VIFlatLook();
+  if ([VIPalette current].dark || (!VISystemIsFlat() && !flat)) {
     navigation.navigationBar.barStyle = UIBarStyleBlack;
   }
+  PaintFlatBar(navigation.navigationBar, flat);
   return navigation;
 }
 
