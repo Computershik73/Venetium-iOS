@@ -1266,6 +1266,17 @@ layer, which autofill reached; it now takes only its feature list),
 `third_party/test_fonts` (fetched from GCS, as DEPS does) and test data lists
 (stand-ins, see setup-tree.sh).
 
+### Web fonts on iOS 8 and 9
+
+iOS 8's CoreText draws only some letters of a web font (a user's iPhone 5s: Google Sans,
+a variable font, at accounts.google.com: E F H L N T U A i l o were there, the others
+not), and on some sites the app ends. With `--disable-remote-fonts` it did not. There
+web fonts are Fontations' (0200, `WebFontsByFontations()` in web_font_typeface_factory.cc),
+which Chromium has for colour fonts anyway; `--vi-fontations` in `flags` has it so on any iOS.
+Seen with that switch on an iPad 4 with iOS 10.3.4: variable and static fonts, weights,
+icons, letters from other fonts, all as by CoreText. Which of CoreText's faults it was is
+not known: no log and no device with iOS 8 was at hand.
+
 ### For TrollStore
 
 `make tipa VI_ARCH=arm64` (app/Makefile) makes a `.tipa` of the 64-bit engine for iOS 14.0

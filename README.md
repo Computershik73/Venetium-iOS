@@ -14,7 +14,7 @@ Chrome for iOS as it was on iOS 6, drawn natively in UIKit.
 > Speedometer 3.0's ten iterations without a crash; an iPad 2 (iOS 6.1.3)
 > runs YouTube with hardware video. On 256 MB devices (iPad 1, iPhone 3GS)
 > light pages work, heavy ones run out of memory. The newest build,
-> 150.7871.222.26, has run on an iPad 4 with iOS 10 and, in its new 64-bit
+> 150.7871.222.27, has run on an iPad 4 with iOS 10 and, in its new 64-bit
 > version, on an iPhone 6s with iOS 14.8: how it does on yours is [worth telling](#reporting-a-problem). See
 > [Tested devices](#tested-devices) and [Known problems](#known-problems).
 

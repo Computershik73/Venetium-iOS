@@ -1,0 +1,56 @@
+diff --git a/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc b/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
+index 81c32e1f..8539e1c5 100644
+--- a/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
++++ b/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "third_party/blink/renderer/platform/fonts/web_font_typeface_factory.h"
+ 
++#include "base/command_line.h"
+ #include "base/logging.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "build/build_config.h"
+@@ -21,6 +22,9 @@
+ #include "third_party/skia/include/ports/SkFontMgr_empty.h"
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++#include <CoreFoundation/CoreFoundation.h>
++#endif
+ 
+ #include <functional>
+ 
+@@ -36,6 +40,21 @@ bool IsWin() {
+ #endif
+ }
+ 
++#if BUILDFLAG(IS_IOS)
++// Venetium: the CoreText of iOS 8 draws only some of a web font's letters
++// ("ii" for "Sign in" at accounts.google.com, on an iPhone 5s), and ends the app
++// on other fonts. Fontations reads a font by itself. So all of them are its on
++// iOS 8 and 9. (iOS 5 to 7 and 10 and later have been seen to draw them right.
++// --vi-fontations has it so anywhere, to look at it on a device.)
++bool WebFontsByFontations() {
++  static const bool by_it =
++      (kCFCoreFoundationVersionNumber >= 1140.1 /* iOS 8.0 */ &&
++       kCFCoreFoundationVersionNumber < 1348 /* iOS 10.0 */) ||
++      base::CommandLine::ForCurrentProcess()->HasSwitch("vi-fontations");
++  return by_it;
++}
++#endif
++
+ bool IsFreeTypeSystemRasterizer() {
+ #if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_APPLE)
+   return true;
+@@ -49,6 +68,11 @@ sk_sp<SkTypeface> MakeTypefaceDefaultFontMgr(sk_sp<SkData> data) {
+   return skia::DefaultFontMgr()->makeFromData(data, 0);
+ #endif
+ 
++#if BUILDFLAG(IS_IOS)
++  if (WebFontsByFontations()) {
++    return SkTypeface_Make_Fontations(data, SkFontArguments());
++  }
++#endif
+ #if BUILDFLAG(IS_APPLE)
+   return skia::DefaultFontMgr()->makeFromData(data, 0);
+ #endif
