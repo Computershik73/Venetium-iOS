@@ -32,6 +32,12 @@ void VIPaintTable(UITableView* table) {
     table.backgroundView = nil;
   }
   table.separatorColor = palette.divider;
+  // (iOS 6's line between two rows of a grouped list has a white one under it.)
+  if (table.style == UITableViewStyleGrouped && !VISystemIsFlat()) {
+    table.separatorStyle = palette.dark || VIFlatLook()
+                               ? UITableViewCellSeparatorStyleSingleLine
+                               : UITableViewCellSeparatorStyleSingleLineEtched;
+  }
 }
 
 // (Every cell's colours set: an iOS 6 table's labels are otherwise black on
@@ -152,13 +158,15 @@ void PaintFlatBar(UINavigationBar* bar, BOOL flat) {
 - (void)tableView:(UITableView*)table
     willDisplayHeaderView:(UIView*)view
                forSection:(NSInteger)section {
-  if (!VIFlatLook() ||
+  VIPalette* palette = [VIPalette current];
+  // (iOS 6's own are for a light ground: a light shadow under gray words.)
+  if (!(VIFlatLook() || (palette.dark && !VISystemIsFlat())) ||
       ![self.navigationController isKindOfClass:[VINavigation class]] ||
       ![view respondsToSelector:@selector(textLabel)]) {
     return;
   }
   UILabel* label = [static_cast<UITableViewHeaderFooterView*>(view) textLabel];
-  label.textColor = [VIPalette current].accent;
+  label.textColor = VIFlatLook() ? palette.accent : palette.secondaryText;
   label.shadowColor = [UIColor clearColor];
 }
 
