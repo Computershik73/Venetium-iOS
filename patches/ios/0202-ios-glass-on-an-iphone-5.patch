@@ -1,0 +1,35 @@
+diff --git a/third_party/blink/renderer/core/css/parser/css_property_parser.cc b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+index 5d4e1085..b7311155 100644
+--- a/third_party/blink/renderer/core/css/parser/css_property_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/css_property_parser.cc
+@@ -348,7 +348,16 @@ static bool HasBackdropFilter() {
+       return asked != "0";
+     }
+ #if BUILDFLAG(IS_IOS) && defined(ARCH_CPU_32_BITS)
+-    return base::ios::GetOldProcessor() == base::ios::OldProcessor::kNone;
++    const base::ios::OldProcessor processor = base::ios::GetOldProcessor();
++    if (processor == base::ios::OldProcessor::kA6) {
++      // (An iPhone 5 and 5c have a quarter of an iPad 4's pixels for the same
++      // kind of chip, and glass of iOS's own.)
++      char machine[32] = {};
++      size_t size = sizeof(machine) - 1;
++      return sysctlbyname("hw.machine", machine, &size, nullptr, 0) == 0 &&
++             std::string_view(machine).starts_with("iPhone");
++    }
++    return processor == base::ios::OldProcessor::kNone;
+ #else
+     return true;
+ #endif
+diff --git a/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc b/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
+index 8539e1c5..6aeeab92 100644
+--- a/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
++++ b/third_party/blink/renderer/platform/fonts/web_font_typeface_factory.cc
+@@ -42,7 +42,7 @@ bool IsWin() {
+ 
+ #if BUILDFLAG(IS_IOS)
+ // Venetium: the CoreText of iOS 8 draws only some of a web font's letters
+-// ("ii" for "Sign in" at accounts.google.com, on an iPhone 5s), and ends the app
++// ("ii" for "Sign in" at accounts.google.com, on an iPhone 5), and ends the app
+ // on other fonts. Fontations reads a font by itself. So all of them are its on
+ // iOS 8 and 9. (iOS 5 to 7 and 10 and later have been seen to draw them right.
+ // --vi-fontations has it so anywhere, to look at it on a device.)

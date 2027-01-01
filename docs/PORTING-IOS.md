@@ -1056,9 +1056,9 @@ the content layer) as one executable, `Venetium`:
     A4 or an A5, where iOS 7's bars are plain. There CSS has no such property
     here either (patch 0158): `@supports` says so, and pages have a plain colour
     for that. `--vi-backdrop-filter=1` gives it back. (Nor on an A6 since patch
-    0178: an iPad 4 has four times an iPad 2's pixels. An iPhone 5s on iOS 8 was taken
-    for an A6 until the patch "an A7 is no A6": to a program of 32 bits iOS calls an A7 an
-    ARMv7s. Its YouTube had a bar at the bottom that one saw through);
+    0178: an iPad 4 has four times an iPad 2's pixels. An iPhone 5 and 5c, with a quarter
+    of them and iOS's own glass, have it again since 0202: without it YouTube's bar at the
+    bottom is one that one sees through);
   - tiles that are not drawn yet. A frame that has one waits for it on the
     graphics chip's thread, and for all that was asked for before it: 224 ms
     behind 35 tiles, which the page at rest had asked for ahead. Chromium keeps
@@ -1270,7 +1270,7 @@ layer, which autofill reached; it now takes only its feature list),
 
 ### Web fonts on iOS 8 and 9
 
-iOS 8's CoreText draws only some letters of a web font (a user's iPhone 5s: Google Sans,
+iOS 8's CoreText draws only some letters of a web font (a user's iPhone 5: Google Sans,
 a variable font, at accounts.google.com: E F H L N T U A i l o were there, the others
 not), and on some sites the app ends. With `--disable-remote-fonts` it did not. There
 web fonts are Fontations' (0200, `WebFontsByFontations()` in web_font_typeface_factory.cc),
