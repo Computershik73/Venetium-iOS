@@ -133,3 +133,10 @@ rtc_disable_trace_events = true
 enable_desktop_android_extensions = true
 enable_extensions = false
 enable_guest_view = false
+
+# V8's built code must not sign return addresses. By default it does for iOS: the
+# program that makes it runs a simulator, for which this is on (but for a Mac), while
+# the engine itself is compiled without, and does not take the signatures off. Up to
+# an A11 they are nothing; on an A12 and later V8 ended at the first look at its stack,
+# with every site (an iPhone XS).
+v8_control_flow_integrity = false

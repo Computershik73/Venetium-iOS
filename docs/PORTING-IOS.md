@@ -1306,6 +1306,22 @@ kernel runs written code anyway and never sets `CS_DEBUGGED`, not for TrollStore
 Without the JIT, on the same phone: fib(30) 166 ms for 28, a sieve 606 for 44, no
 WebAssembly; habr.com loads in 2.9 s.
 
+### An A12 and later
+
+V8's built code (the embedded builtins) is made on the PC by a program that runs a
+simulator of arm64, and for a simulator `v8_control_flow_integrity` is on by default
+(but where `target_os` is "mac"); the engine for iOS is compiled without it. So the built
+code signed the return addresses it put on the stack (`pacibsp`), and the engine read them
+as they were: 0x1875150107a901fc for 0x107a901fc. Up to an A11 the instruction does
+nothing, and all was well on an iPhone 6s. On an A12 and later V8 ended at the first look
+at its own stack, which is at the first form sent or error thrown: with every site. Found in
+a report from an iPhone XS with iOS 16.6. `args/ios-arm64.gn` has it off now for both;
+to see: no `hint #27` in `_Builtins_*`.
+
+The same phone ended at its start before that: Chromium makes a directory for temporary
+files and stops if it cannot, and iOS's place took none. Another is named then
+(`SetUpTemporaryDirectory`).
+
 ### Extensions
 
 Chrome's extensions are Chromium's own //extensions (0199 compiles it for iOS, 0204 to 0206
